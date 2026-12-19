@@ -1,7 +1,16 @@
 "use client";
 import { useState, useEffect } from "react";
 import { lesson, material, start, submit } from "./flow.mjs";
-type Topic = (typeof lesson)[number] & { status: string };
+import { analysisLesson, analysisMaterial } from "./analysis.mjs";
+const demos = [
+  { name: "Python listelerini okumak", text: material, nodes: lesson },
+  {
+    name: "Satış verilerini okumak",
+    text: analysisMaterial,
+    nodes: analysisLesson,
+  },
+];
+type Topic = (typeof lesson)[number] & { status: string; priorGoal?: string };
 type Attempt = {
   id: string;
   phase: string;
@@ -52,6 +61,7 @@ const states: Record<string, string> = {
 export default function Home() {
   const [s, set] = useState<Session | null>(null),
     [model, M] = useState("Yerel"),
+    [demo, D] = useState(0),
     [goal, G] = useState("Python listelerini okumak"),
     [source, S] = useState(material),
     [setup, U] = useState(false),
@@ -159,17 +169,31 @@ export default function Home() {
             <h2>{local ? "Örnek ders" : "Yeni ders"}</h2>
             <label>
               Hedef
-              <input
-                value={local ? "Python listelerini okumak" : goal}
-                readOnly={local}
-                onChange={(e) => G(e.target.value)}
-              />
+              {local ? (
+                <select
+                  aria-label="Örnek hedef"
+                  value={demo}
+                  onChange={(e) => D(Number(e.target.value))}
+                >
+                  {demos.map((item, i) => (
+                    <option key={i} value={i}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  value={goal}
+                  readOnly={local}
+                  onChange={(e) => G(e.target.value)}
+                />
+              )}
             </label>
             <label>
               Kaynak metin
               <textarea
                 rows={7}
-                value={local ? material : source}
+                value={local ? demos[demo].text : source}
                 readOnly={local}
                 onChange={(e) => S(e.target.value)}
               />
@@ -185,13 +209,13 @@ export default function Home() {
             </p>
             <button
               className="primary"
-              disabled={busy || !goal.trim() || !source.trim()}
+              disabled={busy || (!local && (!goal.trim() || !source.trim()))}
               onClick={() =>
                 act(async () => {
-                  const g = local ? "Python listelerini okumak" : goal,
-                    t = local ? material : source;
+                  const g = local ? demos[demo].name : goal,
+                    t = local ? demos[demo].text : source;
                   const nodes = local
-                    ? lesson
+                    ? demos[demo].nodes
                     : await window.learning.generate(model, g, t);
                   await save(start(g, t, nodes, model, s) as Session);
                   U(false);
@@ -315,6 +339,12 @@ export default function Home() {
                       }}
                     >
                       {phase === "teach" && <p>{n.explanation}</p>}
+                      {phase === "measure" && n.priorGoal && (
+                        <p>
+                          “{n.priorGoal}” dersinde bunu bağımsız çözdün. Yeni
+                          bir örnekle kontrol edelim.
+                        </p>
+                      )}
                       <h2>{question}</h2>
                       {s.help && (
                         <blockquote>
