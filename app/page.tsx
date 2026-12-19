@@ -37,6 +37,7 @@ type Session = Course & {
 declare global {
   interface Window {
     learning: {
+      readiness(): Promise<Record<string, boolean>>;
       load(): Promise<Session | null>;
       save(s: Session): Promise<void>;
       generate(m: string, g: string, t: string): Promise<Topic[]>;
@@ -64,6 +65,7 @@ export default function Home() {
     [demo, D] = useState(0),
     [goal, G] = useState("Python listelerini okumak"),
     [source, S] = useState(material),
+    [ready, setReady] = useState<Record<string, boolean> | null>(null),
     [setup, U] = useState(false),
     [busy, B] = useState(true),
     [error, E] = useState(""),
@@ -71,7 +73,16 @@ export default function Home() {
     [answer, A] = useState(""),
     [reason, R] = useState(""),
     [confidence, C] = useState(50);
+  async function refresh() {
+    setReady(null);
+    try {
+      setReady(await window.learning.readiness());
+    } catch {
+      setReady({});
+    }
+  }
   useEffect(() => {
+    void refresh();
     window.learning
       .load()
       .then((x) => {
@@ -207,9 +218,30 @@ export default function Home() {
                     model +
                     " hizmetine gönderilir. Hesap kotan kullanılabilir."}
             </p>
+            {!local && (
+              <div role="status">
+                {ready === null
+                  ? "Bağlantı kontrol ediliyor…"
+                  : ready[model]
+                    ? model === "Claude"
+                      ? "Claude oturumu açık"
+                      : "Yerel model bulundu"
+                    : model === "Claude"
+                      ? "Claude oturumu bulunamadı. Terminalde claude auth login komutuyla giriş yap."
+                      : model === "Codex"
+                        ? "Bu Codex sürümünde araçlar kapatılamıyor."
+                        : "Ollama’yı aç ve yerel bir model yükle."}
+                <button disabled={busy || !ready} onClick={refresh}>
+                  Yeniden kontrol et
+                </button>
+              </div>
+            )}
             <button
               className="primary"
-              disabled={busy || (!local && (!goal.trim() || !source.trim()))}
+              disabled={
+                busy ||
+                (!local && (!ready?.[model] || !goal.trim() || !source.trim()))
+              }
               onClick={() =>
                 act(async () => {
                   const g = local ? demos[demo].name : goal,

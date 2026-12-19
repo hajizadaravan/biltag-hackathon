@@ -29,6 +29,12 @@ async function answer(t) {
 }
 (async () => {
   await launch();
+  await p.getByLabel("Model").selectOption("Claude");
+  await p
+    .getByRole("status")
+    .filter({ hasText: /Claude oturumu/ })
+    .waitFor({ timeout: 9000 });
+  await p.getByLabel("Model").selectOption("Yerel");
   await click("Derse başla →");
   await answer("0");
   await answer("8");
