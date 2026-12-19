@@ -50,3 +50,9 @@ Kâr = Gelir - gider
 Tətbiq ilkin şərtləri müəyyənləşdirir. İlkin yoxlama və dərsdə bir addımlı, məşqdə isə əlaqəli düsturlar üçün çoxaddımlı suallar yaradır. Hədəf dərsin adıdır. Suallar yalnız daxil edilmiş düsturlar əsasında bu Mac-də hazırlanır. Model sorğusu və API açarı tələb olunmur.
 
 1–6 düstur, hər sətirdə bir toplama, çıxma və ya vurma əməliyyatı qəbul edilir. Dəyişən adları yalnız hərflərdən ibarətdir. Sabitlər, mötərizələr və bölmə dəstəklənmir. Rəqəmlər təsadüfi seçilir, cavablar tam ədəddir. Düsturun fənn baxımından düzgünlüyünü istifadəçi müəyyən edir.
+
+## Köməkdən sonra sərbəst yoxlama
+
+Yeni Python, satış və düstur dərslərində məşqi köməklə bitirəndən sonra “Oturum özeti” ekranında həmin mövzunun yanındakı “Yeni soruyla dene” düyməsini seç. Hər mövzu üçün iki əlavə sual var. Səhv cavab verdikdə cari sual qalır. Yeni sualı köməksiz həll etdikdə mövzu bənövşəyi olur. Xəritədə hər cəhd öz sualı ilə saxlanır.
+
+Əlavə sualları olmayan köhnə sessiyalar, Apple yaddaş məşqləri və bulud modelinin yaratdığı dərslər bu seçimi göstərmir.

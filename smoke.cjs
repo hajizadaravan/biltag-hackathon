@@ -64,6 +64,18 @@ async function answer(t) {
   assert.equal(s.nodes[1].status, "purple");
   assert.equal(s.model, "Ollama");
   assert.equal(s.attempts.length, 7);
+  await click("← Oturuma dön");
+  await click("Yeni soruyla dene");
+  await p.getByText(/64, 22, 17/).waitFor();
+  await app.close();
+  await launch();
+  await p.getByText(/64, 22, 17/).waitFor();
+  await answer("64");
+  await p.locator("h2").filter({ hasText: "Oturum özeti" }).waitFor();
+  assert.equal(await p.getByText("Yeni soruyla dene").count(), 0);
+  await p.locator(".node").first().click();
+  await p.getByText(/31, 18, 12/).waitFor();
+  await p.getByText(/64, 22, 17/).waitFor();
   await click("+ Yeni hedef");
   await p.getByLabel("Model").selectOption("Yerel");
   await p.getByLabel("Örnek hedef").selectOption("1");
