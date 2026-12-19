@@ -113,10 +113,16 @@ it('persists the chosen source per profile and rejects unknown or unavailable so
 
 it('keeps goal selection within supplied skills, without exposing profile text', async () => {
   model.mockResolvedValue('{"id":"circuit"}')
-  expect(await api.suggest(['python'], id)).toEqual(['python'])
+  expect(await api.suggest(['python', 'circuit'], id)).toEqual(['circuit'])
   expect(await api.suggest([], id)).toEqual(['discount'])
   expect(model.mock.calls[0][1]).not.toContain(id)
   await expect(api.suggest(['unsafe' as 'python'])).rejects.toMatchObject({ status: 400 })
+})
+
+it('returns a single allowed goal without asking the model', async () => {
+  expect(await api.suggest(['python'], id)).toEqual(['python'])
+  expect(await api.suggest(['discount', 'discount'], id)).toEqual(['discount'])
+  expect(model).not.toHaveBeenCalled()
 })
 
 it('limits teacher explanations to observed events and omits sensitive data', async () => {

@@ -59,6 +59,7 @@ export async function hintFor(source: SourceId, input: MentorInput, questionId: 
 
 export async function suggestFor(source: SourceId, tags: Skill[]): Promise<Skill[]> {
   const allowed = [...new Set(tags)]
+  if (allowed.length < 2) return allowed
   const options = Object.fromEntries(allowed.map(tag => [tag, tag]))
   try {
     const id = await timed(source, signal => choose(source, { task: 'goal', tags: allowed }, options, signal))
