@@ -67,3 +67,7 @@ OpenAI API və OpenRouter Free açarları Keychain-də saxlanır. OpenRouter pul
 Mənbə yazmadan başlamaq üçün Yerel seç. Model rejimində də iki nümunə hədəfin tam adı yazıldıqda boş mənbə sahəsinin altında istifadə olunacaq daxili mətn göstərilir. Başqa hədəflər üçün mətn əlavə et. Proqram sitatın mətndə olduğunu yoxlayır. Modelin verdiyi izah, sual, asılılıq və cavabın düzgünlüyünə zəmanət yoxdur.
 
 Ollama işləyəndə `OLLAMA_MODEL=qwen3:4b node ollama-smoke.cjs` yerli modelə düzbucaqlı haqqında mətn verir. Bu sınaq altı cavabı ayrıca hesablayır, səhvdən sonra əsaslandırmanı, yenidən açmağı, model dəyişməyi, sərbəst məşqi və qrafı yoxlayır. Model və versiyadan asılı olaraq nəticə dəyişə bilər.
+
+## Çətin sualdan əvvəlki mövzuya qayıtmaq
+
+Dərsdə səhv cavabdan və ya məşqdə kömək aldıqdan sonra “Ön koşulu çalış” ilə asılı mövzulardan birini seç. Həmin mövzunun tətbiq sualını düzgün cavablandıranda əvvəlki suala qayıdırsan. “Asıl soruya dön” ilə təkrarı yarımçıq saxlamaq da mümkündür. İlk sualdakı qaralama, əsaslandırma, əminlik və kömək vəziyyəti bərpa olunur. Təkrar cəhdləri xəritədə ayrıca görünür və sərbəst məşq nəticəsi sayılmır.

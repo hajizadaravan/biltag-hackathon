@@ -45,6 +45,26 @@ async function answer(t) {
   await launch();
   await p.getByText(/Tekrar deneyelim/).waitFor();
   await p.locator("select").selectOption("Ollama");
+  const draft = p.getByLabel("Yanıt", { exact: true });
+  await draft.fill("3");
+  await p.locator("form textarea").fill("Sıfırdan sayıyorum");
+  await click("Ön koşulu çalış · İlk konum");
+  await answer("3");
+  await app.close();
+  await launch();
+  await p.getByText("Asıl soruya dön").waitFor();
+  const check = p.getByLabel("Yanıt", { exact: true });
+  await check.fill("8");
+  await check.press("Enter");
+  await p
+    .getByText(/12, 24, 36, 48/)
+    .first()
+    .waitFor();
+  assert.equal(await check.inputValue(), "3");
+  assert.equal(
+    await p.locator("form textarea").inputValue(),
+    "Sıfırdan sayıyorum",
+  );
   await answer("36");
   await click("Yeni sorularla çalış →");
   await click("İpucu al");
@@ -63,7 +83,11 @@ async function answer(t) {
   assert.equal(s.attempts.at(-2).support, "example");
   assert.equal(s.nodes[1].status, "purple");
   assert.equal(s.model, "Ollama");
-  assert.equal(s.attempts.length, 7);
+  assert.equal(s.attempts.length, 9);
+  assert.deepEqual(
+    s.attempts.filter((a) => a.phase === "review").map((a) => a.correct),
+    [false, true],
+  );
   await click("← Oturuma dön");
   await click("Yeni soruyla dene");
   await p.getByText(/64, 22, 17/).waitFor();
