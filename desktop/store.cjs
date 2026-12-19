@@ -50,16 +50,18 @@ function createStore(root) {
     save(state) {
       writeJsonAtomic(statePath, state);
       const nodes = state.history?.length
-        ? [...state.history, state].flatMap((course, i) =>
-            course.nodes.map((n) => ({
-              ...n,
-              id: i + ":" + n.id,
-              requires: n.requires.map((id) => i + ":" + id),
-              session: i,
-              goal: course.goal,
-              localId: n.id,
-            })),
-          )
+        ? [...state.history, state]
+            .sort((a, b) => (a.ordinal ?? 0) - (b.ordinal ?? 0))
+            .flatMap((course, i) =>
+              course.nodes.map((n) => ({
+                ...n,
+                id: i + ":" + n.id,
+                requires: n.requires.map((id) => i + ":" + id),
+                session: i,
+                goal: course.goal,
+                localId: n.id,
+              })),
+            )
         : state.nodes;
       writeJsonAtomic(path.join(base, "knowledge", "propositions.json"), nodes);
       writeJsonAtomic(
