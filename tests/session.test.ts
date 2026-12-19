@@ -2,9 +2,10 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
+import { original } from '../src/domain/discount'
 import { makeApi } from '../src/server/session'
 import { openStore } from '../src/server/store'
-import type { Api, Snapshot } from '../src/shared/contracts'
+import type { Api, Pair, Snapshot } from '../src/shared/contracts'
 
 let dir: string
 let db: ReturnType<typeof openStore>
@@ -121,3 +122,21 @@ it('requires short aliases and positive safe whole prices', async () => {
 })
 
 it('offers only ready lessons', () => expect(first.availableSkills).toEqual(['discount']))
+
+it('keeps help on a check that is skipped and issued again', async () => {
+  const check = await send(first, 240)
+  expect(check.current.stage).toBe('check')
+  await api.hint(id, check.current.id)
+  const again = await api.select(id, 'discount')
+  const result = await send(again, original(again.current.input as Pair))
+  expect(result.history.at(-1)).toMatchObject({ correct: true, assisted: true, independent: false })
+  expect(result.progress.discount.state).not.toBe('mastered')
+})
+
+it('keeps help on a plain question that is skipped and issued again', async () => {
+  const plain = await send(first, 225)
+  await api.hint(id, plain.current.id)
+  const again = await api.select(id, 'discount')
+  const result = await send(again, original(again.current.input as Pair))
+  expect(result.history.at(-1)).toMatchObject({ assisted: true, independent: false })
+})

@@ -771,17 +771,7 @@ export function Workspace({ api }: { api: Api }) {
           <Login api={api} enter={(initial, fresh) => setSession({ initial, fresh })} teach={teach} />
         )}
       </div>
-      {teacher && (
-        <>
-          <header className={s.teacher}>
-            <Brand />
-            <button onClick={() => setTeacher(false)}>
-              Öğrenci görünümü <Icon name="exit" />
-            </button>
-          </header>
-          <Classroom api={api} />
-        </>
-      )}
+      {teacher && <Classroom api={api} onExit={() => setTeacher(false)} />}
     </div>
   )
 }

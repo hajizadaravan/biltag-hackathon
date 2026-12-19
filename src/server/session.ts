@@ -103,7 +103,7 @@ export function makeApi(db: DatabaseSync): Api {
     return { profile, history, issued, current, assisted, sourceId: sourceFor(id) }
   }
 
-  function advance(session: Session, skill: Skill, pair?: Pair) {
+  function advance(session: Session, skill: Skill, pair?: Pair, assisted = false) {
     const id = session.profile.id
     let current: Question
     try {
@@ -113,8 +113,8 @@ export function makeApi(db: DatabaseSync): Api {
       throw error
     }
     db.prepare(`
-      INSERT INTO questions (profile_id, id, skill, stage, format, input) VALUES (?, ?, ?, ?, ?, ?)
-    `).run(id, current.id, skill, current.stage, current.format, JSON.stringify(current.input))
+      INSERT INTO questions (profile_id, id, skill, stage, format, input, assisted) VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(id, current.id, skill, current.stage, current.format, JSON.stringify(current.input), Number(assisted))
     db.prepare('UPDATE profiles SET current_question_id = ? WHERE id = ?').run(current.id, id)
     session.issued.push(current)
     return snapshot(session, current)
@@ -149,7 +149,11 @@ export function makeApi(db: DatabaseSync): Api {
           !pair || typeof pair !== 'object' || Array.isArray(pair) ||
           session.current.skill !== skill || session.current.stage !== 'check'
         )) fail(400, 'Fiyat yalnızca yeni indirim kontrolünde değiştirilebilir.')
-        return advance(session, skill, pair)
+        // Skipping a question after a hint must not turn the next one into unaided work.
+        const { current, history } = session
+        const helped = session.assisted && current.skill === skill &&
+          !history.some(a => a.question.id === current.id)
+        return advance(session, skill, pair, helped)
       })
     },
     async submit(id, questionId, attemptId, answer) {
