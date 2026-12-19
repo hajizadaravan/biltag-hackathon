@@ -46,6 +46,12 @@ Bənövşəyi müşahidədir. Sistem dil səviyyəsi, əlillik və ya öyrənmə
 
 Model türkcə bir istiqamətləndirici sual verir, şagirdin məqsədini dəstəklənən yollara uyğunlaşdırır və müəllim üçün cəhdləri izah edir. Məsələn, 180-in üzərinə 25% əlavə edən şagirdə “İndirim hangi fiyat üzerinden yapıldı?” sualı verilir. Qiymət və status qaydalarını tətbiq hesablayır. Cavab açarı, ad, fayl və açar modelə göndərilmir. Məqsədi cihazda açar sözlərlə uyğunlaşdır, yalnız tanınan mövzu etiketlərini modelə ver. Model girişini bacarıq, anonim cəhd, format və icazəli addımlarla məhdudlaşdır. Vaxt bitərsə və ya nəticə etibarsızdırsa “Hazır ipucu” göstər. API bağlantısı olmadan məşqi bitirmək olur. Canlı nümayişdə ən az bir real model sorğusu işləməlidir.
 
+### Öz abunəliyini bağla
+
+Lokal model işlətmirik, cavablar güclü bulud modelindən gəlir. Bunun iki yolu var. Birincisi serverdəki API açarıdır. İkincisi şagirdin və ya məktəbin artıq ödədiyi abunəlikdir: kompüterdə Claude Code və ya Codex hesaba bağlıdırsa, EŞİT mentoru həmin hesabla işə salır və bizə ayrıca pul ödəmək lazım gəlmir. Bərabərlik baxımından bu vacibdir. Bir abunəliyi olan müəllim bütün sinfə eyni güclü mentoru verə bilər.
+
+Model seçimində yalnız həqiqətən işləyən mənbələr görünür. Hazır olmayanın yanında səbəbi yazılır: proqram tapılmadı, giriş edilməyib, limit doldu. Abunəlik yolunda da eyni qaydalar qalır: cavab açarı və ad modelə getmir, vaxt bitəndə hazır ipucu göstərilir.
+
 ## Texniki təklif · icradan əvvəl komanda təsdiqi
 
 Tək repoda TypeScript, Next.js App Router, lokal Node serveri, SQLite, Vitest və Playwright. Lokal brauzer tətbiqi Mac-də işləyir, eyni mənbə kodu Omarchy-də açılır. Bu plan lokal Mac demosunu nəzərdə tutur. Native .app paketləmə ayrıca qərardır. Qaydalara görə stack hələ təsdiqlənməyib.
