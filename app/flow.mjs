@@ -15,6 +15,13 @@ export const lesson = [
     key: "8",
     practice: "[31, 18, 12] içinden 31’i almak için hangi indeksi yazarsın?",
     practiceKey: "0",
+    alternatives: [
+      { text: "[64, 22, 17][0] hangi değeri verir?", answer: "64" },
+      {
+        text: "Günlük ölçümler [19, 12, 8]. ölçümler[0] kaçtır?",
+        answer: "19",
+      },
+    ],
     hint: "Başlangıç noktasında kaç adım attın?",
   },
   {
@@ -33,6 +40,16 @@ export const lesson = [
     key: "36",
     practice: "Günlük satışlar [23, 40, 11, 32]. satışlar[3] kaçtır?",
     practiceKey: "32",
+    alternatives: [
+      {
+        text: "Sıcaklıklar [7, 11, 16, 9]. sıcaklıklar[2] kaçtır?",
+        answer: "16",
+      },
+      {
+        text: "[21, 43, 65] içinden 43’ü almak için hangi indeksi yazarsın?",
+        answer: "1",
+      },
+    ],
     hint: "Her sayının altına sıfırdan başlayarak konumunu yaz.",
   },
 ];
@@ -98,6 +115,29 @@ export function start(goal, source, nodes, model, old) {
     help: false,
   };
 }
+export function canRetry(s, index) {
+  const n = s.nodes[index];
+  if (s.phase !== "done" || !n || n.recall || !n.alternatives?.length)
+    return false;
+  const last = s.attempts.findLast(
+    (a) => a.id === n.id && a.phase === "practice",
+  );
+  return !!(last?.correct && last.help);
+}
+export function retry(prev, index) {
+  if (!canRetry(prev, index)) throw Error("Bu konu için yeni soru yok.");
+  const s = structuredClone(prev),
+    n = s.nodes[index];
+  for (const a of s.attempts) {
+    if (a.id === n.id && a.phase === "practice") a.prompt ??= n.practice;
+  }
+  const next = n.alternatives.shift();
+  n.practice = next.text;
+  n.practiceKey = next.answer;
+  delete s.support;
+  delete s.draft;
+  return { ...s, index, phase: "practice", help: false, singlePractice: true };
+}
 export function requestHelp(prev) {
   if (prev.phase !== "practice") return prev;
   return { ...prev, help: true, support: prev.help ? "example" : "hint" };
@@ -130,6 +170,7 @@ export function submit(prev, answer, confidence, reason) {
   const correct = key ? normalize(answer) === normalize(key) : null;
   s.attempts.push({
     id: n.id,
+    prompt: phase === "practice" ? n.practice : undefined,
     phase,
     answer,
     confidence,
@@ -165,8 +206,9 @@ export function submit(prev, answer, confidence, reason) {
     s.help = false;
   }
   if (phase === "practice") {
-    if (index + 1 < nodes.length) s.index++;
+    if (!s.singlePractice && index + 1 < nodes.length) s.index++;
     else s.phase = "done";
+    delete s.singlePractice;
   } else {
     const next = nodes.findIndex((x) => x.status === "yellow");
     s.index = Math.max(0, next);

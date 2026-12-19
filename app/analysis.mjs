@@ -14,6 +14,13 @@ export const analysisLesson = [
     key: "41",
     practice: "Günlük satışlar [18, 47, 33]. Üçüncü gün kaç satış yapılmış?",
     practiceKey: "33",
+    alternatives: [
+      {
+        text: "Satışlar [90, 72, 61]. İkinci gün kaç satış yapıldı?",
+        answer: "72",
+      },
+      { text: "Satışlar [14, 25, 37]. satışlar[2] kaçtır?", answer: "37" },
+    ],
     hint: "Üçüncü günün indeksini bulup listedeki sayıyı oku.",
   },
   {
@@ -33,6 +40,16 @@ export const analysisLesson = [
     key: "28",
     practice: "Cuma 92, cumartesi 54 satış yapıldı. Satış farkı kaçtır?",
     practiceKey: "38",
+    alternatives: [
+      {
+        text: "Salı 27, çarşamba 58 satış yapıldı. Aradaki fark kaçtır?",
+        answer: "31",
+      },
+      {
+        text: "İki günde sırasıyla 85 ve 43 satış yapıldı. Fark kaçtır?",
+        answer: "42",
+      },
+    ],
     hint: "Büyük satış sayısından küçük satış sayısını çıkar.",
   },
 ];

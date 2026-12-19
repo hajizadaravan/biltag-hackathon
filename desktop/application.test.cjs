@@ -25,3 +25,18 @@ test("sum with repeated variable gives one input", async () => {
   const [node] = await generate("Formula", "Çift", "Çift = sayı + sayı");
   assert.equal(Number(node.key), 2 * Number(node.question.match(/\d+/)[0]));
 });
+test("compound retries retain all operands and use fresh answers", async () => {
+  const [, node] = await generate(
+    "Formula",
+    "Kâr",
+    "Gelir = fiyat × adet\nKâr = Gelir - gider",
+  );
+  assert.equal(node.alternatives.length, 2);
+  const keys = new Set([node.practiceKey]);
+  for (const { text, answer } of node.alternatives) {
+    const [price, count, cost] = text.match(/\d+/g).map(Number);
+    assert.equal(Number(answer), price * count - cost);
+    keys.add(answer);
+  }
+  assert.equal(keys.size, 3);
+});
