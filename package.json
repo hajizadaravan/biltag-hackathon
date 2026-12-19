@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node --test desktop/*.test.cjs",
     "build": "next build --webpack",
-    "start": "env -u ELECTRON_RUN_AS_NODE electron ."
+    "start": "env -u ELECTRON_RUN_AS_NODE electron .",
+    "build:apple": "mkdir -p bin && swiftc -parse-as-library native/Lesson.swift -o bin/lesson"
   },
   "keywords": [],
   "type": "commonjs",
@@ -34,6 +35,12 @@
     "mac": {
       "identity": null,
       "target": "dmg"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "bin/lesson",
+        "to": "lesson"
+      }
+    ]
   }
 }
