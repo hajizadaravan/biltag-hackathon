@@ -198,6 +198,23 @@ async function answer(t) {
   await answer("72");
   assert.equal(formulaState().nodes[0].status, "green");
   assert.equal(formulaState().nodes[0].alternatives.length, 1);
+  await answer("24");
+  await click("Yeni sorularla çalış →");
+  await p.getByText("Sıra sende").waitFor();
+  assert.equal(await p.locator(".node, .map-link, form details").count(), 0);
+  await p.getByLabel("Yanıt", { exact: true }).fill("33");
+  await click("Kaynağı aç · Yardımlı çözüm");
+  await p.locator("form details[open]").waitFor();
+  await app.close();
+  await launch();
+  await p.locator("form details[open]").waitFor();
+  assert.equal(await p.getByLabel("Yanıt", { exact: true }).inputValue(), "33");
+  await answer("33");
+  assert.equal(formulaState().attempts.at(-1).support, "source");
+  assert.equal(formulaState().nodes[0].status, "green");
+  await p.getByText("Sıra sende").waitFor();
+  await answer("38");
+  assert.equal(formulaState().nodes[1].status, "purple");
   console.log("PASS", root);
 })()
   .catch(async (e) => {
