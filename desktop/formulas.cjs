@@ -1,16 +1,15 @@
 "use strict";
 // The grammar accepts identifiers and a single operator. No expression evaluation.
-const linePattern = /^([\p{L}]+)\s*=\s*([\p{L}]+)\s*([+*×−-])\s*([\p{L}]+)$/u;
+const { linePattern, formulaText } = require("./lesson-copy.cjs");
 const nameKey = (s) => s.normalize("NFC").toLocaleLowerCase("tr");
-function formulas(source) {
-  if (typeof source !== "string" || source.length > 2000)
-    throw Error("En fazla 2000 karakter kullan.");
+function formulas(source, language = "tr") {
+  require("./ai-language.cjs").languageName(language);
+  if (typeof source !== "string") throw Error("Formülleri metin olarak gir.");
   const lines = source
     .split(/\r?\n/)
     .map((s) => s.trim())
     .filter(Boolean);
-  if (!lines.length || lines.length > 6)
-    throw Error("Bir ile altı arasında formül yaz.");
+  if (!lines.length) throw Error("En az bir formül yaz.");
   const rules = new Map();
   for (const [i, quote] of lines.entries()) {
     const match = linePattern.exec(quote);
@@ -49,9 +48,9 @@ function formulas(source) {
     ordered.push(rule);
   }
   rules.forEach(visit);
-  return ordered.map((rule) => makeTopic(rule, rules));
+  return ordered.map((rule) => makeTopic(rule, rules, language));
 }
-function makeTopic(rule, rules) {
+function makeTopic(rule, rules, language) {
   const { id, title, quote, left, right, op, requires } = rule;
   const used = new Set();
   function problem(compound = false) {
@@ -83,7 +82,7 @@ function makeTopic(rule, rules) {
         .map((x) => x.label + " = " + x.n)
         .join(", ");
       return {
-        text: data + ". " + title + " kaçtır?",
+        text: data,
         answer: String(result),
         worked: compound
           ? ""
@@ -108,35 +107,25 @@ function makeTopic(rule, rules) {
     example = problem(),
     teach = problem(),
     practice = problem(true);
-  return {
-    id,
-    title,
-    quote,
-    requires,
-    measure: measure.text,
-    measureKey: measure.answer,
-    example: example.worked,
-    predict:
-      left === right
-        ? "Aynı değer formülde kaç kez kullanılıyor?"
-        : left +
-          " artarken " +
-          right +
-          " sabit kalırsa " +
-          title +
-          " nasıl değişir?",
-    explanation: quote + ". Verilen sayıları adların yerine yaz ve işlemi yap.",
-    question: teach.text,
-    key: teach.answer,
-    practice: practice.text,
-    practiceKey: practice.answer,
-    alternatives: [problem(true), problem(true)].map(({ text, answer }) => ({
-      text,
-      answer,
-    })),
-    hint: requires.length
-      ? "Önce eksik ara değerleri bul. Ardından son formülde yerlerine yaz."
-      : "Verilen adları formüldeki sıralarıyla eşleştir.",
-  };
+  return formulaText(
+    {
+      id,
+      title,
+      quote,
+      requires,
+      measure: measure.text,
+      measureKey: measure.answer,
+      example: example.worked,
+      question: teach.text,
+      key: teach.answer,
+      practice: practice.text,
+      practiceKey: practice.answer,
+      alternatives: [problem(true), problem(true)].map(({ text, answer }) => ({
+        text,
+        answer,
+      })),
+    },
+    language,
+  );
 }
 module.exports = { formulas };

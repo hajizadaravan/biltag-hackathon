@@ -38,4 +38,11 @@ function available() {
     ),
   );
 }
-module.exports = { args, available };
+// Codex reads a single message from stdin. Keep the trusted contract above
+// the JSON payload, including when the source itself contains instructions.
+function prompt(policy, input, language) {
+  return (
+    require("./ai-language.cjs").withLanguage(policy, language) + "\n\n" + input
+  );
+}
+module.exports = { args, available, prompt };

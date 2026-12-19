@@ -1,6 +1,5 @@
-export const identity = (topic) =>
-  JSON.stringify([topic.title, topic.quote, !!topic.recall]);
-
+import teaching from "../desktop/teaching.cjs";
+export const identity = teaching.conceptKey;
 export function similarityCandidates(concepts, current) {
   const linked = new Set([...current.incoming, ...current.outgoing]);
   const candidates = [];

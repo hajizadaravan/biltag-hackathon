@@ -1,10 +1,10 @@
-# Learning · Mac üçün ilk sınaq
+# Zehin · Mac üçün ilk sınaq
 
-Apple Silicon üçün Electron, Next.js və TypeScript. Learning müvəqqəti addır. Bu layihə əvvəlki MVP-dən ayrıdır.
+Apple Silicon üçün Electron, Next.js və TypeScript. Bu layihə əvvəlki MVP-dən ayrıdır.
 
 ## İşə salma
 
-Hazır tətbiq üçün `open dist/v1/mac-arm64/Learning.app` işlət. Mənbədən başlamaq üçün Node 26 ilə `npm ci`, Electron binary-si quraşdırılmayıbsa `node node_modules/electron/install.js`, sonra `npm run build` və `npm start` işlət. `npm test` məntiqi, `node smoke.cjs` müvəqqəti qovluqda real Electron pəncərəsini yoxlayır.
+Hazır tətbiq üçün `open dist/v1/mac-arm64/Zehin.app` işlət. Mənbədən başlamaq üçün Node 26 ilə `npm ci`, Electron binary-si quraşdırılmayıbsa `node node_modules/electron/install.js`, sonra `npm run build` və `npm start` işlət. `npm test` məntiqi, `node smoke.cjs` müvəqqəti qovluqda real Electron pəncərəsini yoxlayır.
 
 ## Pəncərə və qısayollar
 
@@ -26,7 +26,7 @@ Source Sans 3, JetBrains Mono və CMU Serif şriftləri tətbiqin içindədir. S
 
 **Yerel** rejimində ilk seçim **Python listelerini okumak · Uyarlanabilir** dərsidir. [Demo addımları](DEMO.md) iki fərqli əsaslandırmanı və sərbəst yoxlamanı göstərir. Dərs oflayn işləyir. Əsaslandırma yazıb dəstəklənən modeli seçəndə yalnız həmin cavab üçün “Bu yanıtı modelle incele” seçimini işarələyə bilərsən. Model əlçatan deyilsə saxlanmış cavabı təkrar yoxlat və ya “Yerel devam et” seç. Məşqdə “İpucu al” seçəndən sonra “Ön koşulu çalış · İlk konum” ilə təkrara keçə bilərsən. Düzgün cavabla qaralamana qayıdırsan.
 
-`npm run build` ardınca `node adaptive-smoke.cjs` işlət. Paket üçün `node adaptive-smoke.cjs dist/demo-v1/mac-arm64/Learning.app/Contents/MacOS/Learning` işlət. Şəkillər `dist/adaptive/screenshots` qovluğuna yazılır. `node map-smoke.cjs` Plan panelini və sessiya xəritəsini geniş və dar pəncərədə yoxlayır, şəkillərini də həmin qovluğa yazır.
+`npm run build` ardınca `node adaptive-smoke.cjs` işlət. Paket üçün `node adaptive-smoke.cjs dist/demo-v1/mac-arm64/Zehin.app/Contents/MacOS/Zehin` işlət. Şəkillər `dist/adaptive/screenshots` qovluğuna yazılır. `node map-smoke.cjs` Plan panelini və sessiya xəritəsini geniş və dar pəncərədə yoxlayır, şəkillərini də həmin qovluğa yazır.
 
 Klassik demo üçün **Python listelerini okumak** seç (sonuncu seçim). İlk suala 0, ikinciyə 8 yaz. Proqnozdan sonra 12 yaz, nümunə görünəndə tətbiqi bağlayıb aç. Eyni suala 36 cavabını ver. Ayrıca məşqdə 0 və 32 yaz. Başlıqdakı mövzu nöqtəsinə basıb sitatı və cəhdləri aç. Plan panelindəki mövzu həmin mövzunu sessiya xəritəsində seçir.
 
@@ -82,7 +82,7 @@ Klassik Python, satış və düstur dərslərində məşqi köməklə bitirənd�
 
 ## Mac V1
 
-`npm run build` üç Swift köməkçisini də yığır. `npm run dist` imzasız Apple Silicon paketini və DMG-ni `dist/v1` qovluğuna yazır. `node smoke.cjs "$PWD/dist/v1/mac-arm64/Learning.app/Contents/MacOS/Learning"` paketlənmiş tətbiqi müvəqqəti yaddaşla yoxlayır.
+`npm run build` üç Swift köməkçisini də yığır. `npm run dist` imzasız Apple Silicon paketini və DMG-ni `dist/v1` qovluğuna yazır. `node smoke.cjs "$PWD/dist/v1/mac-arm64/Zehin.app/Contents/MacOS/Zehin"` paketlənmiş tətbiqi müvəqqəti yaddaşla yoxlayır.
 
 OpenAI API və OpenRouter Free açarları Keychain-də saxlanır. OpenRouter pulsuz modellərlə məhdudlaşır. Buludda dərs yaradanda hədəf və mətn seçilmiş xidmətə gedir. Səhvdən sonra “Gerekçemi incele” ilə ayrıca sorğu göndərilir. Yalnız sual, sitat, cavab və əsaslandırma istifadə edilir. Modelin verdiyi kateqoriya köməyi dəyişir, qiyməti dəyişmir.
 

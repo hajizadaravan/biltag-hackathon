@@ -5,6 +5,7 @@ const dir = "dist/adaptive/screenshots";
 fs.mkdirSync(dir, { recursive: true });
 async function run(name, reason, width, height) {
   const root = fs.mkdtempSync("/tmp/learning-adaptive-");
+  fs.writeFileSync(root + "/languages.json", JSON.stringify({interfaceLanguage:"tr",defaultLearningLanguage:"auto"}));
   const env = { ...process.env, LEARNING_ROOT: root };
   delete env.ELECTRON_RUN_AS_NODE;
   const app = await _electron.launch({
@@ -59,7 +60,7 @@ async function run(name, reason, width, height) {
         await p.waitForFunction(() => !document.querySelector(".pending"));
       assert.equal(state().attempts.length, before.attempts.length + 1);
     }
-    await click("Derse başla →");
+    await click("Derse başla");
     await field.waitFor();
     assert.ok(state().adaptive, "adaptive Python default");
     await send("0", "İndeks sıfırdan başlar");
@@ -110,7 +111,7 @@ async function run(name, reason, width, height) {
       assert.equal(await why.inputValue(), reason);
       await send("36");
     }
-    await click("Yeni sorularla çalış →");
+    await click("Yeni sorularla çalış");
     await card.getByText(/satışlar/).waitFor();
     if (width === 760) await p.getByLabel("Plan paneli").click();
     await p

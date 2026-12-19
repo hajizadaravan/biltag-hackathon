@@ -1,6 +1,9 @@
+import { counted, t, getUILanguage, percent } from "./ui-i18n";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { rounded } from "./DependencyMap";
 import { Segmented } from "./KnowledgeMap";
 import { aids, labels } from "./model";
+import { StateIcon, StatePill } from "./Plan";
 import {
   box,
   describeProblem,
@@ -63,6 +66,35 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 const minZoom = 0.5,
   maxZoom = 2;
 
+type Spot = { x: number; y: number };
+// Orthogonal connector with rounded corners, left to right. Neighbouring
+// columns meet in the gap before the target; longer links run along a lane
+// above the nodes so they never cross a pill.
+function connector(a: Spot, b: Spot) {
+  const sx = a.x + box.width,
+    sy = a.y + box.height / 2,
+    ex = b.x,
+    ey = b.y + box.height / 2,
+    half = box.gapX / 2;
+  const span = Math.round((b.x - a.x) / (box.width + box.gapX));
+  if (span <= 1)
+    return rounded([
+      [sx, sy],
+      [ex - half, sy],
+      [ex - half, ey],
+      [ex, ey],
+    ]);
+  const lane = box.pad / 2;
+  return rounded([
+    [sx, sy],
+    [sx + half, sy],
+    [sx + half, lane],
+    [ex - half, lane],
+    [ex - half, ey],
+    [ex, ey],
+  ]);
+}
+
 function Graph({
   map,
   selected,
@@ -92,14 +124,15 @@ function Graph({
       if (!list.length) return;
       const xs = list.map((x) => layout.place[x].x);
       const ys = list.map((x) => layout.place[x].y);
+      // Extra room on top for the current-topic tag above a pill.
       const x0 = Math.min(...xs) - 16,
-        y0 = Math.min(...ys) - 16,
+        y0 = Math.min(...ys) - 40,
         x1 = Math.max(...xs) + box.width + 16,
         y1 = Math.max(...ys) + box.height + 16;
       const k = clamp(
         Math.min((w - 32) / (x1 - x0), (h - 32) / (y1 - y0)),
         minZoom,
-        1.2,
+        1,
       );
       setView({
         k,
@@ -155,38 +188,45 @@ function Graph({
 
   return (
     <div className="smap-canvas">
-      <div className="smap-zoom" role="group" aria-label="Harita yakınlaştırma">
+      <div
+        className="smap-zoom toolbar-float"
+        role="group"
+        aria-label={t("Harita yakınlaştırma")}
+      >
         <button
           type="button"
-          aria-label="Uzaklaştır"
-          title="Uzaklaştır (−)"
+          className="icon-button"
+          aria-label={t("Uzaklaştır")}
+          title={t("Uzaklaştır (−)")}
           disabled={view.k <= minZoom}
           onClick={() => zoomAt(1 / 1.25)}
         >
-          <Icon name="minus" size={14} />
+          <Icon name="minus" />
         </button>
-        <output aria-live="polite" aria-label="Yakınlaştırma">
-          %{Math.round(view.k * 100)}
+        <output aria-live="polite" aria-label={t("Yakınlaştırma")}>
+          {percent(Math.round(view.k * 100))}
         </output>
         <button
           type="button"
-          aria-label="Yakınlaştır"
-          title="Yakınlaştır (+)"
+          className="icon-button"
+          aria-label={t("Yakınlaştır")}
+          title={t("Yakınlaştır (+)")}
           disabled={view.k >= maxZoom}
           onClick={() => zoomAt(1.25)}
         >
-          <Icon name="plus" size={14} />
+          <Icon name="plus" />
         </button>
         <button
           type="button"
           className="smap-fit"
-          title="Sahaya sığdır (0)"
+          title={t("Sahaya sığdır (0)")}
           onClick={() => {
             touched.current = false;
             fit(goal);
           }}
         >
-          Sahaya sığdır
+          <Icon name="scan" />
+          {t("Sahaya sığdır")}
         </button>
       </div>
       <div
@@ -195,7 +235,7 @@ function Graph({
         data-dragging={dragging || undefined}
         tabIndex={0}
         role="group"
-        aria-label="Ön koşul grafı. Sürükleyerek kaydır, ok tuşlarıyla gez, artı ve eksiyle yakınlaştır, sıfırla sığdır."
+        aria-label={t("Ön koşul grafı. Sürükleyerek kaydır, ok tuşlarıyla gez, artı ve eksiyle yakınlaştır, sıfırla sığdır.")}
         aria-describedby={`${id}-arrow`}
         onPointerDown={(e) => {
           if ((e.target as HTMLElement).closest(".smap-node")) return;
@@ -258,27 +298,14 @@ function Graph({
             height={layout.height}
             aria-hidden="true"
           >
-            <defs>
-              <marker
-                id={`${id}-head`}
-                markerWidth="8"
-                markerHeight="8"
-                refX="7"
-                refY="4"
-                orient="auto"
-                markerUnits="userSpaceOnUse"
-              >
-                <path d="M0 0 L8 4 L0 8 Z" fill="context-stroke" />
-              </marker>
-            </defs>
-            {layout.edges.map((edge: { from: string; to: string; path: string }) => {
+            {layout.edges.map((edge: { from: string; to: string }) => {
               const meta = map.edges.find(
                 (x) => x.from === edge.from && x.to === edge.to,
               );
               return (
                 <path
                   key={edge.from + ">" + edge.to}
-                  d={edge.path}
+                  d={connector(layout.place[edge.from], layout.place[edge.to])}
                   className="smap-edge"
                   data-edge={edge.from + ">" + edge.to}
                   data-path={meta?.onPath || undefined}
@@ -286,7 +313,6 @@ function Graph({
                   data-related={
                     edge.from === selected || edge.to === selected || undefined
                   }
-                  markerEnd={`url(#${id}-head)`}
                 />
               );
             })}
@@ -303,24 +329,28 @@ function Graph({
                 data-active={n.active || undefined}
                 data-path={n.onPath || undefined}
                 aria-pressed={n.id === selected}
-                aria-label={`${n.title} · ${n.label}${n.active ? " · şu anki konu" : ""}`}
+                aria-label={`${n.title} · ${n.label}${n.active ? t(" · şu anki konu") : ""}`}
                 style={{
                   left: p.x,
                   top: p.y,
                   width: box.width,
                   height: box.height,
                 }}
+                title={`${n.title} · ${n.label}`}
                 onClick={() => select(n.id)}
               >
+                <StateIcon state={n.dot} />
                 <span className="smap-node-title">{n.title}</span>
-                <span className="smap-node-status">
-                  <b className={n.dot} aria-hidden="true" />
-                  {n.label}
-                </span>
-                {n.active && <span className="smap-now">Şu an</span>}
+                {n.active && (
+                  <span className="smap-now pill" data-tone="blue">
+                    <Icon name="circle-dot" size={12} />
+                    {t("Şu an")}
+                  </span>
+                )}
                 {!n.active && n.target && map.detour?.returns && (
-                  <span className="smap-now" data-kind="target">
-                    Asıl soru
+                  <span className="smap-now pill" data-kind="target" data-tone="gray">
+                    <Icon name="target" size={12} />
+                    {t("Asıl soru")}
                   </span>
                 )}
               </button>
@@ -329,7 +359,7 @@ function Graph({
         </div>
       </div>
       <p className="smap-caption" id={`${id}-arrow`}>
-        Ok, ön koşuldan ona dayanan beceriye gider.
+        {t("Ok, ön koşuldan ona dayanan beceriye gider.")}
       </p>
     </div>
   );
@@ -348,7 +378,7 @@ function List({
   return (
     <ol
       className="smap-list"
-      aria-label="Konular ve ön koşullar"
+      aria-label={t("Konular ve ön koşullar")}
       onKeyDown={(e) => {
         if (!["ArrowDown", "ArrowUp"].includes(e.key)) return;
         const all = [
@@ -368,31 +398,50 @@ function List({
             aria-pressed={n.id === selected}
             onClick={() => select(n.id)}
           >
-            <b className={n.dot} aria-hidden="true" />
-            <span>
-              {n.title}
-              <em>
-                {n.label}
-                {n.active ? " · şu an" : ""}
-              </em>
-            </span>
+            <StateIcon state={n.dot} />
+            <span className="smap-row-title">{n.title}</span>
+            {n.active && (
+              <span className="pill" data-tone="blue">
+                <Icon name="circle-dot" size={12} />
+                {t("Şu an")}
+              </span>
+            )}
+            <em>{n.label}</em>
           </button>
           <p>
-            <small>Ön koşul</small>
-            {n.requires.length
-              ? n.requires.map((r) => (
-                  <button key={r} type="button" onClick={() => select(r)}>
-                    {title(r)} → {n.title}
-                  </button>
-                ))
-              : "Yok"}
+            <small>{t("Ön koşul")}</small>
+            {n.requires.length ? (
+              n.requires.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  className="smap-rel"
+                  aria-label={`${title(r)} → ${n.title}`}
+                  onClick={() => select(r)}
+                >
+                  {title(r)}
+                  <Icon name="arrow-right" size={14} />
+                  {n.title}
+                </button>
+              ))
+            ) : (
+              <span className="smap-none">{t("Yok")}</span>
+            )}
           </p>
           {n.dependents.length > 0 && (
             <p>
-              <small>Buna dayanan</small>
+              <small>{t("Buna dayanan")}</small>
               {n.dependents.map((d) => (
-                <button key={d} type="button" onClick={() => select(d)}>
-                  {n.title} → {title(d)}
+                <button
+                  key={d}
+                  type="button"
+                  className="smap-rel"
+                  aria-label={`${n.title} → ${title(d)}`}
+                  onClick={() => select(d)}
+                >
+                  {n.title}
+                  <Icon name="arrow-right" size={14} />
+                  {title(d)}
                 </button>
               ))}
             </p>
@@ -429,137 +478,160 @@ function Detail({
     !!map.targetId && node.dependents.includes(map.targetId);
   const text = node.summary ?? (restricted ? null : node.explanation);
   return (
-    <aside className="smap-detail" aria-label="Konu ayrıntısı">
-      <div className="smap-detail-head">
-        <small className="tiny-label">
-          {node.active ? "Şu anki konu" : node.target ? "Asıl soru" : "Konu"}
-        </small>
-        <h3 aria-live="polite">{node.title}</h3>
-        <p className="smap-status" data-status={node.status}>
-          <b className={node.dot} aria-hidden="true" />
-          {node.label}
-        </p>
+    <aside className="smap-detail peek" aria-label={t("Konu ayrıntısı")}>
+      <div className="smap-detail-head peek-bar">
+        <span className="smap-detail-kind">
+          {node.active ? t("Şu anki konu") : node.target ? t("Asıl soru") : t("Konu")}
+        </span>
       </div>
-      {text && <p className="smap-text">{text}</p>}
-      {!restricted && node.summary && node.explanation && (
-        <p className="smap-explain">{node.explanation}</p>
-      )}
-      {restricted && (node.explanation || last) && (
-        <p className="smap-hidden">
-          <Icon name="lock" size={13} />
-          Soru açıkken açıklama ve yanıt metinleri gizli.
+      <div className="smap-detail-body peek-body">
+        <h3 className="peek-title" aria-live="polite">
+          {node.title}
+        </h3>
+        <p className="smap-status" data-status={node.status}>
+          <StatePill state={node.dot}>{node.label}</StatePill>
         </p>
-      )}
-      <section>
-        <small className="tiny-label">Ön koşullar</small>
-        {node.requires.length ? (
-          <ul className="smap-links">
-            {node.requires.map((r) => {
-              const p = byId(r);
-              return (
-                <li key={r}>
-                  <button type="button" onClick={() => select(r)}>
-                    <b className={p?.dot ?? "gray"} aria-hidden="true" />
-                    <span>
-                      {p?.title ?? r}
-                      <em>{p?.label}</em>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <p className="smap-quiet">Ön koşulu yok.</p>
+        {text && <p className="smap-text">{text}</p>}
+        {!restricted && node.summary && node.explanation && (
+          <p className="smap-explain callout">{node.explanation}</p>
         )}
-        {node.dependents.length > 0 && (
-          <p className="smap-quiet">
-            Buna dayanan:{" "}
-            {node.dependents.map((d) => byId(d)?.title ?? d).join(", ")}
+        {restricted && (node.explanation || last) && (
+          <p className="smap-hidden">
+            <Icon name="lock" size={14} />
+            {t("Soru açıkken açıklama ve yanıt metinleri gizli.")}
           </p>
         )}
-      </section>
-      <section>
-        <small className="tiny-label">Son uygun cevap</small>
-        {last ? (
-          <div
-            className="smap-attempt"
-            data-result={
-              last.correct === null ? "none" : last.correct ? "yes" : "no"
-            }
-          >
-            <small>
-              {labels[last.phase] ?? last.phase} ·{" "}
-              {last.help ? aids[last.support || ""] || "Yardımlı" : "Yardımsız"}{" "}
-              · {node.attempts} kayıt
-            </small>
-            {!restricted && last.prompt && <p>{last.prompt}</p>}
-            <p className="smap-answer">
-              {!restricted && <strong>{last.answer} </strong>}
-              <span>
-                {last.correct === null
-                  ? "Puanlanmadı"
-                  : last.correct
-                    ? "✓ Doğru"
-                    : "× Yanlış"}
-              </span>
+        <section>
+          <h4>{t("Ön koşullar")}</h4>
+          {node.requires.length ? (
+            <ul className="smap-links">
+              {node.requires.map((r) => {
+                const p = byId(r);
+                return (
+                  <li key={r}>
+                    <button type="button" onClick={() => select(r)}>
+                      <StateIcon state={p?.dot ?? "gray"} />
+                      <span>{p?.title ?? r}</span>
+                      <em>{p?.label}</em>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="smap-quiet">{t("Ön koşulu yok.")}</p>
+          )}
+          {node.dependents.length > 0 && (
+            <p className="smap-quiet">
+              {t("Buna dayanan:")}{" "}
+              {node.dependents.map((d) => byId(d)?.title ?? d).join(", ")}
             </p>
-            <time>{new Date(last.time).toLocaleString("tr-TR")}</time>
-          </div>
-        ) : (
-          <p className="smap-quiet">Henüz değerlendirilmedi</p>
-        )}
-      </section>
-      <section>
-        <small className="tiny-label">Neden bu durumda</small>
-        <p className="smap-reason">{node.reason}</p>
-        {node.active && map.detour && (
-          <p className="smap-reason">{map.detour.reason}</p>
-        )}
-        {!restricted && node.decision && (
-          <p className="smap-quiet">Son karar · {node.decision}</p>
-        )}
-      </section>
-      {(reviewable ||
-        (node.target && map.canReturn) ||
-        (prerequisiteOfGoal && !node.active)) && (
-        <div className="smap-actions">
-          {reviewable && (
-            <>
+          )}
+        </section>
+        <section>
+          <h4>{t("Son uygun cevap")}</h4>
+          {last ? (
+            <div
+              className="smap-attempt"
+              data-result={
+                last.correct === null ? "none" : last.correct ? "yes" : "no"
+              }
+            >
+              <p className="smap-answer">
+                <span
+                  className="pill"
+                  data-tone={
+                    last.correct === null
+                      ? "gray"
+                      : last.correct
+                        ? "green"
+                        : "red"
+                  }
+                >
+                  <Icon
+                    name={
+                      last.correct === null
+                        ? "circle-dashed"
+                        : last.correct
+                          ? "circle-check"
+                          : "circle-x"
+                    }
+                    size={12}
+                  />
+                  {last.correct === null
+                    ? t("Puanlanmadı")
+                    : last.correct
+                      ? t("Doğru")
+                      : t("Yanlış")}
+                </span>
+                {!restricted && <strong>{last.answer}</strong>}
+              </p>
+              {!restricted && last.prompt && (
+                <p className="smap-prompt">{last.prompt}</p>
+              )}
+              <small>
+                {labels[last.phase] ?? last.phase} ·{" "}
+                {last.help ? aids[last.support || ""] || t("Yardımlı") : t("Yardımsız")}{" "}
+                · {counted(node.attempts, "kayıt")}
+              </small>
+              <time>{new Date(last.time).toLocaleString(getUILanguage())}</time>
+            </div>
+          ) : (
+            <p className="smap-quiet">{t("Henüz değerlendirilmedi")}</p>
+          )}
+        </section>
+        <section>
+          <h4>{t("Neden bu durumda")}</h4>
+          <p className="smap-reason">{node.reason}</p>
+          {node.active && map.detour && (
+            <p className="smap-reason">{map.detour.reason}</p>
+          )}
+          {!restricted && node.decision && (
+            <p className="smap-quiet">{t("Son karar ·")} {node.decision}</p>
+          )}
+        </section>
+        {(reviewable ||
+          (node.target && map.canReturn) ||
+          (prerequisiteOfGoal && !node.active)) && (
+          <div className="smap-actions">
+            {reviewable && (
+              <>
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy}
+                  aria-label={t("Ön koşulu çalış · {0}", node.title)}
+                  onClick={() => review(node.id)}
+                >
+                  <Icon name="corner-up-left" />
+                  {t("Ön koşulu çalış")}
+                </button>
+                <p className="smap-quiet">
+                  {t("Yazdığın yanıt saklanır. Bitince asıl soruya dönersin ve o yanıt yardımlı kaydedilir.")}
+                </p>
+              </>
+            )}
+            {!reviewable && prerequisiteOfGoal && !node.active && (
+              <p className="smap-quiet">
+                {node.id === "py.value"
+                  ? t("Bu ayrım, bir yanıt sıra numarası gibi okunduğunda aynı listeyle ayrıca kontrol edilir.")
+                  : t("Ön koşul çalışması, asıl soru açıkken ve bekleyen yanıt yokken başlatılabilir.")}
+              </p>
+            )}
+            {node.target && map.canReturn && (
               <button
                 type="button"
-                className="primary"
+                className="go"
                 disabled={busy}
-                aria-label={`Ön koşulu çalış · ${node.title}`}
-                onClick={() => review(node.id)}
+                onClick={back}
               >
-                Ön koşulu çalış
+                <Icon name="corner-down-right" />
+                {t("Asıl soruya dön")}
               </button>
-              <p className="smap-quiet">
-                Yazdığın yanıt saklanır. Bitince asıl soruya dönersin ve o
-                yanıt yardımlı kaydedilir.
-              </p>
-            </>
-          )}
-          {!reviewable && prerequisiteOfGoal && !node.active && (
-            <p className="smap-quiet">
-              {node.id === "py.value"
-                ? "Bu ayrım, bir yanıt sıra numarası gibi okunduğunda aynı listeyle ayrıca kontrol edilir."
-                : "Ön koşul çalışması, asıl soru açıkken ve bekleyen yanıt yokken başlatılabilir."}
-            </p>
-          )}
-          {node.target && map.canReturn && (
-            <button
-              type="button"
-              className="go"
-              disabled={busy}
-              onClick={back}
-            >
-              Asıl soruya dön
-            </button>
-          )}
-        </div>
-      )}
+            )}
+          </div>
+        )}
+      </div>
     </aside>
   );
 }
@@ -614,6 +686,7 @@ export function SessionMap({
   }, []);
 
   const title = (id: string) => map?.nodes.find((n) => n.id === id)?.title ?? id;
+  const ready = !failed && !!map?.nodes.length && !!node;
   return (
     <dialog
       ref={dialog}
@@ -625,82 +698,87 @@ export function SessionMap({
       }}
     >
       <header className="smap-head">
-        <div className="smap-title">
-          <small className="tiny-label">
-            Bilgi haritam · {stages[map?.stage ?? 1]}
-          </small>
-          <h2 id={heading}>{map?.goal || "Oturum"}</h2>
-        </div>
-        <ul className="smap-key" aria-label="Durum açıklaması">
-          {legend.map((key: string) => (
-            <li key={key}>
-              <b className={statusInfo[key].dot} aria-hidden="true" />
-              {statusInfo[key].label}
-            </li>
-          ))}
-          <li>
-            <span className="smap-key-now" aria-hidden="true" />
-            Şu anki konu
-          </li>
-        </ul>
+        <p className="smap-crumb">
+          {t("Bilgi haritam ·")} <span>{t(stages[map?.stage ?? 1])}</span>
+        </p>
         <div className="smap-head-actions">
           {openGlobal && node && !failed && (
             <button
               type="button"
-              className="smap-global"
+              className="quiet smap-global"
               onClick={() => openGlobal(node.id)}
             >
-              Tüm dersler
+              <Icon name="arrow-up-right" size={14} />
+              {t("Tüm dersler")}
             </button>
           )}
           <button
             type="button"
-            className="icon-button small smap-close"
-            aria-label="Haritayı kapat"
-            title="Haritayı kapat (esc)"
+            className="icon-button smap-close"
+            aria-label={t("Haritayı kapat")}
+            title={t("Haritayı kapat (esc)")}
             onClick={close}
           >
-            <Icon name="close" size={15} />
+            <Icon name="x" />
           </button>
         </div>
+        <div className="smap-title">
+          <h2 id={heading}>{map?.goal || t("Oturum")}</h2>
+        </div>
       </header>
+      {ready && (
+        <div className="smap-bar">
+          <Segmented value={view} set={setView} label={t("Harita görünümü")} />
+          {map.detour && (
+            <span className="smap-detour pill" data-tone="yellow">
+              <Icon name="git-branch" size={12} />
+              {map.detour.tag}
+            </span>
+          )}
+          <ul className="smap-key" aria-label={t("Durum açıklaması")}>
+            {legend.map((key: string) => (
+              <li key={key}>
+                <StateIcon state={statusInfo[key].dot} size={12} />
+                {statusInfo[key].label}
+              </li>
+            ))}
+            <li>
+              <span className="smap-key-now" aria-hidden="true" />
+              {t("Şu anki konu")}
+            </li>
+          </ul>
+        </div>
+      )}
       {failed ? (
         <div className="smap-state" data-state="error" role="alert">
-          <h3>Harita yüklenemedi</h3>
+          <h3>
+            <Icon name="circle-x" size={18} />
+            {t("Harita yüklenemedi")}
+          </h3>
           {error && <p>{error}</p>}
           {map?.problems.map((p, i) => (
             <p key={i}>{describeProblem(p, title)}</p>
           ))}
           <p className="smap-quiet">
-            Dersin kendisi etkilenmedi. Derse dönüp devam edebilirsin.
+            {t("Dersin kendisi etkilenmedi. Derse dönüp devam edebilirsin.")}
           </p>
           <button type="button" className="primary" onClick={close}>
-            Derse dön
+            {t("Derse dön")}
           </button>
         </div>
-      ) : !map?.nodes.length || !node ? (
+      ) : !ready || !map || !node ? (
         <div className="smap-state" data-state="empty" role="status">
-          <h3>Haritada henüz konu yok</h3>
+          <h3>{t("Haritada henüz konu yok")}</h3>
           <p className="smap-quiet">
-            Bu oturumda gösterilecek bir kavram bulunmuyor. Ders konuları
-            eklendiğinde burada görünür.
+            {t("Bu oturumda gösterilecek bir kavram bulunmuyor. Ders konuları eklendiğinde burada görünür.")}
           </p>
           <button type="button" className="primary" onClick={close}>
-            Derse dön
+            {t("Derse dön")}
           </button>
         </div>
       ) : (
         <div className="smap-body">
-          <section className="smap-graph" aria-label="Ön koşul haritası">
-            <div className="smap-bar">
-              <Segmented value={view} set={setView} label="Harita görünümü" />
-              {map.detour && (
-                <p className="smap-detour">
-                  <b className="yellow" aria-hidden="true" />
-                  {map.detour.tag}
-                </p>
-              )}
-            </div>
+          <section className="smap-graph" aria-label={t("Ön koşul haritası")}>
             {view === "graph" ? (
               <Graph map={map} selected={node.id} select={setSelected} />
             ) : (

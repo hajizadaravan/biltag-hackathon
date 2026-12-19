@@ -1,4 +1,6 @@
 "use client";
+import type { Lang } from "./Languages";
+import { tIn } from "./ui-i18n";
 
 import { useId, useState } from "react";
 import "./example-lab.css";
@@ -13,20 +15,21 @@ const lists = {
   },
 };
 
-function ListExample({ id }: { id: keyof typeof lists }) {
+function ListExample({ id, language }: { id: keyof typeof lists; language: Lang }) {
   const title = useId();
   const [index, setIndex] = useState(0);
-  const { name, values } = lists[id];
-  const labels = id === "sales.lookup" ? lists[id].labels : undefined;
+  const { values } = lists[id];
+  const name = tIn(language, lists[id].name);
+  const labels = id === "sales.lookup" ? lists[id].labels.map((day) => tIn(language, day)) : undefined;
   const value = values[index];
 
   return (
-    <section className="example-lab" aria-labelledby={title}>
-      <h3 id={title}>Listedeki konumu seç</h3>
+    <section lang={language} className="example-lab" aria-labelledby={title}>
+      <h3 id={title}>{tIn(language, "Listedeki konumu seç")}</h3>
       <p>
         {id === "py.index"
-          ? "Soldan başla. Her kutuda kaç adım ilerlediğine bak."
-          : "Bir kutuya bas ve o konumda hangi değerin okunduğuna bak."}
+          ? tIn(language, "Soldan başla. Her kutuda kaç adım ilerlediğine bak.")
+          : tIn(language, "Bir kutuya bas ve o konumda hangi değerin okunduğuna bak.")}
       </p>
       <code className="example-lab-list">
         {name} = [{values.join(", ")}]
@@ -34,7 +37,7 @@ function ListExample({ id }: { id: keyof typeof lists }) {
       <div
         className="example-lab-choices"
         role="group"
-        aria-label="Liste konumları"
+        aria-label={tIn(language, "Liste konumları")}
         onKeyDown={(e) => {
           const digit = Number(e.key);
           const next =
@@ -68,7 +71,7 @@ function ListExample({ id }: { id: keyof typeof lists }) {
           >
             {labels && <span>{labels[i]}</span>}
             <strong>{item}</strong>
-            <span>İndeks {i}</span>
+            <span>{tIn(language, "İndeks")} {i}</span>
           </button>
         ))}
       </div>
@@ -79,11 +82,13 @@ function ListExample({ id }: { id: keyof typeof lists }) {
         <span>
           {id === "py.index"
             ? index === 0
-              ? "İlk kutudasın. Henüz adım atmadın."
-              : `İlk kutudan sağa ${index} adım attın.`
+              ? tIn(language, "İlk kutudasın. Henüz adım atmadın.")
+              : index === 1
+                ? tIn(language, "İlk kutudan sağa bir adım attın.")
+                : tIn(language, "İlk kutudan sağa {0} adım attın.", index)
             : labels
-              ? `${labels[index]} günü ${value} satış yapıldı.`
-              : `Soldan ${index + 1}. kutuda ${value} var.`}
+              ? tIn(language, "{0} günü {1} satış yapıldı.", labels[index], value)
+              : tIn(language, "Soldan {0}. kutuda {1} var.", index + 1, value)}
         </span>
       </div>
     </section>
@@ -97,20 +102,20 @@ const days = [
 const smaller = days[0].sales;
 const larger = days[1].sales;
 
-function SalesDifference() {
+function SalesDifference({ language }: { language: Lang }) {
   const title = useId();
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <section className="example-lab" aria-labelledby={title}>
-      <h3 id={title}>Çubuklarla satış farkını gör</h3>
+    <section lang={language} className="example-lab" aria-labelledby={title}>
+      <h3 id={title}>{tIn(language, "Çubuklarla satış farkını gör")}</h3>
       <p>
-        Çubuklar aynı yerden başlıyor. Uzun çubuğun nerede devam ettiğine bak.
+        {tIn(language, "Çubuklar aynı yerden başlıyor. Uzun çubuğun nerede devam ettiğine bak.")}
       </p>
       <dl className="example-lab-chart">
         {days.map(({ label, sales }) => (
           <div key={label}>
-            <dt>{label}</dt>
+            <dt>{tIn(language, label)}</dt>
             <dd>
               <span className="example-lab-bar-track" aria-hidden="true">
                 <span
@@ -127,7 +132,7 @@ function SalesDifference() {
                   )}
                 </span>
               </span>
-              <strong>{sales} satış</strong>
+              <strong>{sales} {tIn(language, "satış")}</strong>
             </dd>
           </div>
         ))}
@@ -138,7 +143,7 @@ function SalesDifference() {
         aria-pressed={expanded}
         onClick={() => setExpanded(!expanded)}
       >
-        Farkı vurgula
+        {tIn(language, "Farkı vurgula")}
       </button>
       <div
         className="example-lab-result example-lab-sales-result"
@@ -150,8 +155,7 @@ function SalesDifference() {
               {larger} − {smaller} = {larger - smaller}
             </code>
             <span>
-              Taralı bölüm, Perşembe günü yapılan {larger - smaller} ek satışı
-              gösterir.
+              {tIn(language, "Taralı bölüm, Perşembe günü yapılan {0} ek satışı gösterir.", larger - smaller)}
             </span>
           </>
         )}
@@ -160,14 +164,14 @@ function SalesDifference() {
   );
 }
 
-export function ExampleLab({ id }: { id: string }) {
+export function ExampleLab({ id, language }: { id: string; language: Lang }) {
   switch (id) {
     case "py.index":
     case "py.lookup":
     case "sales.lookup":
-      return <ListExample key={id} id={id} />;
+      return <ListExample language={language} key={id} id={id} />;
     case "sales.difference":
-      return <SalesDifference />;
+      return <SalesDifference language={language} />;
     default:
       return null;
   }

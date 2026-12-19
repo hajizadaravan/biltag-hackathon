@@ -1,3 +1,5 @@
+import { displayGoal, t, tIn, getUILanguage } from "./ui-strings.mjs";
+import mastery from "../desktop/mastery.cjs";
 import { attemptsFor, curriculum, evidenceOf } from "./adaptive.mjs";
 
 // One derived view of the current session. The Plan panel and the session
@@ -13,14 +15,14 @@ export function stageIndex(phase) {
 }
 
 export const statusInfo = {
-  untested: { dot: "gray", label: "Henüz değerlendirilmedi", mark: "○" },
-  learning: { dot: "blue", label: "Öğreniliyor", mark: "◐" },
-  review: { dot: "yellow", label: "Tekrar gerekli", mark: "!" },
-  check: { dot: "yellow", label: "Kontrol bekliyor", mark: "?" },
-  applied: { dot: "green", label: "Uygulandı", mark: "✓" },
-  helped: { dot: "green", label: "Yardımla çözüldü", mark: "✓" },
-  independent: { dot: "purple", label: "Bağımsız çözüldü", mark: "★" },
-  recalled: { dot: "recalled", label: "Hatırlandı", mark: "↺" },
+  untested: { dot: "gray", get label() { return t("Henüz değerlendirilmedi"); }, mark: "○" },
+  learning: { dot: "blue", get label() { return t("Öğreniliyor"); }, mark: "◐" },
+  review: { dot: "yellow", get label() { return t("Tekrar gerekli"); }, mark: "!" },
+  check: { dot: "yellow", get label() { return t("Kontrol bekliyor"); }, mark: "?" },
+  applied: { dot: "green", get label() { return t("Uygulandı"); }, mark: "✓" },
+  helped: { dot: "green", get label() { return t("Yardımla çözüldü"); }, mark: "✓" },
+  independent: { dot: "purple", get label() { return t("Bağımsız çözüldü"); }, mark: "★" },
+  recalled: { dot: "recalled", get label() { return t("Hatırlandı"); }, mark: "↺" },
 };
 // Shown in the map header. Applied and helped share a colour, so one entry.
 export const legend = ["untested", "review", "helped", "independent"];
@@ -67,11 +69,11 @@ export function validateGraph(nodes) {
 
 export function describeProblem(p, title = (id) => id) {
   if (p.type === "missing")
-    return `“${title(p.id)}” olmayan bir ön koşula bağlı: ${p.missing}.`;
+    return t("“{0}” olmayan bir ön koşula bağlı: {1}.", title(p.id), p.missing);
   if (p.type === "cycle")
-    return `Ön koşullar döngü oluşturuyor: ${p.path.map(title).join(" → ")}.`;
-  if (p.type === "duplicate") return `Aynı kimlik iki kez kullanılmış: ${p.id}.`;
-  return "Kimliği olmayan bir konu var.";
+    return t("Ön koşullar döngü oluşturuyor: {0}.", p.path.map(title).join(" → "));
+  if (p.type === "duplicate") return t("Aynı kimlik iki kez kullanılmış: {0}.", p.id);
+  return t("Kimliği olmayan bir konu var.");
 }
 
 const answered = (a) => a.correct === true || a.correct === false;
@@ -83,9 +85,11 @@ function classicStatus(topic, own) {
   if (!last) return "learning";
   if (!last.correct) return "review";
   if (topic.recall) return "recalled";
-  if (last.phase === "practice") return last.help ? "helped" : "independent";
+  if (last.phase === "practice")
+    return last.help ? "helped" : mastery.hasMastery(last) ? "independent" : "check";
   // The flow re-teaches an uncertain diagnostic even when it was correct.
-  if (last.phase === "measure" && topic.status === "yellow") return "review";
+  if (last.phase === "measure" && topic.status === "yellow")
+    return last.help ? "helped" : "check";
   return "applied";
 }
 
@@ -96,42 +100,42 @@ function adaptiveStatus(state, last) {
   return last?.correct ? "check" : "review";
 }
 
-function reasonFor(status, last) {
+function reasonFor(status, last, language) {
   switch (status) {
     case "untested":
-      return "Henüz değerlendirilmedi.";
+      return tIn(language, "Henüz değerlendirilmedi.");
     case "learning":
-      return "Açıklamayı gördün ama bu konuda puanlanan bir yanıtın yok.";
+      return tIn(language, "Açıklamayı gördün ama bu konuda puanlanan bir yanıtın yok.");
     case "review":
-      return "Son yanıtın beklenen sonuçla eşleşmedi.";
+      return tIn(language, "Son yanıtın beklenen sonuçla eşleşmedi.");
     case "check":
-      return "Son yanıtın doğru, yeni bir örnekle doğrulanmayı bekliyor.";
+      return tIn(language, "Son yanıtın doğru, yeni bir örnekle doğrulanmayı bekliyor.");
     case "applied":
-      return "Ders sırasında doğru yanıtladın, bağımsız alıştırma henüz yok.";
+      return tIn(language, "Ders sırasında doğru yanıtladın, bağımsız alıştırma henüz yok.");
     case "helped":
-      return "Son doğru yanıtını yardımla verdin, yardımsız kontrol bekliyor.";
+      return tIn(language, "Son doğru yanıtını yardımla verdin, yardımsız kontrol bekliyor.");
     case "independent":
       return last?.phase === "practice"
-        ? "Alıştırmada yardımsız doğru yanıt verdin."
-        : "Yardım almadan doğru yanıtladın.";
+        ? tIn(language, "Alıştırmada yardımsız doğru yanıt verdin.")
+        : tIn(language, "Yardım almadan doğru yanıtladın.");
     case "recalled":
-      return "Metni doğru hatırladın.";
+      return tIn(language, "Metni doğru hatırladın.");
   }
 }
 
-function adaptiveDetour(a, nodes) {
+function adaptiveDetour(a, nodes, language) {
   const q = a.question;
   if (!q || !["zero", "review", "value"].includes(q.kind)) return null;
   const chosen = !!a.original?.chosen || q.id.endsWith(":review");
   const title = (id) => nodes.find((n) => n.id === id)?.title ?? id;
   const reason =
     q.kind === "value"
-      ? "Sıra numarasını değerle karıştırmamak için aynı listede kısa bir ayrım yapıyoruz."
+      ? tIn(language, "Sıra numarasını değerle karıştırmamak için aynı listede kısa bir ayrım yapıyoruz.")
       : q.kind === "zero"
-        ? "Bekleyen soruya geçmeden önce ilk indeksi ayrı bir soruyla kontrol ediyoruz."
+        ? tIn(language, "Bekleyen soruya geçmeden önce ilk indeksi ayrı bir soruyla kontrol ediyoruz.")
         : chosen
-          ? "Bu ön koşulu sen açtın, doğru yanıtlayınca asıl soruya döneceksin."
-          : "İlk indeks kontrolü tutmadı, bu yüzden önce ilk konumu bir örnekle çalışıyoruz.";
+          ? tIn(language, "Bu ön koşulu sen açtın, doğru yanıtlayınca asıl soruya döneceksin.")
+          : tIn(language, "İlk indeks kontrolü tutmadı, bu yüzden önce ilk konumu bir örnekle çalışıyoruz.");
   return {
     kind: q.kind,
     chosen,
@@ -139,21 +143,24 @@ function adaptiveDetour(a, nodes) {
     returns: q.kind !== "value",
     tag:
       q.kind === "value"
-        ? "Ara adım · " + title("py.lookup")
-        : "Ara adım · asıl soru bekliyor",
+        ? t("Ara adım · ") + title("py.lookup")
+        : t("Ara adım · asıl soru bekliyor"),
   };
 }
 
 export function buildSessionMap(s) {
   if (!s || !Array.isArray(s.nodes) || !Array.isArray(s.attempts))
-    throw Error("Oturum verisi okunamadı.");
+    throw Error(t("Oturum verisi okunamadı."));
   const a = s.adaptive;
+  const language = s.sessionLearningLanguage ?? getUILanguage();
   const base = a
     ? curriculum.map((c) => {
         const topic = s.nodes.find((n) => n.id === c.id);
         return {
           ...c,
-          explanation: c.explanation ?? topic?.explanation ?? null,
+          title: tIn(language, c.title),
+          summary: tIn(language, c.summary),
+          explanation: c.explanation ? tIn(language, c.explanation) : topic?.explanation ?? null,
           quote: topic?.quote ?? null,
         };
       })
@@ -182,7 +189,7 @@ export function buildSessionMap(s) {
       : q?.kind === "value"
         ? "py.lookup"
         : activeId;
-    detour = adaptiveDetour(a, base);
+    detour = adaptiveDetour(a, base, language);
     canReturn = !a.pending && !!a.original && q?.kind === "review";
   } else {
     const current = s.nodes[s.index];
@@ -196,8 +203,8 @@ export function buildSessionMap(s) {
         chosen: true,
         returns: true,
         reason:
-          "Bekleyen soruya geçmeden önce bu ön koşulu bir soruyla kontrol ediyoruz.",
-        tag: "Ara adım · asıl soru bekliyor",
+          tIn(language, "Bekleyen soruya geçmeden önce bu ön koşulu bir soruyla kontrol ediyoruz."),
+        tag: t("Ara adım · asıl soru bekliyor"),
       };
     }
   }
@@ -232,7 +239,7 @@ export function buildSessionMap(s) {
       dot: info.dot,
       label: info.label,
       mark: info.mark,
-      reason: reasonFor(status, last),
+      reason: reasonFor(status, last, language),
       decision: last?.next?.reason ?? null,
       attempts: own.length,
       last,
@@ -252,7 +259,7 @@ export function buildSessionMap(s) {
         })),
       );
   return {
-    goal: s.goal ?? "",
+    goal: displayGoal(s),
     stage: stageIndex(phase),
     nodes,
     edges,
@@ -286,7 +293,7 @@ export function planOrder(map) {
 
 // Layered left-to-right layout: a concept sits one column right of its
 // furthest prerequisite. Only called on validated, acyclic graphs.
-export const box = { width: 216, height: 84, gapX: 96, gapY: 28, pad: 24 };
+export const box = { width: 216, height: 40, gapX: 72, gapY: 36, pad: 32 };
 
 export function layoutMap(nodes) {
   const byId = new Map(nodes.map((n) => [n.id, n]));

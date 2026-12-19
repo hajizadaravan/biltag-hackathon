@@ -2,6 +2,7 @@ const { _electron } = require("playwright"),
   fs = require("node:fs"),
   assert = require("node:assert/strict");
 const root = fs.mkdtempSync("/tmp/learning-smoke-");
+fs.writeFileSync(root + "/languages.json", JSON.stringify({interfaceLanguage:"tr",defaultLearningLanguage:"auto"}));
 const env = { ...process.env, LEARNING_ROOT: root };
 delete env.ELECTRON_RUN_AS_NODE;
 let app, p;
@@ -55,7 +56,7 @@ function solve(prompt) {
       window.titleEvents.push(titles),
     );
   });
-  await click("Derse başla →");
+  await click("Derse başla");
   await p
     .locator("form h2, p[role=alert]")
     .first()
@@ -98,7 +99,7 @@ function solve(prompt) {
   assert.equal(await p.locator("form h2").innerText(), second.question);
   await p.getByLabel("Model").selectOption("Yerel");
   await answer(solve(second.question));
-  await click("Yeni sorularla çalış →");
+  await click("Yeni sorularla çalış");
   await answer(solve(first.practice));
   await answer(solve(second.practice));
   assert.equal(state().nodes[1].status, "purple");

@@ -1,3 +1,8 @@
+import teaching from "../desktop/teaching.cjs";
+import answers from "../desktop/answers.cjs";
+import mastery from "../desktop/mastery.cjs";
+const { awardFor, hasMastery, expressesDoubt, isUncertain } = mastery;
+
 const INDEX = "py.index",
   LOOKUP = "py.lookup",
   VALUE = "py.value";
@@ -42,7 +47,7 @@ export function evidenceOf(attempts, skill) {
   const last = own.at(-1);
   const state = !last
     ? "untested"
-    : last.mastered
+    : hasMastery(last)
       ? "independent"
       : last.correct && last.help
         ? "helped"
@@ -50,7 +55,7 @@ export function evidenceOf(attempts, skill) {
   return {
     state,
     helped: own.filter((x) => x.help && x.correct).length,
-    independent: own.filter((x) => x.mastered).length,
+    independent: own.filter(hasMastery).length,
     needsCheck: state !== "independent",
     usedHelp: own.some((x) => x.help),
   };
@@ -81,6 +86,7 @@ function present(s, phase, skill, item, kind = "task", support) {
   if (support) s.support = support;
   a.question = {
     ...item,
+    prompt:teaching.text(item.prompt,s.sessionLearningLanguage),
     kind,
     skill,
     id: a.sessionId + ":" + (s.attempts.length + 1),
@@ -95,18 +101,28 @@ export function beginAdaptive(s) {
   return present(s, "measure", INDEX, { prompt: n.measure, key: n.measureKey });
 }
 
+function seenPrompts(s) {
+  const seen = new Set();
+  for (const course of [...s.history, s]) {
+    const exposed = course !== s && mastery.exposedPractice(course);
+    if (exposed) seen.add(exposed);
+    const topics = new Map(course.nodes.map((n) => [n.id, n]));
+    for (const attempt of course.attempts)
+      seen.add(mastery.answeredPrompt(attempt, topics.get(attempt.id)));
+  }
+  return seen;
+}
+
 function fresh(s, skill, kind = "task") {
   const node = s.nodes[skills.indexOf(skill)];
-  const seen = new Set(
-    [...s.history, s].flatMap((course) => course.attempts.map((x) => x.prompt)),
-  );
+  const seen = seenPrompts(s);
   const choices = node.alternatives.map((x) => ({
     prompt: x.text,
     key: x.answer,
   }));
   if (kind === "task")
     choices.unshift({ prompt: node.practice, key: node.practiceKey });
-  let item = choices.find((x) => !seen.has(x.prompt));
+  let item = choices.find((x) => !seen.has(mastery.normalizedPrompt(x.prompt)));
   if (!item) {
     let n = 51;
     do {
@@ -150,26 +166,26 @@ function interpret(reason, q, correct) {
   const text = reason
     .toLocaleLowerCase("tr")
     .replaceAll("ı", "i")
-    .replaceAll("ə", "e");
+    .replaceAll("ə", "e")
+    .replace(/\b(?:first|1st)\b/g,"birinci")
+    .replace(/\b(?:second|2nd)\b/g,"ikinci")
+    .replace(/\b(?:third|3rd)\b/g,"üçüncü")
+    .replace(/\b(?:fourth|4th)\b/g,"dördüncü")
+    .replace(/\bnot (?:the )?(birinci|ikinci|üçüncü|dördüncü)/gu,"$1 değil");
   const positions = statedPositions(text);
   // Forward questions contain [i]. Reverse questions ask for the index itself.
   const index = Number(q.prompt.match(/\[(\d+)\]/)?.[1] ?? q.key);
-  const oneBased = /birden baş|1['’ ]?den baş/.test(text);
+  const oneBased = /birden baş|1['’ ]?den baş|(?:start|count)\w* (?:at|from) (?:one|1)\b/.test(text);
   if (
     correct &&
     (positions.some((position) => position !== index + 1) || oneBased)
   )
     return "conflict";
-  if (
-    /tahmin|emin değil|bilmiyor|bilmi[rə]|belki|galiba|sanirim|rastgele|anlamadim/.test(
-      text,
-    )
-  )
-    return "unsure";
+  if (expressesDoubt(reason)) return "unsure";
   if (positions.includes(2) || oneBased) return "second";
   if (
     positions.length ||
-    /sifir|\b0(?:\D|$)|iki adim|indeks.*değer|indeks.*ilk|ilk.*indeks/.test(
+    /zero|index.*value|sifir|\b0(?:\D|$)|iki adim|indeks.*değer|indeks.*ilk|ilk.*indeks/.test(
       text,
     )
   )
@@ -181,7 +197,7 @@ function choicesFor(s, attempt) {
   const q = s.adaptive.question;
   const { correct, confidence, reason, help, id } = attempt;
   const interpretation = interpret(reason, q, correct);
-  const option = (step, skill, why) => ({ step, skill, reason: why });
+  const option = (step, skill, why) => ({ step, skill, reason: teaching.text(why,s.sessionLearningLanguage) });
   let nextSkill = LOOKUP;
   if (s.phase === "practice") {
     nextSkill = null;
@@ -228,8 +244,18 @@ function choicesFor(s, attempt) {
     if (help) return [advance];
     if (interpretation === "conflict")
       return [q.kind === "check" ? assist : check];
-    if (q.kind === "check") return [advance];
-    if (confidence <= 35 || !reason.trim() || interpretation === "unsure")
+    if (q.kind === "check") {
+      if (isUncertain(confidence, reason) || attempt.repeated)
+        return [
+          option(
+            "advance",
+            nextSkill,
+            "Yanıt doğru. Bağımsız çözüm için yeni bir kontrol gerekiyor.",
+          ),
+        ];
+      return [advance];
+    }
+    if (isUncertain(confidence, reason) || !reason.trim() || attempt.repeated)
       return [check];
     if (interpretation === "unclear") return [check, advance];
     return [advance];
@@ -249,7 +275,7 @@ function choicesFor(s, attempt) {
     "Sıra numarasıyla listedeki değeri ayıralım.",
   );
   const ordinal =
-    q.prompt === s.nodes[1].question && attempt.answer.trim() === "3";
+    mastery.normalizedPrompt(q.prompt) === mastery.normalizedPrompt(s.nodes[1].question) && attempt.answer.trim() === "3";
   if (interpretation === "rule") return [ordinal ? value : assist];
   return reason.trim() && interpretation !== "unsure"
     ? [zero, ...(ordinal ? [value] : []), assist]
@@ -270,7 +296,7 @@ export function recordAnswer(prev, id, answer, confidence, reason) {
     return prev;
   const s = structuredClone(prev);
   const q = a.question;
-  const correct = answer.trim() === q.key;
+  const correct = answers.matchesAnswer(s.nodes[s.index],s.phase,answer,q.key);
   const attempt = {
     id: q.skill,
     sessionId: a.sessionId,
@@ -285,10 +311,21 @@ export function recordAnswer(prev, id, answer, confidence, reason) {
     support: s.support,
     correct,
     time: Date.now(),
-    evaluation: correct
+    ...(s.sessionLearningLanguage && {language:s.sessionLearningLanguage}),
+    evaluation: teaching.text(correct
       ? "Yanıt beklenen değerle eşleşiyor."
-      : "Yanıt beklenen değerle eşleşmiyor.",
+      : "Yanıt beklenen değerle eşleşmiyor.",s.sessionLearningLanguage),
   };
+  // A paused practice item may have been answered in a different session.
+  attempt.repeated =
+    s.phase === "practice"
+      ? seenPrompts(s).has(mastery.normalizedPrompt(q.prompt))
+      : !!(
+          s.phase === "measure" &&
+          q.kind === "task" &&
+          s.nodes[s.index].repeatedMeasure
+        );
+  Object.assign(attempt, awardFor(attempt));
   attempt.next = choicesFor(s, attempt)[0];
   s.attempts.push(attempt);
   s.adaptive.pending = id;
@@ -311,7 +348,7 @@ export function decisionContext(s, id) {
     last.id !== q.skill ||
     s.nodes[s.index].id !== q.skill ||
     last.prompt !== q.prompt ||
-    last.correct !== (last.answer.trim() === q.key)
+    last.correct !== answers.matchesAnswer(s.nodes[s.index],s.phase,last.answer,q.key)
   )
     throw Error("Bekleyen yanıt değişti.");
   const { phase, answer, reason, confidence, help, correct, prompt } = last;
@@ -395,7 +432,7 @@ export function reviewIndex(prev, id) {
     draft: s.draft,
     chosen: true,
   };
-  s.adaptive.message = "İlk konumu bir örnekte çalışalım.";
+  s.adaptive.message = teaching.text("İlk konumu bir örnekte çalışalım.",s.sessionLearningLanguage);
   coachIndex(s);
   // No answer was recorded, so the attempt counter has not advanced.
   s.adaptive.question.id += ":review";
@@ -415,7 +452,7 @@ export function leaveIndexReview(prev) {
   if (!a || a.pending || !a.original || a.question?.kind !== "review")
     return prev;
   const s = restoreOriginal(structuredClone(prev));
-  s.adaptive.message = "İlk konum çalışmasından asıl soruya döndün.";
+  s.adaptive.message = teaching.text("İlk konum çalışmasından asıl soruya döndün.",s.sessionLearningLanguage);
   return s;
 }
 
@@ -431,13 +468,19 @@ export function resolveAnswer(prev, id, suggestion = undefined) {
   const { step, skill, reason } = suggestion ?? context.choices[0];
   last.next = { step, skill, reason };
   last.decisionSource = suggestion ? "model" : "local";
-  last.mastered = last.correct && !last.help && step === "advance";
+  Object.assign(
+    last,
+    awardFor({
+      ...last,
+      eligible: step === "advance" && ["task", "check"].includes(q.kind),
+    }),
+  );
   delete a.pending;
   refreshEvidence(s);
   // Show only authored teaching copy, never arbitrary model text.
   a.message = context.choices.find((x) => x.step === step).reason;
   if (last.correct && q.kind === "value")
-    a.message = "Sıra 3, indeks 2, o konumdaki değer 36.";
+    a.message = teaching.text("Sıra 3, indeks 2, o konumdaki değer 36.",s.sessionLearningLanguage);
   switch (step) {
     case "advance":
       return advance(s, last);

@@ -1,5 +1,13 @@
 "use client";
+import { LanguageContext, LanguageConfirmation, label, type Choice, type Lang, type Preferences as LanguagePrefs } from "./Languages";
+import teaching from "../desktop/teaching.cjs";
+import languages from "../desktop/language.cjs";
+import { setDocumentLanguage } from "./document-learning.mjs";
+import { displayGoal, t, getUILanguage, setUILanguage } from "./ui-i18n";
 import { Commands, type Command } from "./Commands";
+import { DocumentLesson } from "./DocumentLesson";
+import type { AtlasView } from "./Atlas";
+import { beginDocument, documentHelp } from "./document-learning.mjs";
 import { HomeView } from "./HomeView";
 import { KnowledgeMap } from "./KnowledgeMap";
 import { Preferences, providers, type Section } from "./Preferences";
@@ -50,11 +58,12 @@ import {
   sortedCourses,
   states,
   type Concept,
+  type Course,
   type Session,
   type Topic,
 } from "./model";
 
-const demos = [
+const examples = [
   {
     name: "Python listelerini okumak · Uyarlanabilir",
     text: material,
@@ -71,18 +80,30 @@ const demos = [
     nodes: lesson as Topic[],
   },
 ];
-const sidebarWidth = 288;
+const sidebarWidth = 240;
+
+// The same rule applies to the open course and to a paused one in history.
+function protectedQuestion(course: Course & { help?: boolean }) {
+  const doc = course.document;
+  if (doc)
+    return doc.run?.day === 6 || (!!doc.question && (!course.help || !doc.hints.length));
+  if (course.help) return false;
+  return course.adaptive
+    ? !!course.adaptive.question
+    : course.phase === "measure" || course.phase === "practice";
+}
 
 export default function Home() {
   const [s, set] = useState<Session | null>(null),
     [model, M] = useState("Yerel"),
     [demo, D] = useState(0),
-    [formulaGoal, FG] = useState("Satıştan kâr hesaplamak"),
-    [formulaText, FT] = useState("Gelir = fiyat × adet\nKâr = Gelir - gider"),
+    [customFormulaGoal, FG] = useState<string>(),
+    [customFormula, FT] = useState<string>(),
     [settings, showSettings] = useState<Section | null>(null),
     [progress, setProgress] = useState<string[] | null>(null),
-    [goal, G] = useState("Python listelerini okumak"),
-    [source, S] = useState(material),
+    [documentProgress, setDocumentProgress] = useState(""),
+    [customGoal, G] = useState<string>(),
+    [customSource, S] = useState<string>(),
     [ready, setReady] = useState<Record<string, boolean> | null>(null),
     [setup, U] = useState(false),
     [busy, B] = useState(true),
@@ -93,6 +114,66 @@ export default function Home() {
     [answer, A] = useState(""),
     [reason, R] = useState(""),
     [confidence, C] = useState(50);
+  const [prefs,setPreferences]=useState<LanguagePrefs>({interfaceLanguage:"en",defaultLearningLanguage:"auto"});
+  const [override,choose]=useState<Choice>();
+  const [confirmation,setConfirmation]=useState<{initial:Lang;finish:(result?:Lang)=>void}>();
+  const choice=override??prefs.defaultLearningLanguage;
+  const preset=choice==="auto"?prefs.interfaceLanguage:choice;
+  const demos=useMemo(()=>examples.map(d=>{
+    const nodes=teaching.topics(d.nodes,preset,true) as Topic[];
+    return {name:teaching.text(d.name,preset),nodes,text:nodes.map(n=>n.quote).join("\n")};
+  }),[preset]);
+  const goal=customGoal??demos[2].name;
+  const sourceDraft=customSource??demos[2].text;
+  const formulaGoal=customFormulaGoal??teaching.text("Satıştan kâr hesaplamak",preset);
+  const formulaDraft=customFormula??{
+    en:"Revenue = price × quantity\nProfit = Revenue - cost",
+    az:"Gəlir = qiymət × say\nMənfəət = Gəlir - xərc",
+    tr:"Gelir = fiyat × adet\nKâr = Gelir - gider"
+  }[preset];
+  function applyLanguages(next:LanguagePrefs) {
+    setUILanguage(next.interfaceLanguage);
+    document.documentElement.lang=next.interfaceLanguage;
+    setPreferences(next);
+  }
+  async function updateLanguages(patch:Partial<LanguagePrefs>){
+    try{
+      const next=await window.learning.saveLanguages({...prefs,...patch});
+      if(patch.defaultLearningLanguage)choose(undefined);
+      applyLanguages(next);
+    }catch(e){E(errorText(e))}
+  }
+  async function resolve(text:string,goal:string){
+    const resolved=languages.resolveLanguage(choice,text,goal,prefs.interfaceLanguage);
+    const initial=resolved.sessionLearningLanguage as Lang;
+    const lang=resolved.needsConfirmation?await new Promise<Lang|undefined>(done=>{
+      setConfirmation({initial,finish:value=>{setConfirmation(undefined);done(value)}});
+    }):initial;
+    if(!lang)return;
+    return {sessionLearningLanguage:lang,detectedSourceLanguage:resolved.detectedSourceLanguage as Lang|null};
+  }
+  function changeLanguage(lang:Lang){
+    if(!current||lang===current.sessionLearningLanguage)return;
+    void act(async()=>{
+      let next;
+      if(current.document){
+        const provider=current.analysisModel;
+        if(provider && provider!=="Ollama" &&
+           !window.confirm(label(prefs.interfaceLanguage,"translate").replace("{0}",provider)))return;
+        const copy=provider ? await window.learning.translateDocument(lang) : {};
+        next=setDocumentLanguage(current,lang,copy);
+      }
+      else if(current.builtin)next=teaching.switchBuiltin(current,lang);
+      else{
+        const provider=current.generationModel??current.model;
+        if(!["Apple","Formula"].includes(provider)&&["OpenAI","OpenRouter","Claude","Codex"].includes(current.model)
+          && !window.confirm(label(prefs.interfaceLanguage,"translate").replace("{0}",current.model)))return;
+        next=teaching.switchGenerated(current,lang,await window.learning.translateLesson(lang));
+      }
+      await transition(next as Session);
+      if(focus&&current.nodes.includes(focus))F(next.nodes[current.nodes.indexOf(focus)]);
+    });
+  }
   const [appearance, setAppearanceState] = useState<Appearance>(defaults);
   const [layout, setLayoutState] = useState<Layout>(layoutDefaults);
   const [prefsLoaded, setPrefsLoaded] = useState(false);
@@ -103,6 +184,7 @@ export default function Home() {
   const [focusKey, setFocusKey] = useState(0);
   // Selected topic while the session map is open; null when it is closed.
   const [mapAt, setMapAt] = useState<string | null>(null);
+  const [atlas, setAtlas] = useState<{ view: AtlasView; id?: string } | null>(null);
   const width = useWidth();
   const dark = useDark();
 
@@ -124,9 +206,18 @@ export default function Home() {
   }
   useEffect(() => {
     void refresh();
-    window.learning
-      .load()
-      .then((x) => {
+    let active=true;
+    const unsubscribe=window.learning.onSettings(()=>{if(!locked.current&&!document.querySelector("dialog[open]"))showSettings("appearance")});
+    window.learning.languages()
+      .catch(()=>({interfaceLanguage:languages.systemLanguage(navigator.language) as Lang,defaultLearningLanguage:"auto" as const}))
+      .then(async prefs=>{
+        if(!active)return null;
+        applyLanguages(prefs);
+        return window.learning.load();
+      })
+      .then((stored) => {
+        if(!active)return;
+        const x=teaching.withLanguages(stored) as Session|null;
         latest.current = x;
         set(x);
         restoreDraft(x);
@@ -134,18 +225,21 @@ export default function Home() {
       })
       .catch((e) => E(errorText(e)))
       .finally(() => {
+        if(!active)return;
         B(false);
         setLoaded(true);
       });
+    return ()=>{active=false;unsubscribe()};
   }, []);
   useEffect(() => {
     setAppearanceState(loadAppearance());
     setLayoutState(loadLayout());
     setPrefsLoaded(true);
   }, []);
+  // The theme script already painted the saved theme; apply only once loaded.
   useEffect(() => {
-    applyAppearance(appearance, dark);
-  }, [appearance, dark]);
+    if (prefsLoaded) applyAppearance(appearance, dark);
+  }, [appearance, dark, prefsLoaded]);
   function setAppearance(a: Appearance) {
     setAppearanceState(a);
     saveAppearance(a);
@@ -168,13 +262,13 @@ export default function Home() {
     M(id);
     if (id !== "Formula") setLayout({ lessonModel: id });
   }
-  async function createLesson(goal: string, source: string) {
+  async function createLesson(goal: string, source: string,language:Lang) {
     if (model !== "Ollama")
-      return window.learning.generate(model, goal, source);
+      return window.learning.generate(model, goal, source, language);
     setProgress([]);
     const unsubscribe = window.learning.onLessonProgress(setProgress);
     try {
-      return await window.learning.generate(model, goal, source);
+      return await window.learning.generate(model, goal, source, language);
     } finally {
       unsubscribe();
       setProgress(null);
@@ -222,7 +316,7 @@ export default function Home() {
   }
   function resumeCourse(i: number) {
     return act(async () => {
-      const next = resume(current, i) as Session;
+      const next = teaching.withLanguages(resume(current, i)) as Session;
       await save(next);
       restoreDraft(next);
       F(null);
@@ -252,13 +346,26 @@ export default function Home() {
     F(null);
     E("");
   }
+  function openDocumentAtlas(view: AtlasView, id?: string) {
+    if (!current?.document || current.document.run?.day === 6) return;
+    void act(async () => {
+      const next = documentHelp(current, "map");
+      if (next !== current) await transition(next);
+      U(false);
+      F(null);
+      setAtlas({ view, id });
+    });
+  }
   function openTopic(t: Topic) {
-    if (!s) return;
+    if (!s || protectedQuestion(s)) return;
+    if (s.document && s.nodes.includes(t)) return openDocumentAtlas("map", t.id);
+    const archived = s.history.findIndex((h) => protectedQuestion(h) && h.nodes.includes(t));
+    if (archived !== -1) return void resumeCourse(archived);
     U(false);
     F(t);
   }
   function openSessionMap(id?: string) {
-    if (!s) return;
+    if (!s || s.document || s.adaptive?.pending) return;
     const at = id ?? sessionMap.map?.activeId ?? sessionMap.map?.targetId ?? "";
     if (!guarded) return setMapAt(at);
     void act(async () => {
@@ -283,32 +390,47 @@ export default function Home() {
     editing = setup || !s,
     local = model === "Yerel",
     formula = model === "Formula";
-  const independent = s?.adaptive
-    ? !!s.adaptive.question && !s.help
-    : phase === "practice" && !s?.help;
+  const independent = !!s && protectedQuestion(s);
+  // Returning home must not prefill the composer with a protected source.
+  // Keep the actual draft intact so it can be restored after the question.
+  const protectedCourses = useMemo(
+    () => s ? [s, ...s.history].filter(protectedQuestion) : [],
+    [s],
+  );
+  function revealsSource(text: string) {
+    return protectedCourses.some((course) => {
+      return course.source === text || teaching.containsQuotation(text,course.nodes[course.index ?? 0]);
+    });
+  }
+  const source = revealsSource(sourceDraft) ? "" : sourceDraft;
+  const formulaText = revealsSource(formulaDraft) ? "" : formulaDraft;
   const reference =
-    !local && !formula && !source.trim()
+    !local && !formula && !source.trim() && !protectedCourses.length
       ? demos.find(
           (d) =>
-            d.name.toLocaleLowerCase("tr") ===
-            goal.trim().toLocaleLowerCase("tr"),
+            d.name.toLocaleLowerCase(preset) ===
+            goal.trim().toLocaleLowerCase(preset),
         )?.text
       : undefined;
   const question = s?.adaptive
     ? s.adaptive.question?.prompt
     : n && questionFor(n, phase);
-  const courses = useMemo(() => (s ? sortedCourses(s) : []), [s]);
+  // Home, search and the global map share the same filtered courses.
+  const mapSession = useMemo(() => {
+    if (!s || independent) return null;
+    return { ...s, history: s.history.filter((h) => !protectedQuestion(h)) };
+  }, [s, independent]);
+  const courses = useMemo(() => mapSession ? sortedCourses(mapSession) : [], [mapSession]);
   const sessionMap = useMemo(() => {
-    if (!s) return { map: null, error: "" };
+    if (!s || s.document) return { map: null, error: "" };
     try {
       return { map: buildSessionMap(s) as SessionMapData, error: "" };
     } catch (e) {
       return { map: null, error: errorText(e) };
     }
-  }, [s]);
-  // Opening the map in independent practice reveals explanations, so it is
-  // recorded as help, the same as opening the source.
-  const guarded = !!s && independent && phase === "practice";
+  }, [s, getUILanguage()]);
+  // Save assistance before revealing explanations, including diagnostics.
+  const guarded = independent && !s?.document;
   const concepts: Concept[] = useMemo(() => graph(courses), [courses]);
   const view = !loaded
     ? "loading"
@@ -412,52 +534,52 @@ export default function Home() {
   if (s && n) {
     if (view !== "lesson")
       commands.push({
-        group: "Dersler",
-        name: "Derse dön",
-        detail: s.goal,
+        group: t("Dersler"),
+        name: t("Derse dön"),
+        detail: displayGoal(s),
         icon: "lesson",
         run: openSession,
       });
-    if (!independent)
+    if (!independent && !s.document)
       commands.push({
-        group: "Dersler",
-        name: "Bilgi haritam",
-        detail: "Kavram ağı",
+        group: t("Dersler"),
+        name: t("Bilgi haritam"),
+        detail: t("Kavram ağı"),
         icon: "graph",
         run: () => {
           U(false);
           F(focus ?? n);
         },
       });
-    if (!independent && view === "lesson")
+    if (!independent && !s.document && view === "lesson")
       commands.push({
-        group: "Dersler",
-        name: "Oturum haritası",
-        detail: "Bu dersin ön koşulları",
+        group: t("Dersler"),
+        name: t("Oturum haritası"),
+        detail: t("Bu dersin ön koşulları"),
         icon: "graph",
         run: () => openSessionMap(),
       });
   }
   if (view !== "start")
     commands.push({
-      group: "Dersler",
-      name: "Ana ekran",
-      detail: "Bilgi grafiği ve yeni ders",
+      group: t("Dersler"),
+      name: t("Ana ekran"),
+      detail: t("Bilgi grafiği ve yeni ders"),
       icon: "home",
       run: goHome,
     });
   commands.push(
     {
-      group: "Dersler",
-      name: "Yeni hedef",
-      detail: "Yeni ders başlat",
+      group: t("Dersler"),
+      name: t("Yeni hedef"),
+      detail: t("Yeni ders başlat"),
       icon: "plus",
       run: newLesson,
     },
     {
-      group: "Dersler",
-      name: "Yeni alıştırma",
-      detail: "Formül atölyesi",
+      group: t("Dersler"),
+      name: t("Yeni alıştırma"),
+      detail: t("Formül atölyesi"),
       icon: "pencil",
       run: newPractice,
     },
@@ -466,9 +588,9 @@ export default function Home() {
     s.history.forEach((h, i) => {
       if (!h.phase || h.index === undefined || !h.nodes[h.index]) return;
       commands.push({
-        group: "Önceki dersler",
-        name: h.goal,
-        detail: h.phase === "done" ? "Özeti aç" : "Kaldığım yerden devam et",
+        group: t("Önceki dersler"),
+        name: displayGoal(h),
+        detail: h.phase === "done" ? t("Özeti aç") : t("Kaldığım yerden devam et"),
         icon: "lesson",
         run: () => void resumeCourse(i),
       });
@@ -476,43 +598,40 @@ export default function Home() {
     if (!independent)
       concepts.forEach((c) =>
         commands.push({
-          group: "Kavramlar",
+          group: t("Kavramlar"),
           name: c.topic.title,
           detail: states[c.topic.status],
           icon: "graph",
-          run: () => {
-            U(false);
-            F(c.topic);
-          },
+          run: () => openTopic(c.topic),
         }),
       );
   }
   commands.push({
-    group: "Model",
-    name: "Model ayarları",
+    group: t("Model"),
+    name: t("Model ayarları"),
     icon: "sliders",
     run: () => showSettings("models"),
   });
   for (const p of providers)
     commands.push({
-      group: "Model",
+      group: t("Model"),
       name: p.label,
-      detail: p.id === model ? "Seçili" : p.mode,
+      detail: p.id === model ? t("Seçili") : t(p.mode),
       icon: p.mode === "Bu Mac" ? "device" : "cloud",
       run: () => void act(() => chooseModel(p.id)),
     });
   commands.push(
     {
-      group: "Görünüm",
-      name: "Ayarlar",
-      detail: "Tema ve okuma",
+      group: t("Görünüm"),
+      name: t("Ayarlar"),
+      detail: t("Tema ve okuma"),
       icon: "gear",
       keys: "⌘,",
       run: () => showSettings("appearance"),
     },
     {
-      group: "Görünüm",
-      name: sidebarOpen ? "Kenar çubuğunu gizle" : "Kenar çubuğunu göster",
+      group: t("Görünüm"),
+      name: sidebarOpen ? t("Kenar çubuğunu gizle") : t("Kenar çubuğunu göster"),
       icon: "sidebar",
       keys: "⌘B",
       run: toggleSidebar,
@@ -520,30 +639,32 @@ export default function Home() {
   );
   if (view === "lesson")
     commands.push({
-      group: "Görünüm",
-      name: panelOpen ? "Yan paneli kapat" : "Yan paneli aç",
+      group: t("Görünüm"),
+      name: panelOpen ? t("Yan paneli kapat") : t("Yan paneli aç"),
       icon: "panel",
       keys: "⌘J",
       run: togglePanel,
     });
   commands.push(
     {
-      group: "Tema",
-      name: "macOS’u izle",
-      detail: appearance.theme === "system" ? "Seçili" : undefined,
+      group: t("Tema"),
+      name: t("macOS’u izle"),
+      detail: appearance.theme === "system" ? t("Seçili") : undefined,
       icon: "eye",
       run: () =>
         setAppearance({ ...appearance, theme: "system", overrides: {} }),
     },
     ...presets.map((p) => ({
-      group: "Tema",
+      group: t("Tema"),
       name: p.name,
       detail:
         appearance.theme === p.id
-          ? "Seçili"
-          : p.kind === "dark"
-            ? "Koyu"
-            : "Açık",
+          ? t("Seçili")
+          : (p.kind === "dark" ? t("Koyu") : t("Açık tema")) === p.name
+            ? undefined
+            : p.kind === "dark"
+              ? t("Koyu")
+              : t("Açık tema"),
       icon: "eye",
       run: () => setAppearance({ ...appearance, theme: p.id, overrides: {} }),
     })),
@@ -554,15 +675,16 @@ export default function Home() {
       <button
         className="icon-button"
         onClick={toggleSidebar}
-        aria-label="Kenar çubuğunu göster"
+        aria-label={t("Kenar çubuğunu göster")}
         aria-expanded={false}
-        title="Kenar çubuğunu göster (⌘B)"
+        title={t("Kenar çubuğunu göster (⌘B)")}
       >
         <Icon name="sidebar" />
       </button>
       {s && view !== "start" && (
         <button className="bar-new" disabled={busy} onClick={newLesson}>
-          + Yeni hedef
+          <Icon name="plus" />
+          {t("Yeni hedef")}
         </button>
       )}
     </div>
@@ -570,44 +692,60 @@ export default function Home() {
 
   function importFile(file: File) {
     void act(async () => {
-      if (file.size > 96000 || !/[.](txt|md)$/i.test(file.name))
-        throw Error("En çok 96 KB boyutunda TXT veya Markdown dosyası seç.");
+      if (!/[.](txt|md)$/i.test(file.name))
+        throw Error(t("TXT veya Markdown dosyası seç."));
       const text = await file.text();
       if (!text.trim() || text.includes("\0"))
-        throw Error("Okunabilir bir metin seç.");
+        throw Error(t("Okunabilir bir metin seç."));
       if (formula) FT(text);
       else S(text);
     });
   }
+  function analyze(goal:string,text:string,provider?:string,preset=false) {
+    void act(async()=>{
+      const policy=await resolve(text,goal);
+      if(!policy)return;
+      const unsubscribe=window.learning.onDocumentProgress(setDocumentProgress);
+      try {
+        const graph=await window.learning.analyzeDocument(goal,text,provider,policy.sessionLearningLanguage);
+        if(!graph) return;
+        await transition(beginDocument(graph,goal,model,current,Date.now(),{...policy,analysisModel:provider,...(preset && {goalPreset:"exam-week"})}) as Session);
+        choose(undefined);
+        U(false);
+        F(null);
+      } finally {
+        unsubscribe();
+        setDocumentProgress("");
+      }
+    });
+  }
   function begin() {
     void act(async () => {
-      const g = local ? demos[demo].name : formula ? formulaGoal : goal,
-        t = local
-          ? demos[demo].text
-          : formula
-            ? formulaText
-            : (reference ?? source);
-      const nodes = local ? demos[demo].nodes : await createLesson(g, t);
-      await save(
-        start(g, t, nodes, model, current, {
-          adaptive: local && demo === 0,
-        }) as Session,
-      );
+      const g=local?demos[demo].name:formula?formulaGoal:goal;
+      const text=local?demos[demo].text:formula?formulaText:reference??source;
+      const policy=await resolve(text,g);
+      if(!policy)return;
+      const generated=local?demos[demo].nodes:await createLesson(g,text,policy.sessionLearningLanguage);
+      const nodes=Array.isArray(generated)?generated:generated.nodes;
+      const evidence=Array.isArray(generated)?text:generated.source;
+      await transition(start(g,evidence,nodes,model,current,{
+        ...policy,builtin:local,adaptive:local&&demo===0,generatedSource:!Array.isArray(generated)
+      }) as Session);
+      choose(undefined);
       U(false);
       F(null);
-      A("");
-      R("");
-      C(50);
     });
   }
 
   return (
+    <LanguageContext.Provider value={{prefs,choice,choose,update:updateLanguages,busy,current:s?.sessionLearningLanguage,change:changeLanguage}}>
+    {confirmation&&<LanguageConfirmation {...confirmation}/>}
     <div
       className="app"
       data-sidebar={sidebarOpen ? (narrow ? "overlay" : "open") : "closed"}
       data-view={view}
     >
-      {sidebarOpen && (
+      {loaded && sidebarOpen && (
         <>
           {narrow && (
             <div
@@ -653,7 +791,7 @@ export default function Home() {
           <button
             className="icon-button small"
             onClick={() => E("")}
-            aria-label="Uyarıyı kapat"
+            aria-label={t("Uyarıyı kapat")}
           >
             <Icon name="close" size={14} />
           </button>
@@ -663,7 +801,7 @@ export default function Home() {
         <main className="view loading-view" aria-busy="true">
           <header className="view-bar">{lead}</header>
           <p className="loading-note" role="status">
-            Dersler yükleniyor…
+            {t("Dersler yükleniyor…")}
           </p>
         </main>
       ) : view === "start" ? (
@@ -676,6 +814,7 @@ export default function Home() {
           demo={demo}
           setDemo={D}
           demos={demos}
+          hidePreview={revealsSource(demos[demo].text)}
           goal={goal}
           setGoal={G}
           source={source}
@@ -688,6 +827,8 @@ export default function Home() {
           ready={ready}
           refresh={() => void refresh()}
           progress={progress}
+          analyze={analyze}
+          documentProgress={documentProgress}
           start={begin}
           choose={(id) => void act(() => chooseModel(id))}
           setMode={(practice) =>
@@ -713,15 +854,26 @@ export default function Home() {
       ) : (
         s &&
         n &&
-        (focus ? (
+        (focus && mapSession ? (
           <KnowledgeMap
-            session={s}
+            session={mapSession}
             focus={focus}
-            select={F}
+            select={(topic) => topic ? openTopic(topic) : F(null)}
             lead={lead}
             view={layout.mapView}
             setView={(v) => setLayout({ mapView: v })}
             wide={mainWidth >= 900}
+          />
+        ) : s.document ? (
+          <DocumentLesson
+            session={current!}
+            lead={lead}
+            busy={busy}
+            change={draft}
+            save={(fn) => act(() => transition(fn()))}
+            atlas={atlas}
+            openAtlas={openDocumentAtlas}
+            closeAtlas={() => setAtlas(null)}
           />
         ) : (
           <SessionView
@@ -758,7 +910,14 @@ export default function Home() {
                   await finishAnswer(id, analyze && !!reason.trim());
                   return;
                 }
-                await transition(submit(s, answer, confidence, reason));
+                let next=submit(s,answer,confidence,reason);
+                if (next.attempts.at(-1)?.correct===false && !s.builtin &&
+                    s.generationModel!=="Formula" && s.model===s.generationModel &&
+                    ["Ollama","OpenAI","OpenRouter","Claude","Codex"].includes(s.model)){
+                  const matches=await window.learning.evaluateAnswer(answer).catch(()=>false);
+                  if(matches)next=submit(s,answer,confidence,reason,true);
+                }
+                await transition(next);
               })
             }
             returnToQuestion={() => act(() => transition(leaveReview(s)))}
@@ -770,6 +929,7 @@ export default function Home() {
             askFeedback={(last) =>
               act(async () => {
                 const feedback = await window.learning.feedback(model, {
+                  language:s.sessionLearningLanguage??"tr",
                   quote: n.quote,
                   question: question!,
                   answer: last.answer,
@@ -791,16 +951,8 @@ export default function Home() {
             next={() => act(() => save(submit(s, "", 0, "")))}
             newGoal={() => U(true)}
             openTopic={openTopic}
-            showExample={demos.some(
-              (d) =>
-                d.text === s.source &&
-                d.nodes.some((x) => x.id === n.id && x.quote === n.quote),
-            )}
-            exampleId={
-              s.source === analysisMaterial && n.id === "py.lookup"
-                ? "sales.lookup"
-                : n.id
-            }
+            showExample={!!s.builtin}
+            exampleId={s.builtin&&s.nodes.some(x=>x.id==="sales.difference")&&n.id==="py.lookup"?"sales.lookup":n.id}
             choose={(id) => void act(() => chooseModel(id))}
             settings={() => showSettings("models")}
             ask={ask}
@@ -850,7 +1002,7 @@ export default function Home() {
           />
         ))
       )}
-      {mapAt !== null && view === "lesson" && s && (
+      {mapAt !== null && view === "lesson" && s && !s.document && (
         <SessionMap
           key={s.ordinal ?? 0}
           map={sessionMap.map}
@@ -886,5 +1038,6 @@ export default function Home() {
         />
       )}
     </div>
+    </LanguageContext.Provider>
   );
 }

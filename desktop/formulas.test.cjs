@@ -62,18 +62,7 @@ test("rejects circular dependencies", () => {
   assert.throws(() => formulas("A = B + fiyat\nB = A - adet"));
 });
 
-test("rejects more than six formulas", () => {
-  assert.throws(() =>
-    formulas(
-      [
-        "A = 1",
-        "B = A + fiyat",
-        "C = B + fiyat",
-        "D = C + fiyat",
-        "E = D + fiyat",
-        "F = E + fiyat",
-        "G = F + fiyat",
-      ].join("\n"),
-    ),
-  );
+test("accepts arbitrarily many independent formulas", () => {
+ const input = Array.from({length: 200}, (_, i) => "Konu" + String.fromCodePoint(0x4e00+i) + " = fiyat + adet");
+ assert.equal(formulas(input.join("\n")).length, input.length);
 });

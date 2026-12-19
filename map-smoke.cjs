@@ -7,6 +7,7 @@ fs.mkdirSync(dir, { recursive: true });
 
 (async () => {
   const root = fs.mkdtempSync("/tmp/learning-map-");
+  fs.writeFileSync(root + "/languages.json", JSON.stringify({interfaceLanguage:"tr",defaultLearningLanguage:"auto"}));
   const env = { ...process.env, LEARNING_ROOT: root };
   delete env.ELECTRON_RUN_AS_NODE;
   const app = await _electron.launch({
@@ -64,7 +65,7 @@ fs.mkdirSync(dir, { recursive: true });
       plan.locator('.plan-topic[aria-current="step"]').innerText();
 
     await resize(1440, 900);
-    await p.getByText("Derse başla →", { exact: true }).click();
+    await p.getByText("Derse başla", { exact: true }).click();
     await field.waitFor();
     await send("0", "İndeks sıfırdan başlar");
     await card.getByText(/12, 24, 36, 48/).waitFor();
@@ -106,7 +107,7 @@ fs.mkdirSync(dir, { recursive: true });
     await shot("plan-wide");
 
     // Map opens on the active target; closing keeps the typed answer.
-    await plan.getByRole("button", { name: "Bilgi haritam ↗" }).click();
+    await plan.getByRole("button", { name: "Bilgi haritam" }).click();
     await map.waitFor();
     assert.equal(await map.locator(".smap-node").count(), 3);
     assert.deepEqual(
@@ -174,7 +175,7 @@ fs.mkdirSync(dir, { recursive: true });
       "İndeks ve değer farkı",
     );
     assert.equal(
-      await map.locator(".smap-list button", { hasText: "→" }).count(),
+      await map.locator(".smap-list .smap-rel").count(),
       4,
     );
     await shot("map-list");
@@ -209,7 +210,7 @@ fs.mkdirSync(dir, { recursive: true });
       /Ders/,
     );
     await shot("plan-detour");
-    await plan.getByRole("button", { name: "Bilgi haritam ↗" }).click();
+    await plan.getByRole("button", { name: "Bilgi haritam" }).click();
     await map.locator('.smap-node[data-node="py.index"][data-active]').waitFor();
     assert.ok(
       await map.locator('.smap-edge[data-edge="py.index>py.lookup"][data-active]').count(),
@@ -238,7 +239,7 @@ fs.mkdirSync(dir, { recursive: true });
     await p.locator('.flow .stage[aria-label="Ön değerlendirme"]').waitFor();
 
     // Independent practice: opening the map is recorded as help.
-    await p.getByText("Yeni sorularla çalış →", { exact: true }).click();
+    await p.getByText("Yeni sorularla çalış", { exact: true }).click();
     await card.getByText(/satışlar/).waitFor();
     const guarded = plan.locator(".map-link[data-help]");
     await guarded.waitFor();
@@ -274,9 +275,9 @@ fs.mkdirSync(dir, { recursive: true });
 
     // A classic lesson uses the same Plan and map from its own nodes.
     await resize(1440, 900);
-    await p.getByRole("button", { name: "+ Yeni hedef" }).first().click();
+    await p.getByRole("button", { name: "Yeni hedef", exact: true }).first().click();
     await p.getByLabel("Örnek hedef").selectOption("2");
-    await p.getByText("Derse başla →", { exact: true }).click();
+    await p.getByText("Derse başla", { exact: true }).click();
     await p.getByText("İlk öğenin indeksi kaçtır?").first().waitFor();
     assert.equal(state().adaptive, undefined);
     await field.fill("0");
@@ -284,7 +285,7 @@ fs.mkdirSync(dir, { recursive: true });
     await card.getByText(/4, 7, 2/).waitFor();
     await plan.waitFor();
     assert.equal(await plan.locator("[data-topic]").count(), 2);
-    await plan.getByRole("button", { name: "Bilgi haritam ↗" }).click();
+    await plan.getByRole("button", { name: "Bilgi haritam" }).click();
     await map.waitFor();
     assert.equal(await map.locator(".smap-node").count(), 2);
     assert.equal(
@@ -300,7 +301,7 @@ fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(root + "/state.json", JSON.stringify(broken));
     await p.reload();
     await card.getByText(/4, 7, 2/).waitFor();
-    await plan.getByRole("button", { name: "Bilgi haritam ↗" }).click();
+    await plan.getByRole("button", { name: "Bilgi haritam" }).click();
     await map.locator('[data-state="error"]').waitFor();
     assert.match(await map.innerText(), /Harita yüklenemedi[\s\S]*döngü/);
     assert.equal(await map.locator('[data-state="empty"]').count(), 0);

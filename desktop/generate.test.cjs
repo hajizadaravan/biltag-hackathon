@@ -105,8 +105,8 @@ test("rejects invalid lesson output", async (t) => {
   const fixtures = [
     ["unsupported goal", "null", /does not support/],
     ["invalid JSON", "not JSON", /invalid lesson JSON/],
-    ["one node", JSON.stringify(lesson.slice(0, 1)), /2–6 nodes/],
-    ["seven nodes", JSON.stringify(Array(7).fill(lesson[0])), /2–6 nodes/],
+    ["empty lesson", "[]", /grounded concept/],
+    ["duplicate ids", JSON.stringify(Array(7).fill(lesson[0])), /duplicate id/],
   ];
   const invalidNodes = [
     ["extra field", { extra: true }, /invalid fields/],
@@ -326,7 +326,7 @@ test("rejects malformed, incomplete, remote and oversized streams", async (t) =>
   }
 });
 
-test("keeps provisional titles bounded and applies full lesson validation", async (t) => {
+test("omits oversized titles but keeps all provisional concepts and validates IDs", async (t) => {
   const nodes = [
     { ...lesson[0], title: "a".repeat(161) },
     ...Array.from({ length: 7 }, (_, i) => ({
@@ -340,9 +340,9 @@ test("keeps provisional titles bounded and applies full lesson validation", asyn
   const updates = [];
   await assert.rejects(
     generate("Ollama", goal, source, (titles) => updates.push(titles)),
-    /2–6 nodes/,
+    /duplicate id/,
   );
-  assert.deepEqual(updates, [["0", "1", "2", "3", "4", "5"]]);
+  assert.deepEqual(updates, [["0", "1", "2", "3", "4", "5", "6"]]);
 });
 
 test("rejects a complete streamed lesson with an invalid source quote", async (t) => {
@@ -395,3 +395,31 @@ test(
     assert.deepEqual(await generation, lesson);
   },
 );
+
+test("one supported concept is sufficient", async t => {
+  mockOllama(t,JSON.stringify([lesson[0]]));
+  assert.deepEqual(await generate("Ollama",goal,source),[lesson[0]]);
+});
+
+test("schema, response and stream allow large lessons", async t => {
+  const many = Array.from({length: 36},(_,i)=>({...lesson[0],id:String(i),title:"Konu "+i}));
+  mockStreamingOllama(t,[ollamaRecords({done:true,response:JSON.stringify(many)})]);
+  let progress;
+  assert.deepEqual(await generate("Ollama",goal,source,titles=>progress=titles), many);
+  assert.equal(progress.length,many.length);
+});
+
+test("bounded provider parts preserve the input, local IDs, dependencies and quotes", async t => {
+  const large = Array.from({length:9},(_,i)=> i+" "+source+"😀".repeat(860)+"\n").join("");
+  const parts=[];
+  mockCli(t,(_,a,o,input)=>{
+    const part = JSON.parse(input).source;
+    parts.push(part);
+    return JSON.stringify(lesson.map(n=>({...n,title:n.title+parts.length})));
+  });
+  const result = await generate("Claude",goal,large);
+  assert.ok(parts.length>1 && parts.every(s=>s.length<=4000));
+  assert.equal(parts.join(""), large);
+  assert.equal(new Set(result.map(n=>n.id)).size, result.length);
+  for(let i=1;i<result.length;i+=2) assert.deepEqual(result[i].requires,[result[i-1].id]);
+});

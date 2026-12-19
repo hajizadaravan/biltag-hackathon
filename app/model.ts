@@ -1,3 +1,5 @@
+import { displayGoal, t, searchKey } from "./ui-i18n";
+import type { Lang,Preferences,Detection } from "./Languages";
 import { lesson } from "./flow.mjs";
 
 export type Topic = (typeof lesson)[number] & {
@@ -54,6 +56,8 @@ export type Attempt = {
   next?: AdaptiveDecision;
   decisionSource?: "model" | "local";
   mastered?: boolean;
+  uncertain?: boolean;
+  repeated?: boolean;
 
   id: string;
   phase: string;
@@ -67,13 +71,45 @@ export type Attempt = {
   correct: boolean | null;
   time: number;
 };
+import type { ComponentProps } from "react";
+import type { Atlas } from "./Atlas";
+type AtlasProps = ComponentProps<typeof Atlas>;
+export type DocumentGraph = AtlasProps["graph"] & {
+  source:string;
+  coverage?:{pages:number; lectures:number; uncoveredPages:number[];frontMatterPages?:number[]};
+};
+type DocumentTask = "recognition" | "cloze" | "prerequisite" | "application" | "situation";
+type DocumentAttempt = {
+  taskType?:DocumentTask;needsMaterial?:boolean;
+  id:string;answer:string;correct:boolean;reason:string;time:number;confidence:number;
+  questionId:string;help:boolean;mastered:boolean;uncertain:boolean;repeated:boolean;
+  diagnosis?:{prerequisite?:string;reason:string};
+};
+type DocumentQuestion = {taskType?:DocumentTask;id:string;kind:string;prompt:string;key:string;options:string[];sourcePages:number[];sourceQuote:string};
+type DayRun={day:number;index:number;ids:string[];answers:DocumentAttempt[]};
+export type DocumentState = {
+  graph:DocumentGraph;roadmap:AtlasProps["roadmap"] & {weak:string[];scope:string[]};
+  learner:AtlasProps["learner"];
+  question:DocumentQuestion|null;cache:Record<string,DocumentQuestion>;activeId:string|null;
+  exhausted?:boolean;feedback:DocumentAttempt|null;hints:string[];returnPoint?:{activeId:string};
+  run?:DayRun;result?:DayRun;
+};
 export type Course = {
+  sessionLearningLanguage?: Lang;
+  detectedSourceLanguage?: Lang|null;
+  generatedSource?: boolean;
+  generationModel?: string;
+  analysisModel?: string;
+  builtin?: boolean;
+  originalSource?: string;
+  document?:DocumentState;
   adaptive?: AdaptiveState;
   ordinal?: number;
   phase?: string;
   index?: number;
   draft?: { answer: string; reason: string; confidence: number };
   goal: string;
+  goalPreset?: "exam-week";
   source: string;
   nodes: Topic[];
   attempts: Attempt[];
@@ -103,6 +139,13 @@ export type SimilarityMatch = {
 declare global {
   interface Window {
     learning: {
+      languages():Promise<Preferences>;
+      saveLanguages(settings:Preferences):Promise<Preferences>;
+      onSettings(callback:()=>void):()=>void;
+      pickPDF():Promise<{raw:string;name:string;detection:Detection}|null>;
+      translateDocument(language:Lang):Promise<Record<string,{title?:string;description?:string}>>;
+      translateLesson(language:Lang):Promise<Topic[]>;
+      evaluateAnswer(answer:string):Promise<boolean>;
       suggest(model: string, id: string): Promise<AdaptiveSuggestion>;
       feedback(model: string, data: Record<string, string>): Promise<string>;
       ask(model: string, data: Record<string, string>): Promise<string>;
@@ -111,8 +154,10 @@ declare global {
       load(): Promise<Session | null>;
       draft(draft: Course["draft"]): void;
       save(s: Session): Promise<void>;
+      analyzeDocument(goal:string,text:string,model:string|undefined,language:Lang):Promise<DocumentGraph|null>;
+      onDocumentProgress(callback:(message:string)=>void):()=>void;
       onLessonProgress(callback: (titles: string[]) => void): () => void;
-      generate(m: string, g: string, t: string): Promise<Topic[]>;
+      generate(m: string, g: string, t: string, language:Lang): Promise<Topic[] | {nodes:Topic[];source:string;generatedSource:true}>;
       similarity(
         items: { title: string; quote: string }[],
       ): Promise<SimilarityMatch[]>;
@@ -131,27 +176,28 @@ export const advice: Record<string, string> = {
     "Hangi adımın zor geldiğini ayıramadım. Önce verilenleri ve aradığını yaz.",
 };
 export const aids: Record<string, string> = {
-  source: "Kaynak",
-  hint: "İpucu",
-  example: "Çözümlü örnek",
-  reflect: "Gerekçeyi gözden geçirme",
+  get source() { return t("Kaynak"); },
+  get hint() { return t("İpucu"); },
+  get example() { return t("Çözümlü örnek"); },
+  get reflect() { return t("Gerekçeyi gözden geçirme"); },
 };
 export const labels: Record<string, string> = {
-  review: "Ön koşul tekrarı",
-  measure: "Ön değerlendirme",
-  predict: "Tahmin",
-  teach: "Uygulama",
-  ready: "Ders tamamlandı",
-  practice: "Bağımsız çalışma",
-  done: "Oturum özeti",
+  get document() { return t("Belge dersi"); },
+  get review() { return t("Ön koşul tekrarı"); },
+  get measure() { return t("Ön değerlendirme"); },
+  get predict() { return t("Tahmin"); },
+  get teach() { return t("Uygulama"); },
+  get ready() { return t("Ders tamamlandı"); },
+  get practice() { return t("Bağımsız çalışma"); },
+  get done() { return t("Oturum özeti"); },
 };
 export const states: Record<string, string> = {
-  gray: "Bekliyor",
-  recalled: "Hatırlandı",
-  blue: "Öğreniliyor",
-  yellow: "Tekrar gerekli",
-  green: "Uygulandı",
-  purple: "Bağımsız çözüldü",
+  get gray() { return t("Bekliyor"); },
+  get recalled() { return t("Hatırlandı"); },
+  get blue() { return t("Öğreniliyor"); },
+  get yellow() { return t("Tekrar gerekli"); },
+  get green() { return t("Uygulandı"); },
+  get purple() { return t("Bağımsız çözüldü"); },
 };
 
 export function sortedCourses(session: Session): Course[] {
@@ -180,7 +226,7 @@ export function clustersOf(concepts: Concept[], courses: Course[]) {
     const first = Math.min(...c.entries.map((e) => e.courseIndex));
     if (!used.has(first)) {
       used.set(first, labels.length);
-      labels.push(courses[first]?.goal ?? "");
+      labels.push(displayGoal(courses[first]));
     }
     return used.get(first)!;
   });
@@ -188,10 +234,10 @@ export function clustersOf(concepts: Concept[], courses: Course[]) {
 }
 
 export function matches(concept: Concept, courses: Course[], query: string) {
-  const q = query.trim().toLocaleLowerCase("tr");
+  const q = searchKey(query);
   if (!q) return true;
   return [
     concept.topic.title,
-    ...concept.entries.map((e) => courses[e.courseIndex].goal),
-  ].some((v) => v.toLocaleLowerCase("tr").includes(q));
+    ...concept.entries.map((e) => displayGoal(courses[e.courseIndex])),
+  ].some((v) => searchKey(v).includes(q));
 }
