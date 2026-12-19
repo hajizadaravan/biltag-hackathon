@@ -709,7 +709,6 @@ function Student({ api, initial, fresh, exit, teach }: StudentProps) {
                     ))}
                   {last && <span className={s.last}>{last}</span>}
                 </div>
-                {snap.reason && state !== 'mastered' && <small>{snap.reason}</small>}
                 <Lesson question={q} />
               </div>
               <div className={s.work} data-work>

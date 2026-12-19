@@ -52,7 +52,6 @@ it('grades independent checks after visual practice and explains progress', asyn
   const custom = await api.select(id, 'discount', { percent: 40, sale: 180 })
   const result = await send(custom, 300)
   expect(result.progress.discount.state).toBe('mastered')
-  expect(result.reason).toBeTruthy()
   expect(await api.explain(id, 'discount')).toBeTruthy()
 })
 
@@ -121,8 +120,4 @@ it('requires short aliases and positive safe whole prices', async () => {
   expect(await api.open(id)).toEqual(first)
 })
 
-it('uses the previous answer for the next hint', async () => {
-  const plain = await send(first, 225)
-  expect((await api.hint(id, plain.current.id)).text).toBe('İndirim hangi fiyat üzerinden yapıldı?')
-})
 it('offers only ready lessons', () => expect(first.availableSkills).toEqual(['discount']))

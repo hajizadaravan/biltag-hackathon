@@ -3,7 +3,6 @@ import { original } from '../domain/discount'
 import { progress } from '../domain/progress'
 import { issue } from '../domain/questions'
 import type { Api, Attempt, Pair, Profile, Question, Skill, Snapshot } from '../shared/contracts'
-import { explainSkill, explainStep, readyHint } from './evidence'
 
 function fail(status: number, message: string): never {
   throw Object.assign(new Error(message), { status })
@@ -37,7 +36,6 @@ function snapshot(session: Session, current: Question): Snapshot {
       circuit: progress('circuit', history, issued),
     },
   }
-  result.reason = explainStep(result)
   return result
 }
 
@@ -170,15 +168,9 @@ export function makeApi(db: DatabaseSync): Api {
     async hint(id, questionId) {
       validateText(questionId)
       return transaction(() => {
-        const session = load(id, questionId)
-        const last = db.prepare(`
-          SELECT a.answer FROM attempts a
-          JOIN questions q ON q.profile_id = a.profile_id AND q.id = a.question_id
-          WHERE a.profile_id = ? AND q.skill = ? ORDER BY a.seq DESC LIMIT 1
-        `).get(id, session.current.skill)
-        const answer = last && JSON.parse(String(last.answer))
+        load(id, questionId)
         db.prepare('UPDATE questions SET assisted = 1 WHERE profile_id = ? AND id = ?').run(id, questionId)
-        const text = readyHint(snapshot(session, session.current), typeof answer === 'number' ? answer : undefined)
+        const text = 'Ödenen tutar ilk fiyatın yüzde kaçına karşılık geliyor?'
         return { questionId, source: 'ready' as const, text }
       })
     },
@@ -194,7 +186,7 @@ export function makeApi(db: DatabaseSync): Api {
     },
     async explain(id, skill) {
       if (!knownSkill(skill)) fail(400, 'Geçersiz konu.')
-      return transaction(() => explainSkill(open(id), skill), false)
+      return transaction(() => open(id).history.some(a => a.question.skill === skill) ? 'Deneme kaydedildi.' : 'Henüz denenmedi.', false)
     },
   }
 }
