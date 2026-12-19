@@ -13,13 +13,14 @@ const icons = {
   school: 'M2 8l10-5 10 5-10 5zM6 10v7q6 5 12 0v-7M22 8v8',
   exit: 'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5',
   close: 'M6 6l12 12M18 6 6 18',
+  send: 'M12 20V4m-7 7 7-7 7 7',
   next: 'M5 12h14M13 6l6 6-6 6',
   hint: 'M9 18h6m-5 3h4M9 15C9 13 6 13 6 8a6 6 0 0 1 12 0c0 5-3 5-3 7z',
   settings: 'M3 8h4m4 0h10M3 16h10m4 0h4M7 6h4v4H7zM13 14h4v4h-4z',
   user: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
   mark: 'M3 8l18-4M3 14l18-4M3 20l18-4',
 }
-export function Icon({ name, size = 17 }: { name: keyof typeof icons; size?: number }) {
+export function Icon({ name, size = 15 }: { name: keyof typeof icons; size?: number }) {
   return (
     <svg
       width={size}

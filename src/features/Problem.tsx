@@ -74,7 +74,7 @@ function Exercise({ question, onAnswer, mentor, onChangePair }: Props) {
         </h2>
         {format === 'visual' && (
           <>
-            <strong className={s.tag}>İlk fiyat &nbsp; ? TL</strong>
+            <strong>İlk fiyat &nbsp; ? TL</strong>
             <Diagram percent={percent} sale={sale + ' TL'} />
           </>
         )}
@@ -97,8 +97,9 @@ function Exercise({ question, onAnswer, mentor, onChangePair }: Props) {
           onChange={(e) => setValue(e.target.value)}
         />
         <small>TL</small>
-        <button disabled={!valid} className={s.primary}>
-          Kontrol et <Icon name="next" />
+        <button disabled={!valid} className={s.send} title="Kontrol et">
+          <span className={s.sr}>Kontrol et</span>
+          <Icon name="send" />
         </button>
       </form>
     </div>

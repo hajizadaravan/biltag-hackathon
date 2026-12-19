@@ -22,22 +22,20 @@ export function goal(input: string) {
 }
 const Brand = () => (
   <strong className={s.brand}>
-    <Icon name="mark" size={21} />
+    <Icon name="mark" size={17} />
     EŞİT
   </strong>
 )
 type LoginProps = {
   api: Api
-  enter: (snap: Snapshot, newProfile: boolean, skill?: Skill) => void
+  enter: (snap: Snapshot, newProfile: boolean) => void
   teach: () => void
 }
 function Login({ api, enter, teach }: LoginProps) {
   const [profiles, setProfiles] = useState<Profile[]>([])
   const [alias, setAlias] = useState('')
-  const [choice, setChoice] = useState<Skill>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
     let live = true
     api.profiles().then(
@@ -57,7 +55,7 @@ function Login({ api, enter, teach }: LoginProps) {
     setBusy(true)
     try {
       const snap = await (profile ? api.open(profile.id) : api.create(alias.trim()))
-      enter(snap, !profile, choice)
+      enter(snap, !profile)
     } catch {
       setError('Profil açılamadı. Tekrar dene.')
       setBusy(false)
@@ -65,77 +63,60 @@ function Login({ api, enter, teach }: LoginProps) {
   }
   return (
     <div className={s.login}>
-      <header>
-        <Brand />
-        <button onClick={teach}>
+      <main className={s.signIn}>
+        <h1>
+          <Brand />
+        </h1>
+        <p>Takma adınla kendi öğrenme yolunu oluştur.</p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            void login()
+          }}
+        >
+          <label>
+            Takma ad
+            <input
+              required
+              value={alias}
+              onChange={(e) => setAlias(e.target.value)}
+              maxLength={32}
+              placeholder="Örn. Deniz"
+              autoComplete="off"
+            />
+          </label>
+          <button className={s.primary} disabled={busy || !alias.trim()}>
+            Profil oluştur
+          </button>
+        </form>
+        {error && <p role="alert">{error}</p>}
+        {!!profiles.length && (
+          <>
+            <small>Kaldığın yerden devam et</small>
+            <div className={s.profiles}>
+              {profiles.map((p) => (
+                <button key={p.id} disabled={busy} onClick={() => login(p)}>
+                  <Icon name="user" />
+                  <span>{p.alias}</span>
+                  {p.sample && <small>Örnek</small>}
+                  <Icon name="next" />
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        <button className={s.teachLink} onClick={teach}>
           <Icon name="school" />
           Sınıf görünümü
         </button>
-      </header>
-      <main>
-        <div className={s.preview}>
-          <Map
-            active={choice}
-            onSelect={(skill) => {
-              setChoice(skill)
-              input.current?.focus()
-            }}
-          />
-        </div>
-        <section className={s.signIn}>
-          <h1>Öğrenme alanın</h1>
-          <p>
-            {choice
-              ? titles[choice] + ' ile başlamak için profilini seç veya oluştur.'
-              : 'Takma adınla kendi öğrenme yolunu oluştur.'}
-          </p>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              void login()
-            }}
-          >
-            <label>
-              Takma ad
-              <input
-                required
-                ref={input}
-                value={alias}
-                onChange={(e) => setAlias(e.target.value)}
-                maxLength={32}
-                placeholder="Örn. Deniz"
-                autoComplete="off"
-              />
-            </label>
-            <button className={s.primary} disabled={busy || !alias.trim()}>
-              Profil oluştur <Icon name="next" />
-            </button>
-          </form>
-          {error && <p role="alert">{error}</p>}
-          {!!profiles.length && (
-            <>
-              <small>Kaldığın yerden devam et</small>
-              <div className={s.profiles}>
-                {profiles.map((p) => (
-                  <button key={p.id} disabled={busy} onClick={() => login(p)}>
-                    <Icon name="user" />
-                    <span>{p.alias}</span>
-                    {p.sample && <small>Örnek</small>}
-                    <Icon name="next" />
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-        </section>
       </main>
     </div>
   )
 }
-function Goal({ api, initial, select }: { api: Api; initial?: Skill; select: (skill: Skill) => void }) {
+function Goal({ api, select }: { api: Api; select: (skill: Skill) => void }) {
   const [text, setText] = useState('')
-  const [suggestions, setSuggestions] = useState<Skill[]>(initial ? [initial] : [])
-  const [message, setMessage] = useState(initial ? 'Seçtiğin ders' : '')
+  const [suggestions, setSuggestions] = useState<Skill[]>([])
+  const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   async function suggest() {
     const tags = goal(text)
@@ -199,9 +180,9 @@ function Goal({ api, initial, select }: { api: Api; initial?: Skill; select: (sk
             setSuggestions([])
           }}
         />
-        <button disabled={busy || !text.trim()} className={s.primary}>
-          {busy ? 'Aranıyor…' : 'Yol öner'}
-          <Icon name="next" />
+        <button disabled={busy || !text.trim()} className={s.send} title="Yol öner">
+          <span className={s.sr}>{busy ? 'Aranıyor…' : 'Yol öner'}</span>
+          <Icon name="send" />
         </button>
       </form>
     </div>
@@ -266,14 +247,13 @@ type StudentProps = {
   api: Api
   initial: Snapshot
   fresh: boolean
-  choice?: Skill
   exit: () => void
   teach: () => void
 }
-function Student({ api, initial, fresh, choice, exit, teach }: StudentProps) {
+function Student({ api, initial, fresh, exit, teach }: StudentProps) {
   const [snap, setSnap] = useState(initial)
-  const [map, setMap] = useState(fresh || !!choice)
-  const [intro, setIntro] = useState(fresh || !!choice)
+  const [map, setMap] = useState(fresh)
+  const [intro, setIntro] = useState(fresh)
   const [changed, setChanged] = useState<Skill>()
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
@@ -317,6 +297,7 @@ function Student({ api, initial, fresh, choice, exit, teach }: StudentProps) {
   function focusMain(showMap: boolean, key: Skill) {
     requestAnimationFrame(() => {
       const task = main.current?.querySelector('fieldset')
+      if (!showMap && task?.contains(document.activeElement)) return
       const el = showMap
         ? main.current?.querySelector<HTMLElement>(`[data-node="${key}"]`)
         : (task?.querySelector<HTMLElement>('input[aria-label="Yanıtın (TL)"],textarea') ??
@@ -509,7 +490,7 @@ function Student({ api, initial, fresh, choice, exit, teach }: StudentProps) {
               {map && (
                 <Map snapshot={snap} onSelect={select} active={skill} changed={changed} intro={intro} />
               )}
-              <Goal api={api} initial={choice} select={select} />
+              <Goal api={api} select={select} />
             </div>
             <fieldset hidden={map} disabled={busy} className={s.task} key={q.id}>
               <div className={s.stream} aria-live="polite">
@@ -558,7 +539,7 @@ function Student({ api, initial, fresh, choice, exit, teach }: StudentProps) {
   )
 }
 export function Workspace({ api }: { api: Api }) {
-  const [session, setSession] = useState<{ initial: Snapshot; fresh: boolean; choice?: Skill }>()
+  const [session, setSession] = useState<{ initial: Snapshot; fresh: boolean }>()
   const [teacher, setTeacher] = useState(false)
   const teach = () => setTeacher(true)
   return (
@@ -567,11 +548,7 @@ export function Workspace({ api }: { api: Api }) {
         {session ? (
           <Student api={api} {...session} exit={() => setSession(undefined)} teach={teach} />
         ) : (
-          <Login
-            api={api}
-            enter={(initial, fresh, choice) => setSession({ initial, fresh, choice })}
-            teach={teach}
-          />
+          <Login api={api} enter={(initial, fresh) => setSession({ initial, fresh })} teach={teach} />
         )}
       </div>
       {teacher && (
