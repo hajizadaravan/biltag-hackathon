@@ -30,3 +30,23 @@ test("two failed diagnostics advance after each corrected retry", () => {
   for (const x of ["guess", "x", "36"]) s = submit(s, x, 50, "");
   a.equal(s.phase, "ready");
 });
+test("new goals verify prior independent evidence with a fresh question", () => {
+  let s = start("Python", material, lesson, "Yerel");
+  for (const answer of ["0", "7", "", "0", "32"]) s = submit(s, answer, 90, "");
+  const next = start(
+    "Sales",
+    material,
+    [{ ...lesson[1], requires: [], measure: "new", measureKey: "42" }],
+    "Yerel",
+    s,
+  );
+  a.equal(next.nodes[0].priorGoal, "Python");
+  a.equal(next.nodes[0].status, "gray");
+  a.equal(submit(next, "7", 90, "").phase, "predict");
+  a.equal(submit(next, "42", 90, "").phase, "ready");
+  a.equal(
+    start("Other", material, [{ ...lesson[1], title: "unrelated" }], "Yerel", s)
+      .nodes[0].priorGoal,
+    undefined,
+  );
+});
