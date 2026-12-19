@@ -107,11 +107,7 @@ function validate(output, source) {
 }
 
 function runCli(command, args, cwd, input) {
-  const env = Object.fromEntries(
-    ["PATH", "HOME", "USERPROFILE", "SystemRoot", "LANG"]
-      .filter((name) => Object.hasOwn(process.env, name))
-      .map((name) => [name, process.env[name]]),
-  );
+  const env = require("./cli-env.cjs")();
   return new Promise((resolve, reject) => {
     const child = childProcess.execFile(
       command,
@@ -124,8 +120,30 @@ function runCli(command, args, cwd, input) {
         killSignal: "SIGKILL",
         windowsHide: true,
       },
-      (error, stdout) => {
+      (error, stdout, stderr) => {
+        const output = String(stdout || "") + " " + String(stderr || "");
         if (!error) resolve(stdout);
+        else if (
+          command === "claude" &&
+          /hit your .*limit|usage limit|rate limit/i.test(output)
+        ) {
+          const reset = output.match(
+            /resets (\d{1,2}:\d{2}(?:am|pm)?)(?: \(([A-Za-z_/]+)\))?/i,
+          );
+          reject(
+            new Error(
+              "Claude kullanım limitine ulaşıldı." +
+                (reset
+                  ? " Yenilenme saati " + reset[1] + " " + (reset[2] || "")
+                  : ""),
+            ),
+          );
+        } else if (command === "claude" && /not logged in/i.test(output))
+          reject(
+            new Error(
+              "Claude oturumu kapalı. Terminalde claude auth login ile giriş yap.",
+            ),
+          );
         else if (error.code === "ENOENT")
           reject(new Error(`${command} CLI is unavailable on PATH`));
         else
