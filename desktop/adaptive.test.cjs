@@ -308,3 +308,14 @@ for (const reason of [
     assert.equal(s.attempts.at(-1).mastered, true);
   });
 }
+for (const reason of [
+  "4 - cü öğeyi aldım, sıfırdan saydım",
+  "Dördüncü sırada değilse üçüncü öğe",
+]) {
+  test("conflicting position still needs verification — " + reason, () => {
+    const s = take(target(), "36", reason);
+    assert.equal(s.phase, "teach");
+    assert.equal(q(s).kind, "check");
+    assert.equal(s.attempts.at(-1).mastered, false);
+  });
+}
