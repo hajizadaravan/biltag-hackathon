@@ -13,20 +13,41 @@ function choices(input: MentorInput) {
   return options
 }
 
-async function choose(source: SourceId, context: object, options: Record<string, string>, signal: AbortSignal) {
+// Models often wrap JSON in a code fence or a sentence. Read only the first balanced object.
+function firstObject(raw: string) {
+  const start = raw.indexOf('{')
+  if (start === -1) throw new Error('No JSON object')
+  let depth = 0
+  let quoted = false
+  for (let i = start; i < raw.length; i++) {
+    const char = raw[i]
+    if (quoted) {
+      if (char === '\\') i++
+      else if (char === '"') quoted = false
+    } else if (char === '"') quoted = true
+    else if (char === '{') depth++
+    else if (char === '}' && --depth === 0) return raw.slice(start, i + 1)
+  }
+  throw new Error('Unclosed JSON object')
+}
+
+async function choose(source: SourceId, context: object, options: Record<string, string>, signal: AbortSignal, note = '') {
   signal.throwIfAborted()
   const prompt = 'Choose the best option for the context. Return only JSON {"id":"<option key>"}. No tools.\n' +
-    JSON.stringify({ context, options })
+    note + JSON.stringify({ context, options })
   const raw = await runSource(source, prompt, signal)
-  const result = JSON.parse(raw)
+  const result = JSON.parse(firstObject(raw))
   if (!result || typeof result.id !== 'string' || Object.keys(result).length !== 1 ||
       !Object.hasOwn(options, result.id)) throw new Error('Invalid selection')
   return result.id as string
 }
 
+const errors = 'Error kinds: added = the student added the percent to the sale price instead of dividing; ' +
+  'other = a different wrong answer; none = no wrong answer yet.\n'
+
 export function ask(input: MentorInput, signal: AbortSignal, source: SourceId = 'api'): Promise<string> {
   const { skill, format, error } = input
-  return choose(source, { skill, format, error }, choices(input), signal)
+  return choose(source, { skill, format, error }, choices(input), signal, errors)
 }
 
 // The login check runs first, so only the model call itself counts toward the source's limit.

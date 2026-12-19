@@ -35,8 +35,16 @@ it('classifies 225 without sending identities, operands or the key', async () =>
   expect(reply).toMatchObject({ source: 'model', text: 'İndirim hangi fiyat üzerinden yapıldı?' })
   const prompt = model.mock.calls[0][1]
   expect(prompt).toContain('added')
+  expect(prompt).toMatch(/added = the student added the percent to the sale price instead of dividing/)
+  expect(prompt).toMatch(/other = /)
+  expect(prompt).toMatch(/none = /)
   expect(prompt).not.toMatch(/PrivateName|225|240|180|160/)
   expect(prompt).not.toContain(id)
+})
+
+it.each(['```json\n{"id":"base"}\n```', 'Seçim: {"id":"base"}.'])('accepts the first JSON object in %s', async output => {
+  model.mockResolvedValue(output)
+  expect(await api.hint(id, first.current.id)).toMatchObject({ source: 'model', text: 'İndirim hangi fiyat üzerinden yapıldı?' })
 })
 
 it.each(['Cevap 240', '{"id":"bad"}', '{"id":"base","answer":240}', 'null'])('blocks %s', async output => {
