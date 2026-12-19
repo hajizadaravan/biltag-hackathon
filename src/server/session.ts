@@ -4,6 +4,7 @@ import { progress } from '../domain/progress'
 import { issue } from '../domain/questions'
 import { hintFor, suggestFor, explainFor } from './mentor'
 import { listSources } from './sources'
+import { mentorSource, setMentorSource } from './store'
 import type { SourceId, MentorInput, Api, Attempt, Pair, Profile, Question, Skill, Snapshot } from '../shared/contracts'
 
 function fail(status: number, message: string): never {
@@ -43,21 +44,10 @@ function snapshot(session: Session, current: Question): Snapshot {
 }
 
 export function makeApi(db: DatabaseSync): Api {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS mentor_sources (
-      profile_id TEXT PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
-      source TEXT NOT NULL CHECK (source IN ('api', 'claude', 'codex'))
-    ) STRICT
-  `)
-
   function sourceFor(id: string): SourceId {
     validateText(id)
-    const row = db.prepare(`
-      SELECT source FROM profiles LEFT JOIN mentor_sources ON profiles.id = mentor_sources.profile_id
-      WHERE profiles.id = ?
-    `).get(id)
-    if (!row) fail(404, 'Profil bulunamadı.')
-    return (row.source ?? 'api') as SourceId
+    if (!db.prepare('SELECT 1 FROM profiles WHERE id = ?').get(id)) fail(404, 'Profil bulunamadı.')
+    return mentorSource(db, id) ?? 'api'
   }
 
   function transaction<T>(run: () => T, write = true): T {
@@ -103,7 +93,7 @@ export function makeApi(db: DatabaseSync): Api {
     return { profile, history, issued, current, assisted, sourceId: sourceFor(id) }
   }
 
-  function advance(session: Session, skill: Skill, pair?: Pair) {
+  function advance(session: Session, skill: Skill, pair?: Pair, assisted = false) {
     const id = session.profile.id
     let current: Question
     try {
@@ -113,8 +103,8 @@ export function makeApi(db: DatabaseSync): Api {
       throw error
     }
     db.prepare(`
-      INSERT INTO questions (profile_id, id, skill, stage, format, input) VALUES (?, ?, ?, ?, ?, ?)
-    `).run(id, current.id, skill, current.stage, current.format, JSON.stringify(current.input))
+      INSERT INTO questions (profile_id, id, skill, stage, format, input, assisted) VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(id, current.id, skill, current.stage, current.format, JSON.stringify(current.input), Number(assisted))
     db.prepare('UPDATE profiles SET current_question_id = ? WHERE id = ?').run(current.id, id)
     session.issued.push(current)
     return snapshot(session, current)
@@ -149,7 +139,11 @@ export function makeApi(db: DatabaseSync): Api {
           !pair || typeof pair !== 'object' || Array.isArray(pair) ||
           session.current.skill !== skill || session.current.stage !== 'check'
         )) fail(400, 'Fiyat yalnızca yeni indirim kontrolünde değiştirilebilir.')
-        return advance(session, skill, pair)
+        // Skipping a question after a hint must not turn the next one into unaided work.
+        const { current, history } = session
+        const helped = session.assisted && current.skill === skill &&
+          !history.some(a => a.question.id === current.id)
+        return advance(session, skill, pair, helped)
       })
     },
     async submit(id, questionId, attemptId, answer) {
@@ -217,10 +211,7 @@ export function makeApi(db: DatabaseSync): Api {
       sourceFor(id)
       if (source !== 'api' && source !== 'claude' && source !== 'codex') fail(400, 'Geçersiz kaynak.')
       if (!(await listSources()).some(s => s.id === source && s.ready)) fail(400, 'Kaynak hazır değil.')
-      db.prepare(`
-        INSERT INTO mentor_sources(profile_id, source) VALUES (?, ?)
-        ON CONFLICT(profile_id) DO UPDATE SET source = excluded.source
-      `).run(id, source)
+      setMentorSource(db, id, source)
       return source
     },
     async suggest(tags, id) {

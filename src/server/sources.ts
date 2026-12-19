@@ -11,6 +11,17 @@ const login = 'Giriş yapılmadı.'
 const timeout = 'Yanıt süresi doldu.'
 const unavailable = 'Model yanıt vermedi.'
 const limit = 64 * 1024
+// USER and LOGNAME let Claude Code find its keychain login on macOS. API keys stay out.
+const passed = ['HOME', 'PATH', 'USER', 'LOGNAME', 'TMPDIR', 'NODE_ENV', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR']
+
+function childEnv(): NodeJS.ProcessEnv {
+  const env: Record<string, string> = {}
+  for (const key of passed) {
+    const value = process.env[key]
+    if (value !== undefined) env[key] = value
+  }
+  return env as NodeJS.ProcessEnv
+}
 
 export function reasonFor(error: unknown): string {
   if (error instanceof SourceError) return error.message
@@ -23,9 +34,8 @@ async function command(id: Cli, args: string[], signal: AbortSignal, input = '')
   try {
     signal.throwIfAborted()
     return await new Promise<{out:string; err:string; ok:boolean}>((resolve, reject) => {
-      const { HOME, PATH, CODEX_HOME, TMPDIR, NODE_ENV } = process.env
       const child = spawn(id, args, {
-        cwd, env: { HOME, PATH, CODEX_HOME, TMPDIR, NODE_ENV }, shell: false, detached: true,
+        cwd, env: childEnv(), shell: false, detached: true,
       })
       let out = ''
       let err = ''
@@ -84,6 +94,8 @@ function apiConfig() {
 }
 
 async function checkLogin(id: Cli, signal: AbortSignal) {
+  // Without CODEX_MODEL, Codex picks the default model for the learner's plan.
+  const model = process.env.CODEX_MODEL?.trim()
   const args = id === 'claude' ? ['auth', 'status', '--json'] : ['login', 'status']
   const { ok, out, err } = await command(id, args, signal)
   if (!ok) throw new SourceError(login)
@@ -93,11 +105,31 @@ async function checkLogin(id: Cli, signal: AbortSignal) {
   } else if (!/logged in using ChatGPT/i.test(out + err)) throw new SourceError(login)
 }
 
+// API calls get 5 s. claude -p and codex exec take 5-6 s to answer in practice.
+export const limits: Record<SourceId, number> = { api: 5000, claude: 12_000, codex: 12_000 }
+const loginTtl = 60_000
+const logins = new Map<Cli, { at: number; check: Promise<void> }>()
+
+function known(id: SourceId) {
+  return id === 'api' || id === 'claude' || id === 'codex'
+}
+
+// Checks readiness before the request limit starts. A successful login check is reused for a minute.
+export async function prepareSource(id: SourceId): Promise<void> {
+  if (!known(id)) throw new SourceError(unavailable)
+  if (id === 'api') return void apiConfig()
+  const cached = logins.get(id)
+  if (cached && Date.now() - cached.at < loginTtl) return cached.check
+  const check = checkLogin(id, AbortSignal.timeout(5000))
+  logins.set(id, { at: Date.now(), check })
+  check.catch(() => { if (logins.get(id)?.check === check) logins.delete(id) })
+  return check
+}
+
 export function listSources(): Promise<ModelSource[]> {
   return Promise.all((['api', 'claude', 'codex'] as const).map(async id => {
     try {
-      if (id === 'api') apiConfig()
-      else await checkLogin(id, AbortSignal.timeout(5000))
+      await prepareSource(id)
       return { id, ready: true }
     } catch (error) {
       return { id, ready: false, reason: reasonFor(error) }
@@ -132,13 +164,15 @@ async function requestApi(prompt: string, signal: AbortSignal) {
 }
 
 async function requestCli(id: Cli, prompt: string, signal: AbortSignal) {
-  await checkLogin(id, signal)
+  // Without CODEX_MODEL, Codex picks the default model for the learner's plan.
+  const model = process.env.CODEX_MODEL?.trim()
   const args = id === 'claude'
     ? ['-p', '--output-format', 'json', '--tools', '', '--no-session-persistence',
         '--strict-mcp-config', '--setting-sources', '']
     : ['exec', '--json', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config',
         '--sandbox', 'read-only', '--disable', 'shell_tool', '--disable', 'apps', '--disable', 'plugins',
-        '-c', 'project_doc_max_bytes=0', '-c', 'model_reasoning_effort="low"', '-m', 'gpt-6-luna', '-']
+        '-c', 'project_doc_max_bytes=0', '-c', 'model_reasoning_effort="low"',
+        ...(model ? ['-m', model] : []), '-']
   const { ok, out, err } = await command(id, args, signal, prompt)
   if (/rate.limit|usage.limit|quota|too many requests|HTTP 429/i.test(err + out)) throw new SourceError(quota)
   if (!ok) throw new SourceError(unavailable)
@@ -152,13 +186,19 @@ async function requestCli(id: Cli, prompt: string, signal: AbortSignal) {
 }
 
 export async function runSource(id: SourceId, prompt: string, signal: AbortSignal): Promise<string> {
+  let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    if (id !== 'api' && id !== 'claude' && id !== 'codex') throw new SourceError(unavailable)
-    const deadline = AbortSignal.any([signal, AbortSignal.timeout(5000)])
+    await prepareSource(id)
+    signal.throwIfAborted()
+    const limit = new AbortController()
+    timer = setTimeout(() => limit.abort(new DOMException('Timed out', 'TimeoutError')), limits[id])
+    const deadline = AbortSignal.any([signal, limit.signal])
     const text = id === 'api' ? await requestApi(prompt, deadline) : await requestCli(id, prompt, deadline)
     if (typeof text !== 'string' || !text.trim()) throw new SourceError(unavailable)
     return text
   } catch (error) {
     throw new SourceError(reasonFor(error))
+  } finally {
+    clearTimeout(timer)
   }
 }
