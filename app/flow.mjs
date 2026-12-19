@@ -87,6 +87,21 @@ export function start(goal, source, nodes, model, old) {
     help: false,
   };
 }
+export function requestHelp(prev) {
+  if (prev.phase !== "practice") return prev;
+  return { ...prev, help: true, support: prev.help ? "example" : "hint" };
+}
+
+function practiceSupport(previousHelp, confidence, reason) {
+  const unsure =
+    /emin değil|bilmiyorum|anlamadım|karıştırdım|tahmin ettim/u.test(
+      reason.toLocaleLowerCase("tr"),
+    );
+  if (previousHelp || confidence <= 35 || unsure) return "example";
+  if (confidence >= 75 && reason.trim()) return "reflect";
+  return "hint";
+}
+
 export function submit(prev, answer, confidence, reason) {
   const s = structuredClone(prev),
     { phase, index, nodes } = s,
@@ -107,6 +122,7 @@ export function submit(prev, answer, confidence, reason) {
     reason,
     correct,
     help: s.help,
+    support: s.support,
     time: Date.now(),
   });
   if (phase === "predict") {
@@ -118,11 +134,16 @@ export function submit(prev, answer, confidence, reason) {
     n.status = correct ? "green" : "yellow";
     if (++s.index < nodes.length) return s;
   } else if (!correct) {
+    s.support =
+      phase === "practice"
+        ? practiceSupport(s.help, confidence, reason)
+        : "example";
     s.help = true;
     n.status = "yellow";
     return s;
   } else {
     n.status = phase === "practice" && !s.help ? "purple" : "green";
+    delete s.support;
     s.help = false;
   }
   if (phase === "practice") {

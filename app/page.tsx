@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { lesson, material, start, submit } from "./flow.mjs";
+import { lesson, material, start, submit, requestHelp } from "./flow.mjs";
 import { analysisLesson, analysisMaterial } from "./analysis.mjs";
 const demos = [
   { name: "Python listelerini okumak", text: material, nodes: lesson },
@@ -18,6 +18,7 @@ type Attempt = {
   reason: string;
   confidence: number;
   help: boolean;
+  support?: string;
   correct: boolean | null;
   time: number;
 };
@@ -32,6 +33,7 @@ type Session = Course & {
   phase: string;
   index: number;
   help: boolean;
+  support?: string;
   history: Course[];
 };
 declare global {
@@ -44,6 +46,11 @@ declare global {
     };
   }
 }
+const aids: Record<string, string> = {
+  hint: "İpucu",
+  example: "Çözümlü örnek",
+  reflect: "Gerekçeyi gözden geçirme",
+};
 const labels: Record<string, string> = {
   measure: "Ön değerlendirme",
   predict: "Tahmin",
@@ -335,8 +342,10 @@ export default function Home() {
                             .map((a, j) => (
                               <p key={j}>
                                 {labels[a.phase]} ·{" "}
-                                {a.help ? "Yardımlı" : "Yardımsız"} · %
-                                {a.confidence}
+                                {a.help
+                                  ? aids[a.support || ""] || "Yardımlı"
+                                  : "Yardımsız"}{" "}
+                                · %{a.confidence}
                                 <br />
                                 <strong>{a.answer}</strong>{" "}
                                 {a.correct === null
@@ -380,9 +389,22 @@ export default function Home() {
                       <h2>{question}</h2>
                       {s.help && (
                         <blockquote>
-                          Tekrar deneyelim. {n.hint}
-                          <br />
-                          {n.example}
+                          {s.support === "reflect" ? (
+                            <>
+                              “{s.attempts.at(-1)?.reason}”
+                              <br />
+                              Bu adımı kaynakla karşılaştır. Hangi varsayımını
+                              değiştirirdin?
+                            </>
+                          ) : s.support === "hint" ? (
+                            <>İpucu · {n.hint}</>
+                          ) : (
+                            <>
+                              Tekrar deneyelim. {n.hint}
+                              <br />
+                              {n.example}
+                            </>
+                          )}
                         </blockquote>
                       )}
                       <input
@@ -414,7 +436,22 @@ export default function Home() {
                       >
                         {phase === "predict" ? "Açıklamayı gör" : "Yanıtla →"}
                       </button>
-                      <details>
+                      {phase === "practice" && s.support !== "example" && (
+                        <button
+                          type="button"
+                          className="aid"
+                          disabled={busy}
+                          onClick={() => act(() => save(requestHelp(s)))}
+                        >
+                          {s.help ? "Çözümlü örneği göster" : "İpucu al"}
+                        </button>
+                      )}
+                      {phase === "practice" && !s.help && (
+                        <p>
+                          İpucu alırsan bu çözüm yardımlı olarak kaydedilir.
+                        </p>
+                      )}
+                      <details key={phase + s.index}>
                         <summary>Kaynak bölümünü göster</summary>
                         {n.quote}
                       </details>
