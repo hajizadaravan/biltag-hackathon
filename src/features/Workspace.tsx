@@ -18,10 +18,10 @@ import {
   stages,
   states,
 } from './Map'
-import { Ago, Elapsed, Lesson, MentorBar } from './Lesson'
+import { Ago, Elapsed, Lesson } from './Lesson'
 import { Problem } from './Problem'
 import { Shop } from './Shop'
-import { Mentor } from './Mentor'
+import { Mentor, MentorBar } from './Mentor'
 import { Python } from './Python'
 import { Circuit } from './Circuit'
 import { Classroom } from './Classroom'
@@ -738,7 +738,14 @@ function Student({ api, initial, fresh, exit, teach }: StudentProps) {
                     )}
                   </div>
                 )}
-                <MentorBar snapshot={snap} />
+                <MentorBar
+                  key={profile.id}
+                  api={api}
+                  snapshot={snap}
+                  onSource={(sourceId) =>
+                    setSnap((now) => (now.profile.id === profile.id ? { ...now, sourceId } : now))
+                  }
+                />
               </div>
               <div className={s.mini}>
                 <span className={s.label}>Yol haritası</span>
