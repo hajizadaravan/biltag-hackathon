@@ -34,6 +34,7 @@ function Experiment({
   const other = lab.removed === 'A' ? 'B' : 'A'
   return (
     <section className={s.tool}>
+      <small className={s.kicker}>Tahmin · Deney</small>
       <h2>{lab.removed} lambasını çıkarırsan ne olur?</h2>
       <p>
         {parallel ? 'Paralel' : 'Seri'} bağlı iki lamba var. {other} lambası yanmaya devam eder mi?

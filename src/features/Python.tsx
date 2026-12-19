@@ -51,6 +51,7 @@ function Editor({ question, profileId, onAnswer }: Props) {
   }
   return (
     <section className={s.tool}>
+      <small className={s.kicker}>Kod · İki giriş</small>
       <h2>Eski fiyatı hesapla</h2>
       <p>
         Son fiyatı ve indirim yüzdesini alan <code>fiyat</code> fonksiyonunu düzelt. İki ürünü de aynı

@@ -2,7 +2,23 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import type { Answer, Api, Pair, Profile, Skill, Snapshot } from '../shared/contracts'
-import { Map, Icon, Status, subjects, skills, formats, titles, stages } from './Map'
+import {
+  Map,
+  Icon,
+  Roadmap,
+  Status,
+  progressShare,
+  phases,
+  focusStep,
+  steps,
+  subjects,
+  skills,
+  formats,
+  titles,
+  stages,
+  states,
+} from './Map'
+import { Ago, Elapsed, Lesson, MentorBar } from './Lesson'
 import { Problem } from './Problem'
 import { Shop } from './Shop'
 import { Mentor } from './Mentor'
@@ -260,29 +276,70 @@ type StudentProps = {
   exit: () => void
   teach: () => void
 }
+type Kind = 'lesson' | 'practice' | 'all'
+const upcoming = ['magaza', 'bilesik', 'test']
+const kinds: Array<[Kind, string]> = [
+  ['lesson', 'Ders'],
+  ['practice', 'Pratik'],
+  ['all', 'Tümü'],
+]
+function Ring({ value }: { value: number }) {
+  const r = 7
+  const length = 2 * Math.PI * r
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" className={s.ring}>
+      <circle cx="9" cy="9" r={r} />
+      <circle cx="9" cy="9" r={r} strokeDasharray={`${length * value} ${length}`} />
+    </svg>
+  )
+}
 function Student({ api, initial, fresh, exit, teach }: StudentProps) {
   const [snap, setSnap] = useState(initial)
   const [map, setMap] = useState(fresh)
   const [intro, setIntro] = useState(fresh)
   const [pathVersion, setPathVersion] = useState(0)
   const [query, setQuery] = useState('')
+  const [kind, setKind] = useState<Kind>('all')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [mobile, setMobile] = useState(() => window.innerWidth < 760)
   const [left, setLeft] = useState(() => window.innerWidth >= 760)
-  const [right, setRight] = useState(() => window.innerWidth >= 1100)
+  const [right, setRight] = useState(false)
+  const [settings, setSettings] = useState(false)
+  const [notify, setNotify] = useState<Record<string, boolean>>({})
   const [last, setLast] = useState('')
+  const [since, setSince] = useState(() => Date.now())
+  const [seen, setSeen] = useState<Partial<Record<Skill, number>>>(() => ({
+    [initial.current.skill]: Date.now(),
+  }))
   const retry = useRef<{ id: string; key: string } | undefined>(undefined)
   const sideBtn = useRef<HTMLButtonElement>(null)
   const proofBtn = useRef<HTMLButtonElement>(null)
   const main = useRef<HTMLElement>(null)
+  const mapView = useRef<HTMLDivElement>(null)
   const { profile, current: q, progress } = snap
   const skill = q.skill
   const state = progress[skill].state
-  const filter = skills.filter((k) =>
-    (subjects[k] + ' ' + titles[k])
-      .toLocaleLowerCase('tr-TR')
-      .includes(query.trim().toLocaleLowerCase('tr-TR')),
+  const kindOf = (k: Skill) => (progress[k].next === 'practice' ? 'practice' : 'lesson')
+  const filter = skills.filter(
+    (k) =>
+      (kind === 'all' || kindOf(k) === kind) &&
+      (subjects[k] + ' ' + titles[k])
+        .toLocaleLowerCase('tr-TR')
+        .includes(query.trim().toLocaleLowerCase('tr-TR')),
+  )
+  const attempts = snap.history.filter((a) => a.question.skill === skill).length
+  const phase = phases(snap)
+  const queued = steps.filter(
+    (step) =>
+      step.skill &&
+      upcoming.includes(step.id) &&
+      step.id !== focusStep(snap, step.skill) &&
+      (phase[step.id] === 'open' || phase[step.id] === 'later') &&
+      (kind === 'all' || (step.id === 'bilesik' ? 'lesson' : 'practice') === kind) &&
+      (step.label + ' ' + titles[step.skill])
+        .toLocaleLowerCase('tr-TR')
+        .includes(query.trim().toLocaleLowerCase('tr-TR')),
   )
   function closeRight() {
     setRight(false)
@@ -298,20 +355,19 @@ function Student({ api, initial, fresh, exit, teach }: StudentProps) {
       if (width === window.innerWidth) return
       width = window.innerWidth
       setMobile(window.innerWidth < 760)
-      if (window.innerWidth < 1100) setRight(false)
       if (window.innerWidth < 760) setLeft(false)
     }
     window.addEventListener('resize', resize)
     return () => window.removeEventListener('resize', resize)
   }, [])
-  function focusMain(showMap: boolean, key: Skill) {
+  function focusMain(showMap: boolean) {
     requestAnimationFrame(() => {
       const task = main.current?.querySelector('fieldset')
       if (!showMap && task?.contains(document.activeElement)) return
       const el = showMap
-        ? main.current?.querySelector<HTMLElement>(`[data-node="${key}"]`)
+        ? mapView.current?.querySelector<HTMLElement>('[data-current]')
         : (task?.querySelector<HTMLElement>('input[aria-label="Yanıtın (TL)"],textarea') ??
-          task?.querySelector<HTMLElement>('input,select,button'))
+          task?.querySelector<HTMLElement>('[data-work] :is(input,select,button)'))
       const target = el ?? main.current
       target?.focus({ preventScroll: true })
     })
@@ -349,12 +405,14 @@ function Student({ api, initial, fresh, exit, teach }: StudentProps) {
         answer !== undefined && attempt ? summary + (attempt.correct ? 'Doğru' : 'Bu kez olmadı') : '',
       )
       if (main.current) main.current.scrollTop = 0
+      if (next.current.id !== q.id) setSince(Date.now())
+      setSeen((times) => ({ ...times, [next.current.skill]: Date.now() }))
       setSnap(next)
       setMap(false)
       setIntro(false)
       if (window.innerWidth < 760) setLeft(false)
       if (window.innerWidth < 1100) setRight(false)
-      focusMain(false, next.current.skill)
+      focusMain(false)
     } catch {
       setError('Soru yüklenemedi. Tekrar dene.')
     } finally {
@@ -375,10 +433,21 @@ function Student({ api, initial, fresh, exit, teach }: StudentProps) {
   function toggleMap() {
     setMap(!map)
     setError('')
-    if (map) {
-      setIntro(false)
-    }
-    focusMain(!map, skill)
+    if (map) setIntro(false)
+    if (!map && window.innerWidth < 760) setLeft(false)
+    focusMain(!map)
+  }
+  function openLesson() {
+    setError('')
+    if (window.innerWidth < 760) setLeft(false)
+    if (!map) setMap(true)
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLInputElement>('[aria-label="Hedefin"]')?.focus(),
+    )
+  }
+  function practice() {
+    const weak = skills.find((k) => ['retry', 'practice', 'mixed'].includes(progress[k].state))
+    select(weak ?? skill)
   }
   const mentor = (
     <Mentor api={api} snapshot={snap} onConflict={() => void update(() => api.open(profile.id))} />
@@ -386,76 +455,176 @@ function Student({ api, initial, fresh, exit, teach }: StudentProps) {
   const next = skills[skills.indexOf(skill) + 1]
   const mobileLeft = left && mobile
   const mobileRight = right && mobile
+  const jobs = [
+    {
+      id: 'question',
+      icon: 'pulse' as const,
+      title: titles[skill],
+      text: busy ? 'cevap kontrol ediliyor' : 'soru hazırlanıyor',
+      time: <Elapsed key={since} since={since} />,
+    },
+    {
+      id: 'evidence',
+      icon: 'evidence' as const,
+      title: 'Kanıt özeti',
+      text: attempts ? attempts + ' deneme okundu' : 'ilk deneme bekleniyor',
+      time: attempts ? 'hazır' : '—',
+    },
+  ]
+  const mode = map ? 'Harita' : q.stage === 'practice' ? 'Pratik' : 'Ders'
+  const share = progressShare(snap)
   return (
     <div
       className={s.shell}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
-          if (left && e.currentTarget.querySelector('aside')?.contains(e.target as Node)) closeLeft()
+          if (settings) setSettings(false)
+          else if (left && e.currentTarget.querySelector('aside')?.contains(e.target as Node))
+            closeLeft()
           else if (right) closeRight()
           else if (left) closeLeft()
         }
       }}
     >
       <aside className={s.side} hidden={!left}>
-        <div className={s.row}>
+        <div className={s.sideTop}>
           <Brand />
-          <button aria-label="Dersleri kapat" onClick={closeLeft}>
+          <button aria-label="Dersleri kapat" title="Kenar çubuğunu kapat" onClick={closeLeft}>
             <Icon name="sidebar" />
           </button>
         </div>
-        <label className={s.search}>
-          <Icon name="search" />
-          <input
-            type="search"
-            aria-label="Derslerde ara"
-            placeholder="Derslerde ara"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
-        <nav>
-          {[false, true].map((done) => {
-            const list = filter.filter((k) => (progress[k].state === 'mastered') === done)
-            return (
-              <div key={String(done)}>
-                <small>
-                  {done ? 'Tamamlananlar' : 'Devam edenler'}
-                  <span>{list.length}</span>
-                </small>
-                {list.map((k) => (
-                  <button key={k} disabled={busy} aria-current={k === skill} onClick={() => select(k)}>
-                    <Icon name={k} />
-                    <span>
-                      {titles[k]}
-                      <small>
-                        {formats[progress[k].format]} · {stages[progress[k].next]}
-                      </small>
-                    </span>
-                    <Status state={progress[k].state} compact />
-                  </button>
-                ))}
-              </div>
-            )
-          })}
-          {!filter.length && <small>Ders bulunamadı.</small>}
+        <div className={s.acts}>
+          <button className={s.act} aria-label="Yeni ders" disabled={busy} onClick={openLesson}>
+            <Icon name="plus" size={13} />
+            Ders
+          </button>
+          <button className={s.act} disabled={busy} onClick={practice}>
+            <Icon name="practice" size={13} />
+            Pratik
+          </button>
+        </div>
+        <div className={s.sessions}>
+          <span className={s.label}>Oturumlar</span>
+          <label className={s.search}>
+            <Icon name="search" size={13} />
+            <input
+              type="search"
+              aria-label="Derslerde ara"
+              placeholder="Ara…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+        </div>
+        <div className={s.segment} role="radiogroup" aria-label="Oturum türü">
+          {kinds.map(([id, label]) => (
+            <label key={id}>
+              <input
+                type="radio"
+                name="session-kind"
+                checked={kind === id}
+                onChange={() => setKind(id)}
+              />
+              <span>{label}</span>
+            </label>
+          ))}
+        </div>
+        <nav aria-label="Oturumlar">
+          {filter.map((k) => (
+            <button
+              key={k}
+              disabled={busy}
+              aria-current={k === skill && !map}
+              onClick={() => select(k)}
+            >
+              <span className={s.title}>{titles[k]}</span>
+              <small className={s.meta}>
+                {k === skill && !map ? 'Cevabını bekliyor' : states[progress[k].state]} ·{' '}
+                <Ago at={seen[k]} />
+              </small>
+            </button>
+          ))}
+          {queued.map((step) => (
+            <button
+              key={step.id}
+              disabled={busy}
+              data-later={phase[step.id] === 'later'}
+              onClick={() => step.skill && select(step.skill)}
+            >
+              <span className={s.title}>{step.label}</span>
+              <small className={s.meta}>
+                {titles[step.skill!]} · {phase[step.id] === 'open' ? 'sırada' : 'sonra açılır'}
+              </small>
+            </button>
+          ))}
+          {!filter.length && !queued.length && (
+            <small className={s.none}>
+              {query.trim() ? 'Ders bulunamadı.' : 'Bu türde oturum yok.'}
+            </small>
+          )}
         </nav>
-        <button onClick={teach}>
-          <Icon name="school" />
-          Sınıf görünümü
-        </button>
-        <button className={s.logout} onClick={exit} aria-label="Çıkış yap" title="Çıkış yap">
-          <Icon name="user" />
-          <span>{profile.alias}</span>
-          {profile.sample && <small>Örnek</small>}
-          <Icon name="exit" />
-        </button>
+        <section className={s.jobs} aria-label="Arka plan işleri">
+          <div className={s.jobsHead}>
+            <span className={s.label}>
+              <Icon name="pulse" size={12} />
+              Arka plan işleri
+            </span>
+            <span className={s.label}>{jobs.length} iş</span>
+          </div>
+          {jobs.map((job) => (
+            <div key={job.id} className={s.job}>
+              <Icon name={job.icon} size={14} />
+              <span>
+                <strong>{job.title}</strong>
+                <small>{job.text}</small>
+              </span>
+              <small className={s.time}>{job.time}</small>
+              <input
+                type="checkbox"
+                aria-label={job.title + ' bitince bildir'}
+                title="Bitince bildir"
+                checked={!!notify[job.id]}
+                onChange={(e) => setNotify({ ...notify, [job.id]: e.target.checked })}
+              />
+            </div>
+          ))}
+        </section>
+        <div className={s.sideFoot}>
+          <button className={s.act} onClick={teach}>
+            <Icon name="school" size={13} />
+            Sınıf görünümü
+          </button>
+          {settings && (
+            <div className={s.settings} id="settings">
+              <span>
+                <Icon name="user" size={13} />
+                {profile.alias}
+                {profile.sample && <small>Örnek</small>}
+              </span>
+              <button onClick={exit}>
+                <Icon name="exit" size={13} />
+                Çıkış yap
+              </button>
+            </div>
+          )}
+          <button
+            className={s.act}
+            aria-expanded={settings}
+            aria-controls="settings"
+            onClick={() => setSettings(!settings)}
+          >
+            <Icon name="gear" size={13} />
+            Ayarlar
+            <span className={s.alias}>{profile.alias}</span>
+          </button>
+        </div>
       </aside>
       <div className={s.rest} hidden={mobileLeft}>
-        <header hidden={mobileRight}>
+        <header className={s.top} hidden={mobileRight}>
           {!left && (
             <button
               ref={sideBtn}
+              className={s.iconBtn}
               aria-label="Dersleri aç"
               onClick={() => {
                 setLeft(true)
@@ -468,16 +637,10 @@ function Student({ api, initial, fresh, exit, teach }: StudentProps) {
               <Icon name="sidebar" />
             </button>
           )}
-          <span className={s.crumb}>
-            {subjects[skill]} <span>/</span>
-          </span>
-          <strong>{titles[skill]}</strong>
-          <button aria-pressed={map} onClick={toggleMap}>
-            <Icon name="map" />
-            Harita
-          </button>
+          <h1 className={s.lessonTitle}>{map ? 'Harita' : titles[skill]}</h1>
           <button
             ref={proofBtn}
+            className={s.pill}
             aria-pressed={right}
             onClick={() => {
               setRight(!right)
@@ -487,62 +650,99 @@ function Student({ api, initial, fresh, exit, teach }: StudentProps) {
                 )
             }}
           >
-            <Icon name="evidence" />
+            <Icon name="evidence" size={13} />
             <span>Kanıtlar</span>
           </button>
+          <button className={s.pill} aria-pressed={map} onClick={toggleMap}>
+            <Icon name="plan" size={13} />
+            <span>Plan</span>
+          </button>
+          <span
+            className={s.mode}
+            role="img"
+            aria-label={`${mode} · ${titles[skill]} yolunun %${Math.round(share * 100)} kadarı`}
+          >
+            <Ring value={share} />
+            <span>{mode}</span>
+          </span>
         </header>
         <div className={s.body}>
           <main ref={main} tabIndex={-1} hidden={mobileRight}>
             {error && <div role="alert">{error}</div>}
-            <div hidden={!map} className={s.map}>
-              {map && <Map key={pathVersion} snapshot={snap} onSelect={select} intro={intro} />}
-              <Goal
-                api={api}
-                select={select}
-                onPath={() => {
-                  setIntro(true)
-                  setPathVersion((version) => version + 1)
-                }}
-              />
+            <div hidden={!map} className={s.map} ref={mapView}>
+              {map && (
+                <Map
+                  version={pathVersion}
+                  snapshot={snap}
+                  onSelect={select}
+                  onResults={() => setRight(true)}
+                  intro={intro}
+                >
+                  <Goal
+                    api={api}
+                    select={select}
+                    onPath={() => {
+                      setIntro(true)
+                      setPathVersion((version) => version + 1)
+                    }}
+                  />
+                </Map>
+              )}
             </div>
-            <fieldset hidden={map} disabled={busy} className={s.task} key={q.id}>
-              <div className={s.stream} aria-live="polite">
-                {last && <span className={s.last}>{last}</span>}
-                {state !== 'new' && (
-                  <div className={s.row}>
-                    <Status state={state} />
-                    {state === 'mastered' &&
-                      (next ? (
-                        <button onClick={() => select(next)}>
-                          {titles[next]} dersine geç <Icon name="next" />
-                        </button>
-                      ) : (
-                        <button onClick={() => setRight(true)}>Sonuçları aç</button>
-                      ))}
-                  </div>
-                )}
+            <fieldset hidden={map} disabled={busy} className={s.lesson} key={q.id}>
+              <div className={s.prose}>
+                <div className={s.stream} aria-live="polite">
+                  {state !== 'new' && <Status state={state} />}
+                  {state === 'mastered' &&
+                    (next ? (
+                      <button className={s.nextBtn} onClick={() => select(next)}>
+                        {titles[next]} dersine geç <Icon name="next" />
+                      </button>
+                    ) : (
+                      <button className={s.nextBtn} onClick={() => setRight(true)}>
+                        Sonuçları aç
+                      </button>
+                    ))}
+                  {last && <span className={s.last}>{last}</span>}
+                </div>
+                <Lesson question={q} />
               </div>
-              {skill === 'discount' ? (
-                q.stage === 'practice' ? (
-                  <Shop snapshot={snap} onAnswer={submit} mentor={mentor} />
-                ) : (
+              <div className={s.work} data-work>
+                {skill === 'discount' && q.stage !== 'practice' ? (
                   <Problem
                     question={q}
                     onAnswer={submit}
                     mentor={mentor}
                     onChangePair={(pair) => select(skill, pair)}
                   />
-                )
-              ) : (
-                <div className={s.tool}>
-                  {skill === 'python' ? (
-                    <Python key={q.id} question={q} profileId={profile.id} onAnswer={submit} />
-                  ) : (
-                    <Circuit key={q.id} question={q} onAnswer={submit} />
-                  )}
-                  {mentor}
-                </div>
-              )}
+                ) : (
+                  <div className={s.panel}>
+                    {skill === 'discount' ? (
+                      <Shop snapshot={snap} onAnswer={submit} mentor={mentor} />
+                    ) : (
+                      <>
+                        {skill === 'python' ? (
+                          <Python key={q.id} question={q} profileId={profile.id} onAnswer={submit} />
+                        ) : (
+                          <Circuit key={q.id} question={q} onAnswer={submit} />
+                        )}
+                        {mentor}
+                      </>
+                    )}
+                  </div>
+                )}
+                <MentorBar snapshot={snap} />
+              </div>
+              <div className={s.mini}>
+                <span className={s.label}>Yol haritası</span>
+                <Roadmap
+                  snapshot={snap}
+                  onSelect={select}
+                  onResults={() => setRight(true)}
+                  size="mini"
+                  label="Yol haritası"
+                />
+              </div>
             </fieldset>
           </main>
           {right && <Evidence snapshot={snap} close={closeRight} />}
@@ -556,7 +756,7 @@ export function Workspace({ api }: { api: Api }) {
   const [teacher, setTeacher] = useState(false)
   const teach = () => setTeacher(true)
   return (
-    <div className={s.root}>
+    <div className={s.root} lang="tr">
       <div hidden={teacher}>
         {session ? (
           <Student api={api} {...session} exit={() => setSession(undefined)} teach={teach} />

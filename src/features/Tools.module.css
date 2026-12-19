@@ -3,6 +3,15 @@
   margin-inline: auto;
   padding-top: 24px;
 }
+.kicker {
+  display: block;
+  margin-bottom: 4px;
+  font-family: var(--mono);
+  font-size: 11px !important;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint) !important;
+}
 .tool h2,
 .classroom h2 {
   font-size: var(--heading);
@@ -235,4 +244,60 @@
   .editor textarea {
     padding-inline: 8px;
   }
+}
+
+.tool .actions {
+  display: grid;
+  gap: 8px;
+}
+.tool .actions button {
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border-color: var(--line);
+  background: transparent;
+  font-size: 15px;
+  font-weight: 400;
+  color: #e6e6e6;
+}
+.tool .actions button::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid #5a5a5a;
+  flex: none;
+}
+.tool .actions button:hover {
+  border-color: #4a4a4a;
+  background: color-mix(in srgb, white 3%, transparent);
+}
+.tool [role='status'] {
+  color: var(--text);
+  border-left: 2px solid var(--accent);
+  padding-left: 12px;
+}
+
+.classroom nav h2 {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.detail > h2,
+.detail > div > h2 {
+  font-family: var(--serif);
+  font-size: 30px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.classroom nav button {
+  border-radius: 10px;
+  min-height: 40px;
+  font-size: 15px;
 }
