@@ -172,9 +172,17 @@ export function retry(prev, index) {
   delete s.draft;
   return { ...s, index, phase: "practice", help: false, singlePractice: true };
 }
+export function openEvidence(prev) {
+  if (prev.phase !== "practice" || prev.help) return prev;
+  return { ...prev, help: true, support: "source" };
+}
 export function requestHelp(prev) {
   if (prev.phase !== "practice") return prev;
-  return { ...prev, help: true, support: prev.help ? "example" : "hint" };
+  return {
+    ...prev,
+    help: true,
+    support: prev.help && prev.support !== "source" ? "example" : "hint",
+  };
 }
 
 function practiceSupport(previousHelp, confidence, reason) {
