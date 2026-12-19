@@ -187,6 +187,35 @@ function practiceSupport(previousHelp, confidence, reason) {
   return "hint";
 }
 
+export function reviewPrerequisite(prev, id) {
+  const node = prev.nodes[prev.index];
+  const index = prev.nodes.findIndex((x) => x.id === id);
+  if (
+    !prev.help ||
+    !["teach", "practice"].includes(prev.phase) ||
+    !node.requires.includes(id) ||
+    index < 0 ||
+    index >= prev.index ||
+    prev.nodes[index].recall
+  )
+    throw Error("Bu adım için ön koşul tekrarı yok.");
+  const { phase, index: original, help, support, draft, ...rest } = prev;
+  return {
+    ...rest,
+    phase: "review",
+    index,
+    help: false,
+    returnPoint: { phase, index: original, help, support, draft },
+  };
+}
+
+export function returnToQuestion(state) {
+  if (state.phase !== "review" || !state.returnPoint)
+    throw Error("Bekleyen soru yok.");
+  const { returnPoint, draft, support, ...rest } = state;
+  return { ...rest, ...returnPoint };
+}
+
 export function submit(prev, answer, confidence, reason) {
   const s = structuredClone(prev),
     { phase, index, nodes } = s,
@@ -196,15 +225,23 @@ export function submit(prev, answer, confidence, reason) {
     return { ...s, index: 0, phase: "practice", help: false };
   }
   if (phase === "done") return s;
-  const key = { measure: n.measureKey, teach: n.key, practice: n.practiceKey }[
-    phase
-  ];
+  const key = {
+    measure: n.measureKey,
+    teach: n.key,
+    review: n.key,
+    practice: n.practiceKey,
+  }[phase];
   const normalize = (value) =>
     n.recall ? value.trim().toLocaleLowerCase("tr") : value.trim();
   const correct = key ? normalize(answer) === normalize(key) : null;
   s.attempts.push({
     id: n.id,
-    prompt: phase === "practice" ? n.practice : undefined,
+    prompt:
+      phase === "review"
+        ? n.question
+        : phase === "practice"
+          ? n.practice
+          : undefined,
     phase,
     answer,
     confidence,
@@ -214,6 +251,10 @@ export function submit(prev, answer, confidence, reason) {
     support: s.support,
     time: Date.now(),
   });
+  if (phase === "review" && correct) {
+    if (n.status === "yellow") n.status = "green";
+    return returnToQuestion(s);
+  }
   if (phase === "predict") {
     s.phase = "teach";
     n.status = "blue";
