@@ -267,7 +267,7 @@ async function generateWithOllama(input) {
 }
 
 async function generate(model, goal, source) {
-  if (!["Codex", "Claude", "Ollama"].includes(model))
+  if (!["Codex", "Claude", "Ollama", "Apple"].includes(model))
     throw new Error("Unsupported model");
   if (
     typeof goal !== "string" ||
@@ -278,6 +278,11 @@ async function generate(model, goal, source) {
     throw new Error("Goal and source must be non-empty strings");
   }
 
+  if (model === "Apple")
+    return validate(
+      await require("./apple.cjs").apple(goal, source),
+      source,
+    ).map((n) => ({ ...n, recall: true }));
   const input = JSON.stringify({ goal, source });
   const output =
     model === "Ollama"
