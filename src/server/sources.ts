@@ -105,7 +105,7 @@ async function checkLogin(id: Cli, signal: AbortSignal) {
   } else if (!/logged in using ChatGPT/i.test(out + err)) throw new SourceError(login)
 }
 
-// API calls get 5 s. A subscription CLI starts a whole agent, which takes 5-6 s in practice.
+// API calls get 5 s. claude -p and codex exec take 5-6 s to answer in practice.
 export const limits: Record<SourceId, number> = { api: 5000, claude: 12_000, codex: 12_000 }
 const loginTtl = 60_000
 const logins = new Map<Cli, { at: number; check: Promise<void> }>()
