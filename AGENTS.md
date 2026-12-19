@@ -19,10 +19,26 @@ BİLTAG Hackathon (19–20 dekabr 2026). Təşkilatçılar üç kateqoriya verə
 
 1. İşə başlamazdan əvvəl: `git switch main && git pull`.
 2. Yeni branch aç: `<ad>/<mövzu>`, məsələn `gasim/login-form`, `ravan/db-schema`.
-3. Kiçik və tez-tez commit et. Mesaj qısa olsun, nə dəyişdiyini desin: `Add login form validation`.
+3. Kiçik və tez-tez commit et. Mesajlar Conventional Commits formatında yazılır (aşağıya bax).
 4. PR açmazdan əvvəl `main`-i öz branch-ına götür (`git pull --rebase origin main`), konflikt varsa özün həll et.
-5. PR-ı aç: `gh pr create --fill`. PR-ın birləşməsi üçün bir nəfərin approve-u lazımdır.
+5. PR-ı aç: `gh pr create --fill`. PR başlığı da commit formatında olur, çünki squash merge-də `main`-ə o düşür. PR-ın birləşməsi üçün bir nəfərin approve-u lazımdır.
 6. Birləşmədən sonra branch avtomatik silinir. Növbəti iş üçün yenidən 1-ci addımdan başla.
+
+### Commit formatı
+
+`<tip>(<sahə>): <qısa təsvir>`. Sahə istəyə bağlıdır. Təsvir ingiliscə, kiçik hərflə, sonda nöqtəsiz yazılır.
+
+| Tip | Nə vaxt |
+|---|---|
+| `feat` | yeni funksiya |
+| `fix` | xəta düzəlişi |
+| `refactor` | davranışı dəyişməyən kod dəyişikliyi |
+| `style` | formatlama, boşluqlar (UI stili deyil, o `feat` və ya `fix`-dir) |
+| `test` | test əlavəsi və ya düzəlişi |
+| `docs` | sənəd, spec, plan, bu fayl |
+| `chore` | asılılıqlar, konfiqurasiya, build |
+
+Nümunələr: `feat(auth): add login form`, `fix(api): handle empty response`, `docs: add onboarding spec`.
 
 Agentlər üçün əlavə:
 
