@@ -22,3 +22,12 @@ it('opens each tool with its own inputs', async () => {
     wiring: 'parallel', removed: 'A',
   })
 })
+
+it('resumes the retry after switching skills without changing another profile', async () => {
+  const first = await fixtureApi.create('Ada')
+  const other = await fixtureApi.create('Ada')
+  const retry = await fixtureApi.submit(first.profile.id, first.current.id, 'try-1', 225)
+  await fixtureApi.select(first.profile.id, 'python')
+  expect((await fixtureApi.select(first.profile.id, 'discount')).current).toEqual(retry.current)
+  expect((await fixtureApi.select(other.profile.id, 'discount')).current).toEqual(other.current)
+})

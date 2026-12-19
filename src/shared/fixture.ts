@@ -25,6 +25,8 @@ export const fixture: Snapshot = {
 }
 
 const sessions = new Map([[fixture.profile.id, structuredClone(fixture)]])
+const savedQuestions = new WeakMap<Snapshot, Record<Skill, Question>>()
+
 function session(id: string) {
   const snapshot = sessions.get(id)
   if (!snapshot) throw new Error('Profil bulunamadı')
@@ -46,7 +48,10 @@ export const fixtureApi: Api = {
   },
   async select(id, skill) {
     const snapshot = session(id)
-    if (snapshot.current.skill !== skill) snapshot.current = questions[skill]
+    const saved = savedQuestions.get(snapshot) ?? { ...questions }
+    saved[snapshot.current.skill] = snapshot.current
+    savedQuestions.set(snapshot, saved)
+    snapshot.current = saved[skill]
     return structuredClone(snapshot)
   },
   async submit(id, questionId) {
