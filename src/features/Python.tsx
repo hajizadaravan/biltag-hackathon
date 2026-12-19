@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { Question } from '../shared/contracts'
-import { runCode } from '../client/runCode'
+import { runCode } from './runCode.stub'
 import s from './Tools.module.css'
 
 type Props = {

@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { runCode } from '../client/runCode'
+import { runCode } from './runCode.stub'
 import { Python } from './Python'
 
-vi.mock('../client/runCode', () => ({ runCode: vi.fn() }))
+vi.mock('./runCode.stub', () => ({ runCode: vi.fn() }))
 afterEach(() => {
   cleanup()
   localStorage.clear()
