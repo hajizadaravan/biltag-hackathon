@@ -31,3 +31,9 @@ Python məşqini köməksiz bitirdikdən sonra “+ Yeni hedef” → “Yerel�
 Bu Mac-də Apple Intelligence seç, türkcə hədəf və iki ayrı hissəsi olan mətn daxil et. Hədəf 200, mətn 4000 simvolla məhdudlaşır. Model iki sitat seçir. Tətbiq sitatların mətndə olduğunu yoxlayır və üç fərqli sözü çıxararaq suallarla cavab açarlarını qurur. Hər hissədə üç uyğun söz olmalıdır. Uyğunluq, izah və proqnoz sualı modelin mülahizəsidir. “Hatırlandı” statusu sərbəst tətbiq sübutu sayılmır.
 
 Yerli komponenti bu Mac-dəki Swift 6.4.2 və FoundationModels ilə yığmaq üçün paketləmədən əvvəl `npm run build:apple` işlət. Apple Intelligence aktiv olmalıdır. `node apple-smoke.cjs` canlı yerli model sınağıdır. Mətnin emalı cihazda gedir. Adi sessiyalar kimi mətn də Documents altında saxlanır və istifadəçinin bulud sinxronizasiya ayarlarına tabedir.
+
+## Dərslərarası bilik xəritəsi
+
+Dərsdə “Bilgi haritam” düyməsini seç. Anlayış və ya hədəf adı ilə axtar. Seçilən anlayışın ilkin şərtlərinə və ondan asılı mövzulara keçmək üçün əlaqəli düymələrə bas. Dərsin adının altında həmin sessiyanın vəziyyəti, tam mənbədə işarələnmiş sitat və cəhdlər görünür. “Oturuma dön” yazdığın cavabı qoruyur.
+
+Xəritə açılarkən yerli sessiyalardan qurulur. Eyni başlıq, eyni sitat və eyni məşq növü olan qeydlər bir anlayışda birləşir. Müxtəlif ifadələrlə yazılmış eyni fikir avtomatik tanınmır. Oxlar dərslərdə qeyd edilmiş ilkin şərtləri göstərir.

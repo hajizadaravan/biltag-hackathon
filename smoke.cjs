@@ -74,6 +74,27 @@ async function answer(t) {
   await p.getByText(/Farkı bulurken/).waitFor();
   await p.locator(".node").first().click();
   assert.equal(await p.locator("article").count(), 2);
+  assert.equal(await p.locator(".map nav button").count(), 3);
+  await p.locator("article summary").first().click();
+  assert.equal(
+    await p.locator("article mark").first().innerText(),
+    s.nodes[1].quote,
+  );
+  await p.locator(".relations button").first().click();
+  assert.equal(await p.locator(".network strong").innerText(), "İlk konum");
+  await p.getByRole("searchbox").fill("satış");
+  assert.equal(await p.locator(".map nav button").count(), 2);
+  await p.locator(".map nav button").first().click();
+  await p.locator(".relations button").last().click();
+  assert.equal(
+    await p.locator(".network strong").innerText(),
+    "Satış farkını bulma",
+  );
+  await click("← Oturuma dön");
+  await p.getByLabel("Yanıt", { exact: true }).fill("57");
+  await click("Bilgi haritam ↗");
+  await click("← Oturuma dön");
+  assert.equal(await p.getByLabel("Yanıt", { exact: true }).inputValue(), "57");
   console.log("PASS", root);
 })()
   .catch(async (e) => {

@@ -229,3 +229,115 @@ label select {
 form h2 {
   white-space: pre-line;
 }
+.map-link {
+  margin: 0 0 16px;
+  color: #174f41;
+  background: #e2ede5;
+}
+.map {
+  max-width: 1340px;
+  gap: 4%;
+  margin-top: 30px;
+}
+.map aside {
+  width: 27%;
+  position: sticky;
+  top: 0;
+  max-height: 96vh;
+  overflow: auto;
+}
+.map section {
+  width: 69%;
+  padding: clamp(20px, 3vw, 40px);
+}
+.map nav button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 14px;
+  border-color: transparent;
+}
+.map nav button[aria-pressed="true"] {
+  background: #e1ece4;
+  border-color: #b8cebe;
+}
+.network {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 30px 10px;
+  margin-bottom: 24px;
+  background:
+    radial-gradient(#ced8cc 0.85px, transparent 1px) 0 0/14px 14px,
+    #f5f7f1;
+  border-radius: 12px;
+  text-align: center;
+}
+.network strong {
+  padding: 18px 8px;
+  background: #174f41;
+  color: white;
+  border-radius: 10px;
+}
+.network span {
+  color: #39735c;
+  font-size: 22px;
+}
+.relations {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.relations button {
+  background: #fffefa;
+  padding: 10px 6px;
+  overflow-wrap: anywhere;
+}
+.relations button:hover {
+  border-color: #174f41;
+}
+.evidence-status {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 14px;
+}
+.evidence {
+  padding: 18px 0;
+  border-top: 1px solid #e6e6dc;
+}
+.evidence p {
+  white-space: pre-line;
+  margin: 7px 0;
+}
+.evidence time {
+  display: block;
+  font-size: 12px;
+  color: #63716a;
+  margin-top: 6px;
+}
+.map mark {
+  background: #fae0a0;
+}
+@media (max-width: 960px) {
+  .map {
+    display: block;
+  }
+  .map aside,
+  .map section {
+    width: 100%;
+    position: static;
+    max-height: none;
+  }
+  .map nav {
+    max-height: 180px;
+    overflow: auto;
+  }
+  .network {
+    grid-template-columns: 1fr;
+  }
+  .network span {
+    transform: rotate(90deg);
+  }
+}
