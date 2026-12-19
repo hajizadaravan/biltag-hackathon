@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ModelSource, SourceId } from '../shared/contracts'
@@ -29,10 +29,15 @@ export function reasonFor(error: unknown): string {
   return unavailable
 }
 
-async function command(id: Cli, args: string[], signal: AbortSignal, input = '') {
+async function command(id: Cli, args: string[], signal: AbortSignal, input = '', schema?: object) {
   const cwd = await mkdtemp(join(tmpdir(), 'mentor-'))
   try {
     signal.throwIfAborted()
+    if (schema && id === 'codex') {
+      const file = join(cwd, 'response.json')
+      await writeFile(file, JSON.stringify(schema), { mode: 0o600 })
+      args.splice(1, 0, '--output-schema', file)
+    }
     return await new Promise<{out:string; err:string; ok:boolean}>((resolve, reject) => {
       const child = spawn(id, args, {
         cwd, env: childEnv(), shell: false, detached: true,
@@ -163,7 +168,7 @@ async function requestApi(prompt: string, signal: AbortSignal) {
   return JSON.parse(data + decoder.decode()).choices[0].message.content
 }
 
-async function requestCli(id: Cli, prompt: string, signal: AbortSignal) {
+async function requestCli(id: Cli, prompt: string, signal: AbortSignal, schema?: object) {
   // Without CODEX_MODEL, Codex picks the default model for the learner's plan.
   const model = process.env.CODEX_MODEL?.trim()
   const args = id === 'claude'
@@ -173,7 +178,7 @@ async function requestCli(id: Cli, prompt: string, signal: AbortSignal) {
         '--sandbox', 'read-only', '--disable', 'shell_tool', '--disable', 'apps', '--disable', 'plugins',
         '-c', 'project_doc_max_bytes=0', '-c', 'model_reasoning_effort="low"',
         ...(model ? ['-m', model] : []), '-']
-  const { ok, out, err } = await command(id, args, signal, prompt)
+  const { ok, out, err } = await command(id, args, signal, prompt, schema)
   if (/rate.limit|usage.limit|quota|too many requests|HTTP 429/i.test(err + out)) throw new SourceError(quota)
   if (!ok) throw new SourceError(unavailable)
   if (id === 'claude') {
@@ -185,15 +190,15 @@ async function requestCli(id: Cli, prompt: string, signal: AbortSignal) {
   return events.findLast(event => event.type === 'item.completed' && event.item?.type === 'agent_message')?.item.text
 }
 
-export async function runSource(id: SourceId, prompt: string, signal: AbortSignal): Promise<string> {
+export async function runSource(id: SourceId, prompt: string, signal: AbortSignal, timeoutMs = limits[id], schema?: object): Promise<string> {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     await prepareSource(id)
     signal.throwIfAborted()
     const limit = new AbortController()
-    timer = setTimeout(() => limit.abort(new DOMException('Timed out', 'TimeoutError')), limits[id])
+    timer = setTimeout(() => limit.abort(new DOMException('Timed out', 'TimeoutError')), timeoutMs)
     const deadline = AbortSignal.any([signal, limit.signal])
-    const text = id === 'api' ? await requestApi(prompt, deadline) : await requestCli(id, prompt, deadline)
+    const text = id === 'api' ? await requestApi(prompt, deadline) : await requestCli(id, prompt, deadline, schema)
     if (typeof text !== 'string' || !text.trim()) throw new SourceError(unavailable)
     return text
   } catch (error) {

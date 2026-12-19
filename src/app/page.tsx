@@ -1,8 +1,5 @@
-'use client'
-
-import { api } from '../client/api'
-import { Workspace } from '../features/Workspace'
+import { Studio } from '../features/Studio'
 
 export default function Page() {
-  return <Workspace api={api} />
+  return <Studio />
 }

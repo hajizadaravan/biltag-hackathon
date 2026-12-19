@@ -175,3 +175,16 @@ it('lets Codex use its own default model unless CODEX_MODEL is set', async () =>
   expect(chosen.slice(chosen.indexOf('-m'), chosen.indexOf('-m') + 2)).toEqual(['-m', 'gpt-test'])
   expect(chosen.at(-1)).toBe('-')
 })
+
+it('supplies a private structured response schema to Codex for study calls', async () => {
+  fake('codex', `
+    if (process.argv[2] === 'login') console.error('Logged in using ChatGPT')
+    else {
+      const pos = process.argv.indexOf('--output-schema')
+      const text = pos < 0 ? 'missing' : require('node:fs').readFileSync(process.argv[pos+1], 'utf8')
+      console.log(JSON.stringify({type:'item.completed',item:{type:'agent_message',text}}))
+    }
+  `)
+  const schema = {type:'object',properties:{}}
+  expect(await runSource('codex','goal',AbortSignal.timeout(3000),3000,schema)).toBe(JSON.stringify(schema))
+})

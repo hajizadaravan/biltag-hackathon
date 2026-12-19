@@ -1,0 +1,121 @@
+.map {
+  --indent: clamp(10px, 5cqi, 18px);
+  --wire: #484848;
+  container-type: inline-size;
+  padding: 18px 14px;
+  min-width: 0;
+  width: 100%;
+}
+
+.map header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 8px 14px;
+  font-size: var(--secondary);
+  color: var(--muted);
+}
+
+.map h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.map ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map ol ol {
+  margin-left: var(--indent);
+}
+
+.map li {
+  position: relative;
+}
+
+/* The spine follows each subtree's full height, ending at the last sibling. */
+.map ol ol > li::before,
+.map ol ol > li::after,
+.map button:has(+ ol)::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  background: var(--wire);
+  width: 1px;
+  top: 0;
+  left: calc(14px - var(--indent));
+  bottom: 0;
+}
+
+.map ol ol > li:last-child::before {
+  height: 22px;
+}
+
+.map ol ol > li::after {
+  top: 22px;
+  width: var(--indent);
+  height: 1px;
+}
+
+.map button:has(+ ol)::after {
+  left: 14px;
+  top: 22px;
+}
+
+.map button {
+  position: relative;
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  padding: 12px 9px 12px 30px;
+  background: transparent;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  transition: background-color 150ms var(--ease);
+}
+
+.map button:enabled:hover {
+  background: var(--raised);
+}
+
+.map button[aria-current] {
+  background: rgb(233 177 35 / 9%);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.marker {
+  position: absolute;
+  z-index: 1;
+  top: 18px;
+  left: 10px;
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--muted);
+  background: var(--bg);
+}
+
+.map button[aria-current] .marker {
+  background: var(--accent);
+  border-color: var(--accent);
+  animation: selectNode 240ms var(--ease);
+}
+
+@keyframes selectNode {
+  from { transform: scale(.55); }
+  60% { transform: scale(1.35); }
+}
+
+.map small {
+  display: block;
+  font-size: var(--secondary);
+  font-weight: 400;
+}
+
+.accepted { color: var(--success); }
+.retry { color: var(--caution); }

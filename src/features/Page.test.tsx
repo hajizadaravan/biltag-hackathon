@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import Page from '../app/page'
+import Page from '../app/practice/page'
 
 vi.mock('../client/api', async () => {
   const { fixtureApi } = await import('../shared/fixture')
