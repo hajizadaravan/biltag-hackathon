@@ -1,35 +1,73 @@
 const INDEX = "py.index",
-  LOOKUP = "py.lookup";
+  LOOKUP = "py.lookup",
+  VALUE = "py.value";
 const skills = [INDEX, LOOKUP];
 
+// Concepts behind the adaptive Python lesson. The value distinction has no
+// lesson node of its own: its evidence is the distinction check that the
+// lookup question asks when an ordinal is read as an index.
+export const curriculum = [
+  {
+    id: INDEX,
+    title: "İlk konum",
+    summary: "Bir listede ilk öğeyi hangi indeksle seçtiğini bilmek.",
+    requires: [],
+  },
+  {
+    id: VALUE,
+    title: "İndeks ve değer farkı",
+    summary:
+      "Bir öğenin sıra numarasını, indeksini ve o konumdaki değeri birbirinden ayırmak.",
+    explanation:
+      "Sıra numarası 1’den, indeks 0’dan başlar. Değer ise o konumda duran öğedir; sıra numarası değildir.",
+    requires: [],
+  },
+  {
+    id: LOOKUP,
+    title: "Verilen indeksteki değeri bul",
+    summary: "liste[i] ifadesinin listedeki hangi öğeyi verdiğini okumak.",
+    requires: [INDEX, VALUE],
+  },
+];
+
+export function attemptsFor(attempts, skill) {
+  return attempts.filter((x) =>
+    skill === VALUE ? x.kind === "value" : x.id === skill,
+  );
+}
+
 // Probes are evidence for choosing a next step, never independent solutions.
+export function evidenceOf(attempts, skill) {
+  const own = attemptsFor(attempts, skill);
+  const last = own.at(-1);
+  const state = !last
+    ? "untested"
+    : last.mastered
+      ? "independent"
+      : last.correct && last.help
+        ? "helped"
+        : "recheck";
+  return {
+    state,
+    helped: own.filter((x) => x.help && x.correct).length,
+    independent: own.filter((x) => x.mastered).length,
+    needsCheck: state !== "independent",
+    usedHelp: own.some((x) => x.help),
+  };
+}
+
 function refreshEvidence(s) {
   const a = s.adaptive;
   for (const skill of skills) {
-    const attempts = s.attempts.filter((x) => x.id === skill);
-    const last = attempts.at(-1);
-    const helped = attempts.filter((x) => x.help && x.correct).length;
-    const independent = attempts.filter((x) => x.mastered).length;
-    const state = !last
-      ? "untested"
-      : last.mastered
-        ? "independent"
-        : last.correct && last.help
-          ? "helped"
-          : "recheck";
-    a.evidence[skill] = {
-      state,
-      helped,
-      independent,
-      needsCheck: state !== "independent",
-      usedHelp: attempts.some((x) => x.help),
-    };
+    const evidence = evidenceOf(s.attempts, skill);
+    const last = s.attempts.findLast((x) => x.id === skill);
+    a.evidence[skill] = evidence;
     s.nodes[skills.indexOf(skill)].status = {
       untested: "gray",
       independent: last?.phase === "practice" ? "purple" : "green",
       helped: "green",
       recheck: "yellow",
-    }[state];
+    }[evidence.state];
   }
 }
 
@@ -337,11 +375,12 @@ function coachIndex(s) {
   );
 }
 
+// The learner may open the prerequisite before any error. Returning marks the
+// original question as helped, so the visit never counts as independent work.
 export function reviewIndex(prev, id) {
   const a = prev.adaptive;
   if (
     id !== INDEX ||
-    !prev.help ||
     a.pending ||
     a.original ||
     a.question?.skill !== LOOKUP ||
@@ -354,11 +393,29 @@ export function reviewIndex(prev, id) {
     phase: s.phase,
     question: s.adaptive.question,
     draft: s.draft,
+    chosen: true,
   };
   s.adaptive.message = "İlk konumu bir örnekte çalışalım.";
   coachIndex(s);
   // No answer was recorded, so the attempt counter has not advanced.
   s.adaptive.question.id += ":review";
+  return s;
+}
+
+function restoreOriginal(s) {
+  const { phase, question, draft } = s.adaptive.original;
+  delete s.adaptive.original;
+  present(s, phase, LOOKUP, question, question.kind, "hint");
+  s.draft = draft;
+  return s;
+}
+
+export function leaveIndexReview(prev) {
+  const a = prev.adaptive;
+  if (!a || a.pending || !a.original || a.question?.kind !== "review")
+    return prev;
+  const s = restoreOriginal(structuredClone(prev));
+  s.adaptive.message = "İlk konum çalışmasından asıl soruya döndün.";
   return s;
 }
 
@@ -420,13 +477,8 @@ export function resolveAnswer(prev, id, suggestion = undefined) {
       );
     case "review":
       return coachIndex(s);
-    case "return": {
-      const { phase, question, draft } = a.original;
-      delete a.original;
-      present(s, phase, LOOKUP, question, question.kind, "hint");
-      s.draft = draft;
-      return s;
-    }
+    case "return":
+      return restoreOriginal(s);
     case "assist":
       return present(
         s,

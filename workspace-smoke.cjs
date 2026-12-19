@@ -223,7 +223,10 @@ async function theme(name) {
     assert.ok(!options.some((o) => o.includes(hidden)), hidden);
   await p.keyboard.press("Escape");
   await p.locator(".commands").waitFor({ state: "detached" });
-  assert.equal(await p.locator(".node, .map-link, form details").count(), 0);
+  assert.equal(
+    await p.locator(".node, .map-link:not([data-help]), form details").count(),
+    0,
+  );
   await p.keyboard.press("Meta+j");
   await p.getByText("Sıra sende").waitFor();
   assert.ok(await panel.getByRole("tab", { name: "Yan soru" }).isDisabled());

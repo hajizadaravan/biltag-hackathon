@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { providers } from "./Preferences";
 import { related } from "./related.mjs";
-import { type AdaptiveSkill, states, type Session, type Topic } from "./model";
-import { Icon, LessonPath, errorText } from "./workspace";
+import { type Session, type Topic } from "./model";
+import { SessionPlan } from "./Plan";
+import type { SessionMapData } from "./SessionMap";
+import { Icon, errorText } from "./workspace";
 
 export type Message = {
   role: "user" | "answer";
@@ -190,72 +192,6 @@ function SideChat({
   );
 }
 
-function AdaptivePlan({ s }: { s: Session }) {
-  const a = s.adaptive!;
-  const skill = a.question?.skill;
-  const why = a.pending
-    ? "Yanıtın kaydedildi, değerlendirme bekliyor."
-    : s.phase === "done"
-      ? "Sonuçlarını beceriye göre inceleyebilirsin."
-      : s.phase === "ready"
-        ? "Yeni bir listeyle bağımsız çözümü kontrol edeceğiz."
-        : a.question?.kind === "zero"
-          ? "İlk konumu nasıl saydığını kontrol ediyoruz."
-          : a.question?.kind === "review"
-            ? "İlk konum karıştığı için önce bu adımı çalışıyoruz."
-            : a.question?.kind === "value"
-              ? "Sırayı ve değeri ayırt etmek için aynı listeyi kullanıyoruz."
-              : s.help
-                ? "Yardımdan sonra aynı beceriyi yeniden kontrol edeceğiz."
-                : a.question?.kind === "check"
-                  ? "Önceki yanıtını farklı bir örnekle doğruluyoruz."
-                  : s.phase === "measure"
-                    ? "İlk konumu nasıl bulduğunu görmekle başlıyoruz."
-                    : s.phase === "practice"
-                      ? "Bu beceriyi yeni bir soruda yardımsız kontrol ediyoruz."
-                      : "İlk konumu buldun, şimdi listedeki değeri okuyacağız.";
-  return (
-    <div className="plan adaptive-plan">
-      <LessonPath phase={a.original?.phase ?? s.phase} />
-      <h3>
-        {skill
-          ? s.nodes[s.index].title
-          : s.phase === "ready"
-            ? "Alıştırmaya geç"
-            : "Özet"}
-      </h3>
-      <p>{why}</p>
-      <div className="path">
-        {s.nodes.map((n) => {
-          const evidence = a.evidence[n.id as AdaptiveSkill];
-          return (
-            <div
-              key={n.id}
-              className={"plan-topic" + (n.id === skill ? " current" : "")}
-              aria-current={n.id === skill ? "step" : undefined}
-            >
-              <b className={n.status} />
-              <span>
-                {n.title}
-                <em>
-                  {
-                    {
-                      untested: "Henüz ölçülmedi",
-                      independent: "Bağımsız çözüldü",
-                      helped: "Yardımla çözüldü",
-                      recheck: "Yeniden kontrol gerekli",
-                    }[evidence.state]
-                  }
-                </em>
-              </span>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 export function RightPanel({
   s,
   n,
@@ -270,7 +206,11 @@ export function RightPanel({
   canPin,
   toggleMode,
   close,
-  openTopic,
+  map,
+  mapError,
+  guarded,
+  openMap,
+  openStage,
   passage,
   setPassage,
   fallback,
@@ -291,7 +231,11 @@ export function RightPanel({
   canPin: boolean;
   toggleMode: () => void;
   close: () => void;
-  openTopic: (t: Topic) => void;
+  map: SessionMapData | null;
+  mapError: string;
+  guarded: boolean;
+  openMap: (id?: string) => void;
+  openStage: (name: string) => boolean;
   passage: string;
   setPassage: (v: string) => void;
   fallback: string;
@@ -388,102 +332,67 @@ export function RightPanel({
         </button>
       </div>
       <div className="panel-body" role="tabpanel">
-        {shown === "plan" &&
-          (s.adaptive ? (
-            <AdaptivePlan s={s} />
-          ) : independent ? (
-            <div className="practice-rail">
-              <small className="tiny-label">
-                <Icon name="lock" size={13} />
-                Bağımsız çalışma
-              </small>
-              <h2>Sıra sende</h2>
-              <p>
-                Önce kendi yöntemini dene. Konu adlarını ve kaynakları çözümden
-                sonra görebilirsin.
-              </p>
-              <ol>
-                {s.nodes.map((node, i) => {
-                  if (s.singlePractice && i !== s.index) return null;
-                  const prev = s.attempts.findLast(
-                    (a) => a.id === node.id && a.phase === "practice",
-                  );
-                  const result =
-                    i === s.index
-                      ? "now"
-                      : prev?.correct
-                        ? prev.help
-                          ? "green"
-                          : "purple"
-                        : "gray";
-                  return (
-                    <li
-                      key={node.id}
-                      aria-current={i === s.index ? "step" : undefined}
-                    >
-                      <b className={result} />
-                      <span>
-                        {s.singlePractice ? "Yeni soru" : "Soru " + (i + 1)}
-                      </span>
-                      <em>
-                        {i === s.index
-                          ? "Şimdi"
-                          : prev?.correct
-                            ? prev.help
-                              ? "Yardımla"
-                              : "Bağımsız"
-                            : "Bekliyor"}
-                      </em>
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
-          ) : (
-            <div className="plan">
-              <small className="tiny-label">
-                {n.recall ? "Metin hatırlama" : "Öğrenme yolu"}
-              </small>
-              <LessonPath phase={s.phase} />
-              <button className="map-link" onClick={() => openTopic(n)}>
-                <Icon name="graph" size={15} />
-                Bilgi haritam ↗
-              </button>
-              <div className="path" role="list">
-                {s.nodes.map((x, i) => (
-                  <div role="listitem" key={x.id}>
-                    <button
-                      className={
-                        "plan-topic" + (i === s.index ? " current" : "")
-                      }
-                      aria-current={i === s.index ? "step" : undefined}
-                      onClick={() => openTopic(x)}
-                    >
-                      <b className={x.status} />
-                      <span>
-                        {x.title}
+        {shown === "plan" && (
+          <SessionPlan
+            map={map}
+            error={mapError}
+            adaptive={!!s.adaptive}
+            guarded={guarded}
+            pending={!!s.adaptive?.pending}
+            openMap={openMap}
+            openStage={openStage}
+          >
+            {independent && !s.adaptive && (
+              <div className="practice-rail">
+                <small className="tiny-label">
+                  <Icon name="lock" size={13} />
+                  Bağımsız çalışma
+                </small>
+                <h2>Sıra sende</h2>
+                <p>
+                  Önce kendi yöntemini dene. Konu adlarını ve kaynakları
+                  çözümden sonra görebilirsin.
+                </p>
+                <ol>
+                  {s.nodes.map((node, i) => {
+                    if (s.singlePractice && i !== s.index) return null;
+                    const prev = s.attempts.findLast(
+                      (a) => a.id === node.id && a.phase === "practice",
+                    );
+                    const result =
+                      i === s.index
+                        ? "now"
+                        : prev?.correct
+                          ? prev.help
+                            ? "green"
+                            : "purple"
+                          : "gray";
+                    return (
+                      <li
+                        key={node.id}
+                        aria-current={i === s.index ? "step" : undefined}
+                      >
+                        <b className={result} />
+                        <span>
+                          {s.singlePractice ? "Yeni soru" : "Soru " + (i + 1)}
+                        </span>
                         <em>
-                          {states[x.status]}
-                          {x.requires.length
-                            ? " · " +
-                              x.requires
-                                .map(
-                                  (id) =>
-                                    s.nodes.find((y) => y.id === id)?.title,
-                                )
-                                .join(" + ")
-                            : ""}
+                          {i === s.index
+                            ? "Şimdi"
+                            : prev?.correct
+                              ? prev.help
+                                ? "Yardımla"
+                                : "Bağımsız"
+                              : "Bekliyor"}
                         </em>
-                      </span>
-                    </button>
-                  </div>
-                ))}
+                      </li>
+                    );
+                  })}
+                </ol>
               </div>
-              <p className="plan-count">
-                {s.attempts.length} kayıt · {s.history.length + 1} ders
-              </p>
-            </div>
-          ))}
+            )}
+          </SessionPlan>
+        )}
         {shown === "side" && (
           <SideChat
             s={s}

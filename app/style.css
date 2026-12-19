@@ -1778,30 +1778,48 @@ details.source > div {
 }
 .lesson-path li {
   display: flex;
-  align-items: center;
+}
+.lesson-path li button {
+  justify-content: flex-start;
   gap: 10px;
-  min-height: 26px;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 6px;
+  margin-left: -6px;
+  border: 0;
+  border-radius: 8px;
   font: 500 12.5px/16px var(--mono);
   color: var(--faint);
 }
 .lesson-path li span {
   display: inline-grid;
   place-items: center;
+  flex: none;
   width: 20px;
   height: 20px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-soft);
   border-radius: 50%;
   font: 500 11px var(--mono);
 }
-.lesson-path li.passed {
+.lesson-path li[data-state="next"] button {
+  cursor: default;
+}
+.lesson-path li[data-state="next"] button:hover {
+  background: transparent;
+}
+.lesson-path li.passed button {
   color: var(--muted);
+}
+.lesson-path li.passed button:hover {
+  color: var(--text);
 }
 .lesson-path li.passed span {
   border-color: var(--green);
   color: var(--green);
 }
-.lesson-path li[aria-current="step"] {
+.lesson-path li[aria-current="step"] button {
   color: var(--text);
+  cursor: default;
 }
 .lesson-path li[aria-current="step"] span {
   border-color: var(--text);
@@ -1813,6 +1831,37 @@ details.source > div {
   width: 100%;
   font: 500 12.5px var(--mono);
   border-color: var(--line-soft);
+}
+.map-link[data-help] {
+  border-style: dashed;
+}
+.plan-note {
+  margin-top: -4px;
+  font: 400 11.5px/16px var(--mono);
+  color: var(--muted);
+}
+.path li {
+  display: block;
+}
+.plan-topic .plan-reason {
+  display: block;
+  margin-top: 4px;
+  font: 400 13px/18px var(--read-font);
+  color: var(--text);
+  opacity: 0.86;
+}
+/* The lesson's own .current block is a column; topic rows stay a row. */
+.plan-topic.current {
+  flex-direction: row;
+  gap: 10px;
+  border-radius: 10px;
+}
+.lesson-text > button.aid {
+  margin-top: 10px;
+}
+.stage[data-flash] span {
+  color: var(--text);
+  transition: color 0.2s;
 }
 .path {
   display: flex;
@@ -2649,11 +2698,9 @@ dialog.commands footer span {
   margin-right: 6px;
   vertical-align: middle;
 }
-.adaptive-plan .plan-topic {
-  cursor: default;
-}
-.adaptive-plan .plan-topic {
+div.plan-topic {
   display: flex;
+  cursor: default;
 }
 .adaptive-results em {
   text-transform: none;

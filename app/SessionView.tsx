@@ -8,10 +8,10 @@ import {
   questionFor,
   states,
   type Attempt,
-  type AdaptiveSkill,
   type Session,
   type Topic,
 } from "./model";
+import { curriculum, evidenceOf } from "./adaptive.mjs";
 import { Icon } from "./workspace";
 
 const stops = [0, 30, 50, 70, 90, 100];
@@ -278,6 +278,9 @@ export function SessionView(p: SessionProps) {
   }
 
   const topicOf = (a: Attempt) => s.nodes.find((x) => x.id === a.id);
+  // The adaptive lesson names its topics after the concept map.
+  const named = (t: { id: string; title: string }) =>
+    (adaptive && curriculum.find((c) => c.id === t.id)?.title) || t.title;
   const shown =
     adaptive && independent
       ? []
@@ -336,7 +339,7 @@ export function SessionView(p: SessionProps) {
         >
           <header>
             <small className="tiny-label">
-              {independent || !t ? labels.practice : t.title}
+              {independent || !t ? labels.practice : named(t)}
             </small>
             {verdict}
           </header>
@@ -353,7 +356,7 @@ export function SessionView(p: SessionProps) {
           <div className="block">
             <small className="tiny-label">
               {labels[a.phase]}
-              {t ? " · " + t.title : ""}
+              {t ? " · " + named(t) : ""}
             </small>
             <p className="teacher">{prompt}</p>
             {actions(prompt)}
@@ -453,6 +456,16 @@ export function SessionView(p: SessionProps) {
         <div className="lesson-text">
           <h3>Ön koşulu çalış · {n.title}</h3>
           <p>{n.explanation} Doğru yanıtlayınca asıl soruya döneceksin.</p>
+          {adaptive.original && !pending && (
+            <button
+              type="button"
+              className="aid"
+              disabled={busy}
+              onClick={p.returnToQuestion}
+            >
+              Asıl soruya dön
+            </button>
+          )}
         </div>
       )}
       {(probe?.kind !== "value" || s.support !== "reflect") && support}
@@ -463,11 +476,20 @@ export function SessionView(p: SessionProps) {
             <p>Şimdi farklı bir listeyi kendi başına oku.</p>
           ) : (
             <ul className="results adaptive-results">
-              {s.nodes.map((node) => {
-                const e = adaptive.evidence[node.id as AdaptiveSkill];
+              {curriculum.map((node) => {
+                const e = evidenceOf(s.attempts, node.id);
                 return (
                   <li key={node.id}>
-                    <b className={node.status} />
+                    <b
+                      className={
+                        {
+                          untested: "gray",
+                          recheck: "yellow",
+                          helped: "green",
+                          independent: "purple",
+                        }[e.state]
+                      }
+                    />
                     <div>
                       <strong>{node.title}</strong>
                       <em>
@@ -476,9 +498,11 @@ export function SessionView(p: SessionProps) {
                         Yardımlı başarı · {e.helped}
                       </em>
                       <em>
-                        {e.needsCheck
-                          ? "Yeniden kontrol gerekli"
-                          : "Bekleyen kontrol yok"}
+                        {e.state === "untested"
+                          ? "Henüz değerlendirilmedi"
+                          : e.needsCheck
+                            ? "Yeniden kontrol gerekli"
+                            : "Bekleyen kontrol yok"}
                       </em>
                     </div>
                   </li>
@@ -633,8 +657,8 @@ export function SessionView(p: SessionProps) {
                 <button
                   className={"node" + (i === s.index ? " current" : "")}
                   aria-current={i === s.index ? "step" : undefined}
-                  aria-label={x.title + " · " + states[x.status]}
-                  title={x.title + " · " + states[x.status]}
+                  aria-label={named(x) + " · " + states[x.status]}
+                  title={named(x) + " · " + states[x.status]}
                   onClick={() => p.openTopic(x)}
                 >
                   <b className={x.status} />

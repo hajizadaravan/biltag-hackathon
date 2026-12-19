@@ -4,6 +4,7 @@ import { HomeView } from "./HomeView";
 import { KnowledgeMap } from "./KnowledgeMap";
 import { Preferences, providers, type Section } from "./Preferences";
 import { RightPanel, type Message } from "./RightPanel";
+import { SessionMap, type SessionMapData } from "./SessionMap";
 import { SessionView } from "./SessionView";
 import { Sidebar } from "./Sidebar";
 import {
@@ -25,6 +26,7 @@ import {
   type Layout,
 } from "./workspace";
 import { graph } from "./graph.mjs";
+import { buildSessionMap } from "./session-map.mjs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   lesson,
@@ -37,7 +39,8 @@ import {
   requestHelp,
   openEvidence,
   reviewPrerequisite,
-  returnToQuestion,
+  canReviewPrerequisite,
+  leaveReview,
   canRetry,
   retry,
 } from "./flow.mjs";
@@ -98,6 +101,8 @@ export default function Home() {
   const [chats, setChats] = useState<Record<number, Message[]>>({});
   const [passage, setPassage] = useState("");
   const [focusKey, setFocusKey] = useState(0);
+  // Selected topic while the session map is open; null when it is closed.
+  const [mapAt, setMapAt] = useState<string | null>(null);
   const width = useWidth();
   const dark = useDark();
 
@@ -252,6 +257,26 @@ export default function Home() {
     U(false);
     F(t);
   }
+  function openSessionMap(id?: string) {
+    if (!s) return;
+    const at = id ?? sessionMap.map?.activeId ?? sessionMap.map?.targetId ?? "";
+    if (!guarded) return setMapAt(at);
+    void act(async () => {
+      await save(openEvidence(current) as Session);
+      setMapAt(at);
+    });
+  }
+  function openStage(name: string) {
+    const el = document.querySelector<HTMLElement>(
+      `.flow .stage[aria-label="${name}"]`,
+    );
+    if (!el) return false;
+    el.scrollIntoView({ block: "start" });
+    el.dataset.flash = "true";
+    setTimeout(() => delete el.dataset.flash, 1400);
+    if (!pinned) setPanelOpen(false);
+    return true;
+  }
 
   const n = s?.nodes[s.index],
     phase = s?.phase || "",
@@ -273,6 +298,17 @@ export default function Home() {
     ? s.adaptive.question?.prompt
     : n && questionFor(n, phase);
   const courses = useMemo(() => (s ? sortedCourses(s) : []), [s]);
+  const sessionMap = useMemo(() => {
+    if (!s) return { map: null, error: "" };
+    try {
+      return { map: buildSessionMap(s) as SessionMapData, error: "" };
+    } catch (e) {
+      return { map: null, error: errorText(e) };
+    }
+  }, [s]);
+  // Opening the map in independent practice reveals explanations, so it is
+  // recorded as help, the same as opening the source.
+  const guarded = !!s && independent && phase === "practice";
   const concepts: Concept[] = useMemo(() => graph(courses), [courses]);
   const view = !loaded
     ? "loading"
@@ -301,6 +337,7 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canPin, prefsLoaded]);
   useEffect(() => {
+    if (view !== "lesson") setMapAt(null);
     if (narrow) setSidebarOpen(false);
     if (!pinned) setPanelOpen(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -391,6 +428,14 @@ export default function Home() {
           U(false);
           F(focus ?? n);
         },
+      });
+    if (!independent && view === "lesson")
+      commands.push({
+        group: "Dersler",
+        name: "Oturum haritası",
+        detail: "Bu dersin ön koşulları",
+        icon: "graph",
+        run: () => openSessionMap(),
       });
   }
   if (view !== "start")
@@ -716,7 +761,7 @@ export default function Home() {
                 await transition(submit(s, answer, confidence, reason));
               })
             }
-            returnToQuestion={() => act(() => transition(returnToQuestion(s)))}
+            returnToQuestion={() => act(() => transition(leaveReview(s)))}
             reviewPrerequisite={(id) =>
               act(() => transition(reviewPrerequisite(current, id)))
             }
@@ -788,7 +833,11 @@ export default function Home() {
                     })
                   }
                   close={togglePanel}
-                  openTopic={openTopic}
+                  map={sessionMap.map}
+                  mapError={sessionMap.error}
+                  guarded={guarded}
+                  openMap={openSessionMap}
+                  openStage={openStage}
                   passage={passage}
                   setPassage={setPassage}
                   fallback={question ?? n.explanation}
@@ -800,6 +849,41 @@ export default function Home() {
             }
           />
         ))
+      )}
+      {mapAt !== null && view === "lesson" && s && (
+        <SessionMap
+          key={s.ordinal ?? 0}
+          map={sessionMap.map}
+          error={sessionMap.error}
+          initial={mapAt}
+          restricted={independent}
+          busy={busy}
+          view={layout.mapView}
+          setView={(v) => setLayout({ mapView: v })}
+          canReview={(id) => canReviewPrerequisite(current, id)}
+          review={(id) =>
+            void act(async () => {
+              await transition(reviewPrerequisite(current, id) as Session);
+              setMapAt(null);
+            })
+          }
+          back={() =>
+            void act(async () => {
+              await transition(leaveReview(s) as Session);
+              setMapAt(null);
+            })
+          }
+          close={() => setMapAt(null)}
+          openGlobal={
+            independent
+              ? null
+              : (id) => {
+                  setMapAt(null);
+                  U(false);
+                  F(s.nodes.find((x) => x.id === id) ?? n ?? null);
+                }
+          }
+        />
       )}
     </div>
   );

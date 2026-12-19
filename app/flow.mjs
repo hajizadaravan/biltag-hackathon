@@ -1,4 +1,9 @@
-import { beginAdaptive, beginPractice, reviewIndex } from "./adaptive.mjs";
+import {
+  beginAdaptive,
+  beginPractice,
+  leaveIndexReview,
+  reviewIndex,
+} from "./adaptive.mjs";
 export { recordAnswer, resolveAnswer } from "./adaptive.mjs";
 export const lesson = [
   {
@@ -230,6 +235,21 @@ export function returnToQuestion(state) {
     throw Error("Bekleyen soru yok.");
   const { returnPoint, draft, support, ...rest } = state;
   return { ...rest, ...returnPoint };
+}
+
+export function canReviewPrerequisite(s, id) {
+  try {
+    return reviewPrerequisite(s, id) !== s;
+  } catch {
+    return false;
+  }
+}
+
+export function leaveReview(state) {
+  if (state.adaptive) return leaveIndexReview(state);
+  return state.phase === "review" && state.returnPoint
+    ? returnToQuestion(state)
+    : state;
 }
 
 export function submit(prev, answer, confidence, reason) {
