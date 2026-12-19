@@ -218,10 +218,10 @@ async function ollamaRequest(path, body) {
   });
   if (!response.ok)
     throw new Error(`Ollama ${path} failed (HTTP ${response.status})`);
-  return response.json();
+  return body?.stream ? response.body : response.json();
 }
 
-async function generateWithOllama(input, policy, format) {
+async function generateWithOllama(input, policy, format, onProgress) {
   const { models } = await ollamaRequest("tags");
   const preferred = process.env.OLLAMA_MODEL;
   const selected =
@@ -246,8 +246,14 @@ async function generateWithOllama(input, policy, format) {
     options: { temperature: 0, num_ctx: 8192 },
     ...(/^qwen3/i.test(selected.name) ? { think: false } : {}),
     prompt: input,
-    stream: false,
+    stream: typeof onProgress === "function",
   });
+  if (typeof onProgress === "function")
+    return require("./ollama-stream.cjs").readOllamaStream(
+      result,
+      maxOutput,
+      onProgress,
+    );
   if (
     result?.done !== true ||
     result.done_reason === "length" ||
@@ -283,7 +289,7 @@ async function complete(model, policy, input, format) {
     return generateWithCli(model, input, policy);
   throw Error("Bu model metin değerlendirmesini desteklemiyor.");
 }
-async function generate(model, goal, source) {
+async function generate(model, goal, source, onProgress) {
   if (
     ![
       "Codex",
@@ -325,9 +331,11 @@ async function generate(model, goal, source) {
     ? instructions +
       "\nHer measure, question ve practice sorusunda somut sayılar ver. Ölçme talimatı verme. Örnek biçim: measure: 8 ile 3 toplamı kaçtır?, measureKey: 11. Her sorunun sonucunu ayrı ayrı hesapla."
     : instructions;
-  const output = await complete(model, policy, input, {
-    anyOf: [format, { type: "null" }],
-  });
+  const lessonFormat = { anyOf: [format, { type: "null" }] };
+  const output =
+    model === "Ollama" && typeof onProgress === "function"
+      ? await generateWithOllama(input, policy, lessonFormat, onProgress)
+      : await complete(model, policy, input, lessonFormat);
   return validate(output, source);
 }
 

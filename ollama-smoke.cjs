@@ -49,14 +49,26 @@ function solve(prompt) {
     .fill("Dikdörtgenin çevresini ve alanını hesaplamak");
   await p.getByText(/kayıtlı kaynak yok/).waitFor();
   await p.locator("section textarea").fill(source);
+  await p.evaluate(() => {
+    window.titleEvents = [];
+    window.learning.onLessonProgress((titles) =>
+      window.titleEvents.push(titles),
+    );
+  });
   await click("Derse başla →");
-  await p.locator("form h2, p[role=alert]").first().waitFor({ timeout: 145000 });
+  await p
+    .locator("form h2, p[role=alert]")
+    .first()
+    .waitFor({ timeout: 145000 });
   assert.equal(
     await p.locator("p[role=alert]").count(),
     0,
     await p.locator("body").innerText(),
   );
   const [first, second] = state().nodes;
+  const events = await p.evaluate(() => window.titleEvents);
+  assert.deepEqual(events.at(-1), [first.title, second.title]);
+  assert.equal(await p.locator(".lesson-stream").count(), 0);
   assert.equal(state().nodes.length, 2);
   for (const n of [first, second]) {
     assert.ok(source.includes(n.quote));

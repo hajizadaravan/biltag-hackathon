@@ -1,4 +1,7 @@
 "use client";
+import { DependencyMap } from "./DependencyMap";
+import { ExampleLab } from "./ExampleLab";
+import { Preferences, providers } from "./Preferences";
 import { CourseIllustration, LessonPath } from "./workspace";
 import { graph, identity, similarityCandidates } from "./graph.mjs";
 import { useState, useEffect, useMemo } from "react";
@@ -73,6 +76,7 @@ declare global {
       load(): Promise<Session | null>;
       draft(draft: Course["draft"]): void;
       save(s: Session): Promise<void>;
+      onLessonProgress(callback: (titles: string[]) => void): () => void;
       generate(m: string, g: string, t: string): Promise<Topic[]>;
       similarity(
         items: { title: string; quote: string }[],
@@ -225,13 +229,24 @@ function KnowledgeMap({
         {!filtered.length && <p>Eşleşen kavram yok.</p>}
       </aside>
       <section aria-label="Kavram ayrıntıları">
-        <div className="network">
-          {neighbors(current.incoming, "Ön koşullar")}
-          <span aria-hidden="true">{current.incoming.length ? "→" : ""}</span>
-          <strong aria-live="polite">{focus.title}</strong>
-          <span aria-hidden="true">{current.outgoing.length ? "→" : ""}</span>
-          {neighbors(current.outgoing, "Sonraki konular")}
-        </div>
+        <DependencyMap
+          concepts={concepts}
+          current={current}
+          select={(topic: Topic) => select(topic)}
+        />
+        <h2 className="selected-topic" aria-live="polite">
+          {focus.title}
+        </h2>
+        {(current.incoming.length > 0 || current.outgoing.length > 0) && (
+          <details className="topic-links">
+            <summary>
+              Doğrudan bağlantılar (
+              {current.incoming.length + current.outgoing.length})
+            </summary>
+            {neighbors(current.incoming, "Ön koşullar")}
+            {neighbors(current.outgoing, "Sonraki konular")}
+          </details>
+        )}
         <small>Kaynak alıntısı</small>
         <blockquote>{focus.quote}</blockquote>
         {matches !== undefined && (
@@ -321,7 +336,8 @@ export default function Home() {
     [demo, D] = useState(0),
     [formulaGoal, FG] = useState("Satıştan kâr hesaplamak"),
     [formulaText, FT] = useState("Gelir = fiyat × adet\nKâr = Gelir - gider"),
-    [secret, Secret] = useState(""),
+    [settings, showSettings] = useState(false),
+    [progress, setProgress] = useState<string[] | null>(null),
     [goal, G] = useState("Python listelerini okumak"),
     [source, S] = useState(material),
     [ready, setReady] = useState<Record<string, boolean> | null>(null),
@@ -361,6 +377,22 @@ export default function Home() {
   async function save(x: Session) {
     await window.learning.save(x);
     set(x);
+  }
+  async function chooseModel(id: string) {
+    if (current && id !== model) await save({ ...current, model: id });
+    M(id);
+  }
+  async function createLesson(goal: string, source: string) {
+    if (model !== "Ollama")
+      return window.learning.generate(model, goal, source);
+    setProgress([]);
+    const unsubscribe = window.learning.onLessonProgress(setProgress);
+    try {
+      return await window.learning.generate(model, goal, source);
+    } finally {
+      unsubscribe();
+      setProgress(null);
+    }
   }
   async function transition(next: Session) {
     await save(next);
@@ -416,43 +448,23 @@ export default function Home() {
           disabled={busy}
           value={model}
           onChange={(e) => {
-            const v = e.target.value;
-            Secret("");
-            M(v);
-            if (s)
-              act(() =>
-                save({ ...s, draft: { answer, reason, confidence }, model: v }),
-              );
+            const id = e.target.value;
+            void act(() => chooseModel(id));
           }}
         >
-          {[
-            "Yerel",
-            "Formula",
-            "Codex",
-            "Claude",
-            "Ollama",
-            "Apple",
-            "OpenAI",
-            "OpenRouter",
-          ].map((x) => (
-            <option key={x} value={x}>
-              {x === "OpenRouter"
-                ? "OpenRouter Free"
-                : x === "OpenAI"
-                  ? "OpenAI API"
-                  : x === "Formula"
-                    ? "Formül atölyesi"
-                    : x === "Apple"
-                      ? "Apple Intelligence"
-                      : x}
+          {providers.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.label}
             </option>
           ))}
         </select>
+        <button disabled={busy} onClick={() => showSettings(true)}>
+          Model ayarları
+        </button>
         {s && (
           <button
             disabled={busy}
             onClick={() => {
-              Secret("");
               U(!setup);
               F(null);
               E("");
@@ -462,6 +474,15 @@ export default function Home() {
           </button>
         )}
       </header>
+      {settings && (
+        <Preferences
+          model={model}
+          ready={ready}
+          refresh={refresh}
+          choose={chooseModel}
+          close={() => showSettings(false)}
+        />
+      )}
       {error && <p role="alert">{error}</p>}
       {editing ? (
         <main className="intro">
@@ -570,56 +591,6 @@ export default function Home() {
                 </label>
               </div>
             )}
-            {cloud && (
-              <div className="key-panel">
-                <label>
-                  {model} API anahtarı
-                  <input
-                    type="password"
-                    autoComplete="off"
-                    value={secret}
-                    onChange={(e) => Secret(e.target.value)}
-                    placeholder={
-                      ready?.[model]
-                        ? "Anahtar kayıtlı"
-                        : "macOS Anahtar Zinciri"
-                    }
-                  />
-                </label>
-                <button
-                  disabled={busy || !secret.trim()}
-                  onClick={() =>
-                    act(async () => {
-                      await window.learning.setKey(model, secret.trim());
-                      Secret("");
-                      await refresh();
-                    })
-                  }
-                >
-                  Anahtarı kaydet
-                </button>
-                {ready?.[model] && (
-                  <button
-                    disabled={busy}
-                    onClick={() =>
-                      act(async () => {
-                        if (
-                          !window.confirm(
-                            model + " anahtarı bu Mac’ten silinsin mi?",
-                          )
-                        )
-                          return;
-                        await window.learning.setKey(model, "");
-                        Secret("");
-                        await refresh();
-                      })
-                    }
-                  >
-                    Anahtarı sil
-                  </button>
-                )}
-              </div>
-            )}
             <p>
               {local
                 ? "Kendi metninle çalışmak için üst menüden bir model seç."
@@ -660,6 +631,11 @@ export default function Home() {
                           : model === "Claude"
                             ? "Claude oturumu bulunamadı. Terminalde claude auth login komutuyla giriş yap."
                             : "Ollama’yı aç ve yerel bir model yükle."}
+                {cloud && (
+                  <button disabled={busy} onClick={() => showSettings(true)}>
+                    {ready?.[model] ? "Anahtarı yönet" : "API anahtarı ekle"}
+                  </button>
+                )}
                 <button disabled={busy || !ready} onClick={refresh}>
                   Yeniden kontrol et
                 </button>
@@ -676,6 +652,24 @@ export default function Home() {
                     </li>
                   ))}
                 </ol>
+              </div>
+            )}
+            {progress && (
+              <div className="lesson-stream" aria-live="polite">
+                <strong>
+                  {progress.length
+                    ? "Taslak konular"
+                    : "Ollama kaynağı inceliyor…"}
+                </strong>
+                <ol>
+                  {progress.map((title, i) => (
+                    <li key={i}>{title}</li>
+                  ))}
+                </ol>
+                <em>
+                  Ders açılmadan önce alıntılar kaynak metinle
+                  karşılaştırılacak.
+                </em>
               </div>
             )}
             <button
@@ -705,9 +699,9 @@ export default function Home() {
                         : (reference ?? source);
                   const nodes = local
                     ? demos[demo].nodes
-                    : await window.learning.generate(model, g, t);
+                    : await createLesson(g, t);
                   await save(start(g, t, nodes, model, current) as Session);
-                  Secret("");
+
                   U(false);
                   F(null);
                   A("");
@@ -904,7 +898,27 @@ export default function Home() {
                         soruyla pekiştirelim.
                       </p>
                     )}
-                  {phase === "teach" && <p>{n.explanation}</p>}
+                  {phase === "teach" && (
+                    <>
+                      <p>{n.explanation}</p>
+                      {demos.some(
+                        (d) =>
+                          d.text === s.source &&
+                          d.nodes.some(
+                            (x) => x.id === n.id && x.quote === n.quote,
+                          ),
+                      ) && (
+                        <ExampleLab
+                          id={
+                            s.source === analysisMaterial &&
+                            n.id === "py.lookup"
+                              ? "sales.lookup"
+                              : n.id
+                          }
+                        />
+                      )}
+                    </>
+                  )}
                   {phase === "measure" && n.priorGoal && (
                     <p>
                       “{n.priorGoal}” dersinde bunu bağımsız çözdün. Yeni bir

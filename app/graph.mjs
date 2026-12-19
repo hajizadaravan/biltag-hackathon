@@ -50,5 +50,16 @@ export function graph(courses) {
       }
     }
   });
+  // A resumed older course can contain the latest evidence.
+  for (const concept of result) {
+    let latest = -Infinity;
+    for (const entry of concept.entries) {
+      const attempt = entry.attempts.at(-1);
+      if (attempt && (attempt.time ?? 0) >= latest) {
+        concept.topic = entry.topic;
+        latest = attempt.time ?? 0;
+      }
+    }
+  }
   return result;
 }
