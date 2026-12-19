@@ -8,6 +8,8 @@ import {
   submit,
   resume,
   requestHelp,
+  canRetry,
+  retry,
 } from "./flow.mjs";
 import { analysisLesson, analysisMaterial } from "./analysis.mjs";
 const demos = [
@@ -26,6 +28,7 @@ type Topic = (typeof lesson)[number] & {
 type Attempt = {
   id: string;
   phase: string;
+  prompt?: string;
   answer: string;
   reason: string;
   confidence: number;
@@ -45,6 +48,7 @@ type Course = {
   attempts: Attempt[];
 };
 type Session = Course & {
+  singlePractice?: boolean;
   model: string;
   phase: string;
   index: number;
@@ -214,7 +218,7 @@ function KnowledgeMap({
                         : "Yardımsız"}{" "}
                       · %{a.confidence}
                     </small>
-                    <p>{questions[a.phase]}</p>
+                    <p>{a.prompt ?? questions[a.phase]}</p>
                     <strong>{a.answer}</strong>{" "}
                     {a.correct === null
                       ? ""
@@ -563,10 +567,16 @@ export default function Home() {
             </aside>
             <section>
               <small>
-                {n.recall && phase === "practice"
-                  ? "Hatırlama çalışması"
-                  : labels[phase]}
-                　 /　{1 + s.index} · {s.nodes.length}
+                {s.singlePractice
+                  ? "Yeni soru"
+                  : n.recall && phase === "practice"
+                    ? "Hatırlama çalışması"
+                    : labels[phase]}
+                {!s.singlePractice && (
+                  <>
+                    　 /　{1 + s.index} · {s.nodes.length}
+                  </>
+                )}
               </small>
               {question ? (
                 <form
@@ -675,6 +685,40 @@ export default function Home() {
                     Kaynağı ve yanıtlarını görmek için soldaki konulardan birini
                     seç.
                   </p>
+                  {phase === "done" && (
+                    <ul className="results">
+                      {s.nodes.map((node, i) => {
+                        const last = s.attempts.findLast(
+                          (a) => a.id === node.id && a.phase === "practice",
+                        );
+                        return (
+                          <li key={node.id}>
+                            <div>
+                              <strong>{node.title}</strong>
+                              <em>
+                                {last?.help
+                                  ? "Yardımla çözüldü"
+                                  : states[node.status]}
+                              </em>
+                            </div>
+                            {canRetry(s, i) && (
+                              <button
+                                disabled={busy}
+                                onClick={() =>
+                                  act(async () => {
+                                    await save(retry(s, i));
+                                    restoreDraft(null);
+                                  })
+                                }
+                              >
+                                Yeni soruyla dene
+                              </button>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
                   {phase === "ready" ? (
                     <button
                       className="primary"
