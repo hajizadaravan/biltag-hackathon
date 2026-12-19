@@ -17,6 +17,10 @@ Mənbə kodundan qurursansa, əvvəlcə `npm run demo:build` işlət. Demo fayl�
 
 **Yeni sorularla çalış →** seç. Satış sualına `32`, əsaslandırmaya `Sıfırdan üç adım ilerledim` yaz. İkinci yolda ilk indeks yenidən soruşulanda `0` və `İlk indeks sıfır` yaz. Xülasədə kömək tarixçəsi və sərbəst uğurlar ayrıdır. Təkrar sessiyalarda rəqəmlər dəyişə bilər.
 
+### Plan və bilgi haritası
+
+Təmiz sessiyada ilk suala `0` yaz. Sağdakı Plan aktiv mərhələni **Ders**, aktiv mövzunu **Verilen indeksteki değeri bul** kimi göstərir. Cavab sahəsinə `3`, düşüncəyə `Sıfırdan sayıram` yaz, göndərmə. **Bilgi haritam ↗** düyməsinə bas. Xəritədə üç mövzu var, aktiv mövzu seçilib gəlir. **İlk konum** düyününü seç və **Ön koşulu çalış** düyməsinə bas. Plan aktiv mövzunu İlk konum kimi göstərir. `8` yazanda əsas suala qayıdırsan, `3` və düşüncə mətni yerindədir.
+
 ## Klassik dərslə 3 dəqiqəlik təqdimat
 
 ### 1. Tələbə nəyi bilir?
@@ -33,6 +37,6 @@ Proqnoza `son`, tətbiq sualına `12` yaz. Başqa nümunə göstərilir, sual ey
 
 ### 4. Bilik başqa sahəyə keçirmi?
 
-**+ Yeni hedef** → **Satış verilerini okumak** → **Derse başla →** seç. Tətbiq əvvəlki dərsi xatırladır. Yeni sualda `[35, 20, 44][1]` üçün `20`, satış fərqinə qəsdən `0` yaz. Plan yalnız satış fərqinə qayıdır. Sağdakı Plan panelindən **Değeri bulma** mövzusunu aç. Hər iki dərsin cəhdlərini və **Kaynağın tamamı** bölməsində sitatı göstər.
+**+ Yeni hedef** → **Satış verilerini okumak** → **Derse başla →** seç. Tətbiq əvvəlki dərsi xatırladır. Yeni sualda `[35, 20, 44][1]` üçün `20`, satış fərqinə qəsdən `0` yaz. Plan yalnız satış fərqinə qayıdır. Başlıqdakı birinci mövzu nöqtəsinə (**Değeri bulma**) bas. Hər iki dərsin cəhdlərini və **Kaynağın tamamı** bölməsində sitatı göstər.
 
 **Təqdimatda dəqiq ifadə et** — bu iki dərs əvvəlcədən hazırlanıb və oflayn işləyir. Canlı modelin sənəddən dərs yaratması ayrıca funksiyadır.

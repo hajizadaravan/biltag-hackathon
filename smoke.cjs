@@ -129,7 +129,8 @@ async function answer(t) {
   await click("← Oturuma dön");
   await p.getByLabel("Yanıt", { exact: true }).fill("57");
   await click("Bilgi haritam ↗");
-  await click("← Oturuma dön");
+  await p.locator("dialog.session-map .smap-node").first().waitFor();
+  await p.getByRole("button", { name: "Haritayı kapat" }).click();
   assert.equal(await p.getByLabel("Yanıt", { exact: true }).inputValue(), "57");
   await p.locator("form textarea").fill("İlk gün daha yüksek");
   await p.locator("input[type=range]").press("End");
@@ -201,7 +202,12 @@ async function answer(t) {
   await answer("24");
   await click("Yeni sorularla çalış →");
   await p.getByText("Sıra sende").waitFor();
-  assert.equal(await p.locator(".node, .map-link, form details").count(), 0);
+  // The only map entry in independent practice is the one recorded as help.
+  assert.equal(
+    await p.locator(".node, .map-link:not([data-help]), form details").count(),
+    0,
+  );
+  await p.locator("#map-help-note").waitFor();
   await p.getByLabel("Yanıt", { exact: true }).fill("33");
   await click("Kaynağı aç · Yardımlı çözüm");
   await p.locator("form details[open]").waitFor();
