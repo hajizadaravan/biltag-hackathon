@@ -319,3 +319,21 @@ for (const reason of [
     assert.equal(s.attempts.at(-1).mastered, false);
   });
 }
+test("deliberate prerequisite review preserves assisted draft and rejects stale submissions", () => {
+  const { reviewPrerequisite } = require("../app/flow.mjs");
+  const s = requestHelp(
+    practice(take(target(), "36", "Sıfırdan iki adım ilerledim")),
+  );
+  s.draft = { answer: "32", reason: "dört", confidence: 70 };
+  const review = reviewPrerequisite(s, "py.index");
+  assert.equal(review.phase, "review");
+  assert.notEqual(q(review).id, q(s).id);
+  assert.equal(recordAnswer(review, q(s).id, "32", 70, ""), review);
+  const back = take(review, "8");
+  assert.deepEqual(back.draft, s.draft);
+  assert.equal(back.help, true);
+  assert.equal(q(back).prompt, q(s).prompt);
+  assert.equal(reviewPrerequisite(s, "py.lookup"), s);
+  const pending = record(s, "32");
+  assert.equal(reviewPrerequisite(pending, "py.index"), pending);
+});

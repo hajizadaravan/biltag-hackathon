@@ -326,6 +326,42 @@ function advance(s, attempt) {
   return s;
 }
 
+function coachIndex(s) {
+  return present(
+    s,
+    "review",
+    INDEX,
+    { prompt: s.nodes[0].question, key: s.nodes[0].key },
+    "review",
+    "example",
+  );
+}
+
+export function reviewIndex(prev, id) {
+  const a = prev.adaptive;
+  if (
+    id !== INDEX ||
+    !prev.help ||
+    a.pending ||
+    a.original ||
+    a.question?.skill !== LOOKUP ||
+    a.question.kind === "value" ||
+    !["teach", "practice"].includes(prev.phase)
+  )
+    return prev;
+  const s = structuredClone(prev);
+  s.adaptive.original = {
+    phase: s.phase,
+    question: s.adaptive.question,
+    draft: s.draft,
+  };
+  s.adaptive.message = "İlk konumu bir örnekte çalışalım.";
+  coachIndex(s);
+  // No answer was recorded, so the attempt counter has not advanced.
+  s.adaptive.question.id += ":review";
+  return s;
+}
+
 export function resolveAnswer(prev, id, suggestion = undefined) {
   if (!id || prev.adaptive?.pending !== id) return prev;
   const context = decisionContext(prev, id);
@@ -383,14 +419,7 @@ export function resolveAnswer(prev, id, suggestion = undefined) {
         "zero",
       );
     case "review":
-      return present(
-        s,
-        "review",
-        INDEX,
-        { prompt: s.nodes[0].question, key: s.nodes[0].key },
-        "review",
-        "example",
-      );
+      return coachIndex(s);
     case "return": {
       const { phase, question, draft } = a.original;
       delete a.original;

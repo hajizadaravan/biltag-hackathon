@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { providers } from "./Preferences";
 import { related } from "./related.mjs";
-import { states, type Session, type Topic } from "./model";
+import { type AdaptiveSkill, states, type Session, type Topic } from "./model";
 import { Icon, LessonPath, errorText } from "./workspace";
 
 export type Message = {
@@ -190,6 +190,72 @@ function SideChat({
   );
 }
 
+function AdaptivePlan({ s }: { s: Session }) {
+  const a = s.adaptive!;
+  const skill = a.question?.skill;
+  const why = a.pending
+    ? "Yanıtın kaydedildi, değerlendirme bekliyor."
+    : s.phase === "done"
+      ? "Sonuçlarını beceriye göre inceleyebilirsin."
+      : s.phase === "ready"
+        ? "Yeni bir listeyle bağımsız çözümü kontrol edeceğiz."
+        : a.question?.kind === "zero"
+          ? "İlk konumu nasıl saydığını kontrol ediyoruz."
+          : a.question?.kind === "review"
+            ? "İlk konum karıştığı için önce bu adımı çalışıyoruz."
+            : a.question?.kind === "value"
+              ? "Sırayı ve değeri ayırt etmek için aynı listeyi kullanıyoruz."
+              : s.help
+                ? "Yardımdan sonra aynı beceriyi yeniden kontrol edeceğiz."
+                : a.question?.kind === "check"
+                  ? "Önceki yanıtını farklı bir örnekle doğruluyoruz."
+                  : s.phase === "measure"
+                    ? "İlk konumu nasıl bulduğunu görmekle başlıyoruz."
+                    : s.phase === "practice"
+                      ? "Bu beceriyi yeni bir soruda yardımsız kontrol ediyoruz."
+                      : "İlk konumu buldun, şimdi listedeki değeri okuyacağız.";
+  return (
+    <div className="plan adaptive-plan">
+      <LessonPath phase={a.original?.phase ?? s.phase} />
+      <h3>
+        {skill
+          ? s.nodes[s.index].title
+          : s.phase === "ready"
+            ? "Alıştırmaya geç"
+            : "Özet"}
+      </h3>
+      <p>{why}</p>
+      <div className="path">
+        {s.nodes.map((n) => {
+          const evidence = a.evidence[n.id as AdaptiveSkill];
+          return (
+            <div
+              key={n.id}
+              className={"plan-topic" + (n.id === skill ? " current" : "")}
+              aria-current={n.id === skill ? "step" : undefined}
+            >
+              <b className={n.status} />
+              <span>
+                {n.title}
+                <em>
+                  {
+                    {
+                      untested: "Henüz ölçülmedi",
+                      independent: "Bağımsız çözüldü",
+                      helped: "Yardımla çözüldü",
+                      recheck: "Yeniden kontrol gerekli",
+                    }[evidence.state]
+                  }
+                </em>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function RightPanel({
   s,
   n,
@@ -323,7 +389,9 @@ export function RightPanel({
       </div>
       <div className="panel-body" role="tabpanel">
         {shown === "plan" &&
-          (independent ? (
+          (s.adaptive ? (
+            <AdaptivePlan s={s} />
+          ) : independent ? (
             <div className="practice-rail">
               <small className="tiny-label">
                 <Icon name="lock" size={13} />

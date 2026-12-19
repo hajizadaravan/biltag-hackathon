@@ -121,6 +121,7 @@ async function theme(name) {
   await background(paper);
 
   await size(1440, 900);
+  await p.getByLabel("Örnek hedef").selectOption("2");
   await start.click();
   for (const x of ["0", "8", "son"]) await answer(x);
   await p.locator(".example-lab").waitFor();

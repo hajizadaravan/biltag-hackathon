@@ -25,12 +25,14 @@ import {
   type Layout,
 } from "./workspace";
 import { graph } from "./graph.mjs";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   lesson,
   material,
   start,
   submit,
+  recordAnswer,
+  resolveAnswer,
   resume,
   requestHelp,
   openEvidence,
@@ -51,7 +53,7 @@ import {
 
 const demos = [
   {
-    name: "Python listelerini okumak",
+    name: "Python listelerini okumak · Uyarlanabilir",
     text: material,
     nodes: lesson as Topic[],
   },
@@ -59,6 +61,11 @@ const demos = [
     name: "Satış verilerini okumak",
     text: analysisMaterial,
     nodes: analysisLesson as Topic[],
+  },
+  {
+    name: "Python listelerini okumak",
+    text: material,
+    nodes: lesson as Topic[],
   },
 ];
 const sidebarWidth = 288;
@@ -94,6 +101,8 @@ export default function Home() {
   const width = useWidth();
   const dark = useDark();
 
+  const latest = useRef<Session | null>(null);
+  const locked = useRef(false);
   function restoreDraft(x: Session | null) {
     A(x?.draft?.answer ?? "");
     R(x?.draft?.reason ?? "");
@@ -113,6 +122,7 @@ export default function Home() {
     window.learning
       .load()
       .then((x) => {
+        latest.current = x;
         set(x);
         restoreDraft(x);
         M(x?.model || "Yerel");
@@ -145,6 +155,7 @@ export default function Home() {
 
   async function save(x: Session) {
     await window.learning.save(x);
+    latest.current = x;
     set(x);
   }
   async function chooseModel(id: string) {
@@ -169,6 +180,8 @@ export default function Home() {
     restoreDraft(next);
   }
   async function act(f: () => Promise<void>) {
+    if (locked.current) return;
+    locked.current = true;
     B(true);
     E("");
     try {
@@ -176,8 +189,20 @@ export default function Home() {
     } catch (e) {
       E(errorText(e));
     } finally {
+      locked.current = false;
       B(false);
     }
+  }
+  async function finishAnswer(id: string, analyze: boolean) {
+    const pending = latest.current;
+    if (pending?.adaptive?.pending !== id) return;
+    const suggestion = analyze
+      ? await window.learning.suggest(pending.model, id)
+      : undefined;
+    const active = latest.current;
+    if (active?.adaptive?.pending !== id) return;
+    const next = resolveAnswer(active, id, suggestion);
+    if (next !== active) await transition(next);
   }
   function draft(next: {
     answer?: string;
@@ -233,7 +258,9 @@ export default function Home() {
     editing = setup || !s,
     local = model === "Yerel",
     formula = model === "Formula";
-  const independent = phase === "practice" && !s?.help;
+  const independent = s?.adaptive
+    ? !!s.adaptive.question && !s.help
+    : phase === "practice" && !s?.help;
   const reference =
     !local && !formula && !source.trim()
       ? demos.find(
@@ -242,7 +269,9 @@ export default function Home() {
             goal.trim().toLocaleLowerCase("tr"),
         )?.text
       : undefined;
-  const question = n && questionFor(n, phase);
+  const question = s?.adaptive
+    ? s.adaptive.question?.prompt
+    : n && questionFor(n, phase);
   const courses = useMemo(() => (s ? sortedCourses(s) : []), [s]);
   const concepts: Concept[] = useMemo(() => graph(courses), [courses]);
   const view = !loaded
@@ -514,7 +543,11 @@ export default function Home() {
             ? formulaText
             : (reference ?? source);
       const nodes = local ? demos[demo].nodes : await createLesson(g, t);
-      await save(start(g, t, nodes, model, current) as Session);
+      await save(
+        start(g, t, nodes, model, current, {
+          adaptive: local && demo === 0,
+        }) as Session,
+      );
       U(false);
       F(null);
       A("");
@@ -660,8 +693,26 @@ export default function Home() {
             setAnswer={(v) => draft({ answer: v })}
             setReason={(v) => draft({ reason: v })}
             setConfidence={(v) => draft({ confidence: v })}
-            submitAnswer={() =>
+            resolvePending={(id, analyze) =>
+              act(() => finishAnswer(id, analyze))
+            }
+            submitAnswer={(analyze) =>
               act(async () => {
+                const id = s.adaptive?.question?.id;
+                if (id) {
+                  if (latest.current !== s) return;
+                  const pending = recordAnswer(
+                    s,
+                    id,
+                    answer,
+                    confidence,
+                    reason,
+                  );
+                  if (pending === s) return;
+                  await transition(pending);
+                  await finishAnswer(id, analyze && !!reason.trim());
+                  return;
+                }
                 await transition(submit(s, answer, confidence, reason));
               })
             }

@@ -42,6 +42,7 @@ async function answer(t) {
   await dialog.getByRole("button", { name: /OpenAI API/ }).click();
   assert.equal(await dialog.locator("input").inputValue(), "");
   await p.keyboard.press("Escape");
+  await p.getByLabel("Örnek hedef").selectOption("2");
   await start.click();
   for (const x of ["0", "8", "son", "12"]) await answer(x);
   const field = p.getByLabel("Yanıt", { exact: true });
