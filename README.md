@@ -25,3 +25,9 @@ Python məşqini köməksiz bitirdikdən sonra “+ Yeni hedef” → “Yerel�
 “İpucu al” əvvəl ipucu, ikinci klikdə həll edilmiş nümunə açır. Kömək istəyi ayrıca cavab sayılmır. Köməkdən sonra düzgün həll yaşıl, sərbəst həll bənövşəyi görünür.
 
 İlk səhvdə əminlik 35% və ya aşağıdırsa, yaxud əsaslandırmada “emin değilim” kimi tərəddüd ifadəsi varsa, nümunə göstərilir. Əminlik ən azı 75% olduqda və əsaslandırma yazıldıqda tələbə öz fikrini mənbə ilə müqayisə edir. Digər hallarda əvvəl ipucu verilir. İkinci səhvdə eyni sual üçün nümunə açılır. Bu hədlər ilkin dizayn seçimidir. Sistem mətnin mənasını qiymətləndirmir.
+
+## Apple Intelligence ilə yerli mətn məşqi
+
+Bu Mac-də Apple Intelligence seç, türkcə hədəf və iki ayrı hissəsi olan mətn daxil et. Hədəf 200, mətn 4000 simvolla məhdudlaşır. Model iki sitat seçir. Tətbiq sitatların mətndə olduğunu yoxlayır və üç fərqli sözü çıxararaq suallarla cavab açarlarını qurur. Hər hissədə üç uyğun söz olmalıdır. Uyğunluq, izah və proqnoz sualı modelin mülahizəsidir. “Hatırlandı” statusu sərbəst tətbiq sübutu sayılmır.
+
+Yerli komponenti bu Mac-dəki Swift 6.4.2 və FoundationModels ilə yığmaq üçün paketləmədən əvvəl `npm run build:apple` işlət. Apple Intelligence aktiv olmalıdır. `node apple-smoke.cjs` canlı yerli model sınağıdır. Mətnin emalı cihazda gedir. Adi sessiyalar kimi mətn də Documents altında saxlanır və istifadəçinin bulud sinxronizasiya ayarlarına tabedir.
