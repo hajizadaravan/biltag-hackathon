@@ -35,12 +35,35 @@ function ListExample({ id }: { id: keyof typeof lists }) {
         className="example-lab-choices"
         role="group"
         aria-label="Liste konumları"
+        onKeyDown={(e) => {
+          const digit = Number(e.key);
+          const next =
+            e.key === "ArrowRight" || e.key === "ArrowDown"
+              ? (index + 1) % values.length
+              : e.key === "ArrowLeft" || e.key === "ArrowUp"
+                ? (index - 1 + values.length) % values.length
+                : e.key === "Home"
+                  ? 0
+                  : e.key === "End"
+                    ? values.length - 1
+                    : digit >= 1 && digit <= values.length
+                      ? digit - 1
+                      : -1;
+          if (next < 0) return;
+          e.preventDefault();
+          setIndex(next);
+          const buttons =
+            e.currentTarget.querySelectorAll<HTMLButtonElement>("button");
+          buttons[next]?.focus();
+        }}
       >
         {values.map((item, i) => (
           <button
             type="button"
             key={i}
             aria-pressed={index === i}
+            tabIndex={index === i ? 0 : -1}
+            aria-keyshortcuts={String(i + 1)}
             onClick={() => setIndex(i)}
           >
             {labels && <span>{labels[i]}</span>}

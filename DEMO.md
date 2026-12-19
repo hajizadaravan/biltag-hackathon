@@ -24,6 +24,6 @@ Proqnoza `son`, tətbiq sualına `12` yaz. Başqa nümunə göstərilir, sual ey
 
 ### 4. Bilik başqa sahəyə keçirmi?
 
-**+ Yeni hedef** → **Satış verilerini okumak** → **Derse başla →** seç. Tətbiq əvvəlki dərsi xatırladır. Yeni sualda `[35, 20, 44][1]` üçün `20`, satış fərqinə qəsdən `0` yaz. Plan yalnız satış fərqinə qayıdır. Soldan **Değeri bulma** mövzusunu aç. Hər iki dərsin cəhdlərini və **Kaynağın tamamı** bölməsində sitatı göstər.
+**+ Yeni hedef** → **Satış verilerini okumak** → **Derse başla →** seç. Tətbiq əvvəlki dərsi xatırladır. Yeni sualda `[35, 20, 44][1]` üçün `20`, satış fərqinə qəsdən `0` yaz. Plan yalnız satış fərqinə qayıdır. Sağdakı Plan panelindən **Değeri bulma** mövzusunu aç. Hər iki dərsin cəhdlərini və **Kaynağın tamamı** bölməsində sitatı göstər.
 
 **Təqdimatda dəqiq ifadə et** — bu iki dərs əvvəlcədən hazırlanıb və oflayn işləyir. Canlı modelin sənəddən dərs yaratması ayrıca funksiyadır.

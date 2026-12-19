@@ -1,10 +1,31 @@
 "use client";
-import { DependencyMap } from "./DependencyMap";
-import { ExampleLab } from "./ExampleLab";
-import { Preferences, providers } from "./Preferences";
-import { CourseIllustration, LessonPath } from "./workspace";
-import { graph, identity, similarityCandidates } from "./graph.mjs";
-import { useState, useEffect, useMemo } from "react";
+import { Commands, type Command } from "./Commands";
+import { HomeView } from "./HomeView";
+import { KnowledgeMap } from "./KnowledgeMap";
+import { Preferences, providers, type Section } from "./Preferences";
+import { RightPanel, type Message } from "./RightPanel";
+import { SessionView } from "./SessionView";
+import { Sidebar } from "./Sidebar";
+import {
+  applyAppearance,
+  defaults,
+  loadAppearance,
+  presets,
+  saveAppearance,
+  type Appearance,
+} from "./theme";
+import {
+  Icon,
+  errorText,
+  layoutDefaults,
+  loadLayout,
+  saveLayout,
+  useDark,
+  useWidth,
+  type Layout,
+} from "./workspace";
+import { graph } from "./graph.mjs";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   lesson,
   material,
@@ -19,316 +40,28 @@ import {
   retry,
 } from "./flow.mjs";
 import { analysisLesson, analysisMaterial } from "./analysis.mjs";
+import {
+  questionFor,
+  sortedCourses,
+  states,
+  type Concept,
+  type Session,
+  type Topic,
+} from "./model";
+
 const demos = [
-  { name: "Python listelerini okumak", text: material, nodes: lesson },
+  {
+    name: "Python listelerini okumak",
+    text: material,
+    nodes: lesson as Topic[],
+  },
   {
     name: "Satış verilerini okumak",
     text: analysisMaterial,
-    nodes: analysisLesson,
+    nodes: analysisLesson as Topic[],
   },
 ];
-type Topic = (typeof lesson)[number] & {
-  status: string;
-  recall?: boolean;
-  priorGoal?: string;
-  repeatedMeasure?: boolean;
-};
-type Attempt = {
-  id: string;
-  phase: string;
-  prompt?: string;
-  answer: string;
-  reason: string;
-  confidence: number;
-  help: boolean;
-  support?: string;
-  feedback?: string;
-  correct: boolean | null;
-  time: number;
-};
-type Course = {
-  ordinal?: number;
-  phase?: string;
-  index?: number;
-  draft?: { answer: string; reason: string; confidence: number };
-  goal: string;
-  source: string;
-  nodes: Topic[];
-  attempts: Attempt[];
-};
-type Session = Course & {
-  singlePractice?: boolean;
-  returnPoint?: { index: number };
-  model: string;
-  phase: string;
-  index: number;
-  help: boolean;
-  support?: string;
-  feedback?: string;
-  history: Course[];
-};
-declare global {
-  interface Window {
-    learning: {
-      feedback(model: string, data: Record<string, string>): Promise<string>;
-      readiness(): Promise<Record<string, boolean>>;
-      setKey(model: string, value: string): Promise<boolean>;
-      load(): Promise<Session | null>;
-      draft(draft: Course["draft"]): void;
-      save(s: Session): Promise<void>;
-      onLessonProgress(callback: (titles: string[]) => void): () => void;
-      generate(m: string, g: string, t: string): Promise<Topic[]>;
-      similarity(
-        items: { title: string; quote: string }[],
-      ): Promise<SimilarityMatch[]>;
-    };
-  }
-}
-const advice: Record<string, string> = {
-  calculation:
-    "Yöntemin doğru olabilir. Ara sonuçları ayrı ayrı hesaplayıp son adımı kontrol et.",
-  concept:
-    "Gerekçendeki kuralı aşağıdaki alıntıyla karşılaştır. Hangi koşulu farklı yorumladın?",
-  uncertain:
-    "Tahminini bir kenara bırak. Örneğin ilk adımını kendi soruna uygula.",
-  unclear:
-    "Hangi adımın zor geldiğini ayıramadım. Önce verilenleri ve aradığını yaz.",
-};
-const aids: Record<string, string> = {
-  source: "Kaynak",
-  hint: "İpucu",
-  example: "Çözümlü örnek",
-  reflect: "Gerekçeyi gözden geçirme",
-};
-const labels: Record<string, string> = {
-  review: "Ön koşul tekrarı",
-  measure: "Ön değerlendirme",
-  predict: "Tahmin",
-  teach: "Uygulama",
-  ready: "Ders tamamlandı",
-  practice: "Bağımsız çalışma",
-  done: "Oturum özeti",
-};
-const states: Record<string, string> = {
-  gray: "Bekliyor",
-  recalled: "Hatırlandı",
-  blue: "Öğreniliyor",
-  yellow: "Tekrar gerekli",
-  green: "Uygulandı",
-  purple: "Bağımsız çözüldü",
-};
-type Concept = {
-  topic: Topic;
-  incoming: number[];
-  outgoing: number[];
-  entries: { topic: Topic; courseIndex: number; attempts: Attempt[] }[];
-};
-type SimilarityMatch = {
-  index: number;
-  method: "nl-sentence" | "nl-word" | "lexical";
-};
-function KnowledgeMap({
-  session,
-  focus,
-  select,
-}: {
-  session: Session;
-  focus: Topic;
-  select: (x: Topic | null) => void;
-}) {
-  const [query, search] = useState("");
-  const courses = useMemo(
-    () =>
-      [...session.history, session].sort(
-        (a, b) => (a.ordinal ?? 0) - (b.ordinal ?? 0),
-      ),
-    [session],
-  );
-  const concepts: Concept[] = useMemo(() => graph(courses), [courses]);
-  const current = concepts.find((x) => identity(x.topic) === identity(focus))!;
-  const candidates: Topic[] = useMemo(
-    () => similarityCandidates(concepts, current),
-    [concepts, current],
-  );
-  const [suggestions, setSuggestions] = useState<{
-    candidates: Topic[];
-    matches: SimilarityMatch[] | null;
-  }>();
-  useEffect(() => {
-    if (candidates.length < 2 || !window.learning?.similarity) return;
-    let active = true;
-    window.learning
-      .similarity(candidates.map(({ title, quote }) => ({ title, quote })))
-      .then((matches) => {
-        if (active) setSuggestions({ candidates, matches });
-      })
-      .catch(() => {
-        if (active) setSuggestions({ candidates, matches: null });
-      });
-    return () => {
-      active = false;
-    };
-  }, [candidates]);
-  const matches =
-    suggestions?.candidates === candidates ? suggestions.matches : undefined;
-  const filtered = concepts.filter((c) =>
-    [c.topic.title, ...c.entries.map((e) => courses[e.courseIndex].goal)].some(
-      (v) =>
-        v
-          .toLocaleLowerCase("tr")
-          .includes(query.trim().toLocaleLowerCase("tr")),
-    ),
-  );
-  function neighbors(ids: number[], label: string) {
-    return (
-      <div className="relations">
-        <small>{label}</small>
-        {ids.length ? (
-          ids.map((i) => (
-            <button key={i} onClick={() => select(concepts[i].topic)}>
-              {concepts[i].topic.title}
-            </button>
-          ))
-        ) : (
-          <em>Bağlantı yok</em>
-        )}
-      </div>
-    );
-  }
-  return (
-    <main className="map">
-      <aside>
-        <button onClick={() => select(null)}>← Oturuma dön</button>
-        <h2>Bilgi haritam</h2>
-        <p>
-          {courses.length} ders · {concepts.length} kavram
-        </p>
-        <input
-          type="search"
-          aria-label="Kavram veya hedef ara"
-          placeholder="Kavram veya hedef ara"
-          value={query}
-          onChange={(e) => search(e.target.value)}
-        />
-        <nav aria-label="Kavramlar">
-          {filtered.map((c) => (
-            <button
-              key={identity(c.topic)}
-              aria-pressed={c === current}
-              onClick={() => select(c.topic)}
-            >
-              {c.topic.title}
-              <em>
-                {new Set(c.entries.map((e) => e.courseIndex)).size} ders ·{" "}
-                {c.entries.reduce((sum, e) => sum + e.attempts.length, 0)} kayıt
-                {c.topic.recall ? " · Hatırlama" : ""}
-              </em>
-            </button>
-          ))}
-        </nav>
-        {!filtered.length && <p>Eşleşen kavram yok.</p>}
-      </aside>
-      <section aria-label="Kavram ayrıntıları">
-        <DependencyMap
-          concepts={concepts}
-          current={current}
-          select={(topic: Topic) => select(topic)}
-        />
-        <h2 className="selected-topic" aria-live="polite">
-          {focus.title}
-        </h2>
-        {(current.incoming.length > 0 || current.outgoing.length > 0) && (
-          <details className="topic-links">
-            <summary>
-              Doğrudan bağlantılar (
-              {current.incoming.length + current.outgoing.length})
-            </summary>
-            {neighbors(current.incoming, "Ön koşullar")}
-            {neighbors(current.outgoing, "Sonraki konular")}
-          </details>
-        )}
-        <small>Kaynak alıntısı</small>
-        <blockquote>{focus.quote}</blockquote>
-        {matches !== undefined && (
-          <div className="relations" aria-label="Benzer kavram önerileri">
-            <small>Benzer kavram önerileri</small>
-            {matches === null ? (
-              <em>Öneriler yüklenemedi.</em>
-            ) : matches.length ? (
-              matches.map(({ index, method }) => (
-                <button key={index} onClick={() => select(candidates[index])}>
-                  {candidates[index].title}
-                  {" · "}
-                  {method === "lexical"
-                    ? "Sözcük örtüşmesi"
-                    : "Anlam benzerliği"}
-                </button>
-              ))
-            ) : (
-              <em>Benzer kavram bulunamadı.</em>
-            )}
-          </div>
-        )}
-        {[...current.entries]
-          .reverse()
-          .map(({ topic, courseIndex, attempts }) => {
-            const course = courses[courseIndex],
-              pos = course.source.indexOf(topic.quote);
-            const questions: Record<string, string> = {
-              measure: topic.measure,
-              teach: topic.question,
-              practice: topic.practice,
-              predict: topic.predict,
-            };
-            return (
-              <article key={courseIndex + ":" + topic.id}>
-                <h3>
-                  {courseIndex + 1} · {course.goal}
-                </h3>
-                <div className="evidence-status">
-                  <b className={topic.status} />
-                  {states[topic.status]}
-                </div>
-                <details>
-                  <summary>Kaynağın tamamı</summary>
-                  {pos < 0 ? (
-                    course.source
-                  ) : (
-                    <>
-                      {course.source.slice(0, pos)}
-                      <mark>{topic.quote}</mark>
-                      {course.source.slice(pos + topic.quote.length)}
-                    </>
-                  )}
-                </details>
-                {!attempts.length && <p>Henüz yanıt yok.</p>}
-                {attempts.map((a, j) => (
-                  <div className="evidence" key={j}>
-                    <small>
-                      {labels[a.phase]} ·{" "}
-                      {a.help
-                        ? aids[a.support || ""] || "Yardımlı"
-                        : "Yardımsız"}{" "}
-                      · %{a.confidence}
-                    </small>
-                    <p>{a.prompt ?? questions[a.phase]}</p>
-                    <strong>{a.answer}</strong>{" "}
-                    {a.correct === null
-                      ? ""
-                      : a.correct
-                        ? "✓ Doğru"
-                        : "× Yanlış"}
-                    {a.reason && <p>“{a.reason}”</p>}
-                    <time>{new Date(a.time).toLocaleString("tr-TR")}</time>
-                  </div>
-                ))}
-              </article>
-            );
-          })}
-      </section>
-    </main>
-  );
-}
+const sidebarWidth = 288;
 
 export default function Home() {
   const [s, set] = useState<Session | null>(null),
@@ -336,18 +69,31 @@ export default function Home() {
     [demo, D] = useState(0),
     [formulaGoal, FG] = useState("Satıştan kâr hesaplamak"),
     [formulaText, FT] = useState("Gelir = fiyat × adet\nKâr = Gelir - gider"),
-    [settings, showSettings] = useState(false),
+    [settings, showSettings] = useState<Section | null>(null),
     [progress, setProgress] = useState<string[] | null>(null),
     [goal, G] = useState("Python listelerini okumak"),
     [source, S] = useState(material),
     [ready, setReady] = useState<Record<string, boolean> | null>(null),
     [setup, U] = useState(false),
     [busy, B] = useState(true),
+    [loaded, setLoaded] = useState(false),
+    [palette, setPalette] = useState(false),
     [error, E] = useState(""),
     [focus, F] = useState<Topic | null>(null),
     [answer, A] = useState(""),
     [reason, R] = useState(""),
     [confidence, C] = useState(50);
+  const [appearance, setAppearanceState] = useState<Appearance>(defaults);
+  const [layout, setLayoutState] = useState<Layout>(layoutDefaults);
+  const [prefsLoaded, setPrefsLoaded] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [chats, setChats] = useState<Record<number, Message[]>>({});
+  const [passage, setPassage] = useState("");
+  const [focusKey, setFocusKey] = useState(0);
+  const width = useWidth();
+  const dark = useDark();
+
   function restoreDraft(x: Session | null) {
     A(x?.draft?.answer ?? "");
     R(x?.draft?.reason ?? "");
@@ -371,9 +117,32 @@ export default function Home() {
         restoreDraft(x);
         M(x?.model || "Yerel");
       })
-      .catch((e) => E(e.message))
-      .finally(() => B(false));
+      .catch((e) => E(errorText(e)))
+      .finally(() => {
+        B(false);
+        setLoaded(true);
+      });
   }, []);
+  useEffect(() => {
+    setAppearanceState(loadAppearance());
+    setLayoutState(loadLayout());
+    setPrefsLoaded(true);
+  }, []);
+  useEffect(() => {
+    applyAppearance(appearance, dark);
+  }, [appearance, dark]);
+  function setAppearance(a: Appearance) {
+    setAppearanceState(a);
+    saveAppearance(a);
+  }
+  const setLayout = useCallback((patch: Partial<Layout>) => {
+    setLayoutState((l) => {
+      const next = { ...l, ...patch };
+      saveLayout(next);
+      return next;
+    });
+  }, []);
+
   async function save(x: Session) {
     await window.learning.save(x);
     set(x);
@@ -381,6 +150,7 @@ export default function Home() {
   async function chooseModel(id: string) {
     if (current && id !== model) await save({ ...current, model: id });
     M(id);
+    if (id !== "Formula") setLayout({ lessonModel: id });
   }
   async function createLesson(goal: string, source: string) {
     if (model !== "Ollama")
@@ -404,19 +174,66 @@ export default function Home() {
     try {
       await f();
     } catch (e) {
-      E(String(e));
+      E(errorText(e));
     } finally {
       B(false);
     }
   }
+  function draft(next: {
+    answer?: string;
+    reason?: string;
+    confidence?: number;
+  }) {
+    const d = { answer, reason, confidence, ...next };
+    if (next.answer !== undefined) A(next.answer);
+    if (next.reason !== undefined) R(next.reason);
+    if (next.confidence !== undefined) C(next.confidence);
+    window.learning.draft(d);
+  }
+  function resumeCourse(i: number) {
+    return act(async () => {
+      const next = resume(current, i) as Session;
+      await save(next);
+      restoreDraft(next);
+      F(null);
+      U(false);
+    });
+  }
+  function goHome() {
+    U(true);
+    F(null);
+    E("");
+  }
+  function newLesson() {
+    if (model === "Formula")
+      void act(() =>
+        chooseModel(
+          layout.lessonModel !== "Formula" ? layout.lessonModel : "Yerel",
+        ),
+      );
+    goHome();
+  }
+  function newPractice() {
+    if (model !== "Formula") void act(() => chooseModel("Formula"));
+    goHome();
+  }
+  function openSession() {
+    U(false);
+    F(null);
+    E("");
+  }
+  function openTopic(t: Topic) {
+    if (!s) return;
+    U(false);
+    F(t);
+  }
+
   const n = s?.nodes[s.index],
     phase = s?.phase || "",
     editing = setup || !s,
-    cloud = model === "OpenAI" || model === "OpenRouter",
     local = model === "Yerel",
     formula = model === "Formula";
   const independent = phase === "practice" && !s?.help;
-  const last = s?.attempts.at(-1);
   const reference =
     !local && !formula && !source.trim()
       ? demos.find(
@@ -425,748 +242,514 @@ export default function Home() {
             goal.trim().toLocaleLowerCase("tr"),
         )?.text
       : undefined;
-  const question =
-    n &&
-    (
-      {
-        measure: n.measure,
-        predict: n.predict,
-        teach: n.question,
-        review: n.question,
-        practice: n.practice,
-      } as Record<string, string>
-    )[phase];
-  return (
-    <>
-      <header>
-        <strong>
-          <i>✳</i> Learning
-        </strong>
-        <span>Çalışma alanım</span>
-        <select
-          aria-label="Model"
-          disabled={busy}
-          value={model}
-          onChange={(e) => {
-            const id = e.target.value;
-            void act(() => chooseModel(id));
-          }}
-        >
-          {providers.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-        <button disabled={busy} onClick={() => showSettings(true)}>
-          Model ayarları
+  const question = n && questionFor(n, phase);
+  const courses = useMemo(() => (s ? sortedCourses(s) : []), [s]);
+  const concepts: Concept[] = useMemo(() => graph(courses), [courses]);
+  const view = !loaded
+    ? "loading"
+    : editing
+      ? "start"
+      : focus
+        ? "map"
+        : "lesson";
+
+  // Narrow windows give the whole width to the lesson: the sidebar slides
+  // over the page and the side panel floats instead of taking a column.
+  const narrow = width < 1000;
+  const sidebarPinned = sidebarOpen && !narrow;
+  const mainWidth = width - (sidebarPinned ? sidebarWidth : 0);
+  const canPin = mainWidth >= 880;
+  const pinned = layout.panelMode === "pinned" && canPin;
+  useEffect(() => {
+    if (prefsLoaded) setSidebarOpen(narrow ? false : layout.sidebar);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [narrow, prefsLoaded]);
+  useEffect(() => {
+    if (prefsLoaded)
+      setPanelOpen(
+        canPin && layout.panelMode === "pinned" ? layout.panelOpen : false,
+      );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canPin, prefsLoaded]);
+  useEffect(() => {
+    if (narrow) setSidebarOpen(false);
+    if (!pinned) setPanelOpen(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
+  function toggleSidebar() {
+    const next = !sidebarOpen;
+    setSidebarOpen(next);
+    if (!narrow) setLayout({ sidebar: next });
+  }
+  function togglePanel() {
+    const next = !panelOpen;
+    setPanelOpen(next);
+    if (pinned) setLayout({ panelOpen: next });
+  }
+  function ask(text: string) {
+    setPassage(text);
+    setLayout({ panelTab: "side" });
+    if (!panelOpen) {
+      setPanelOpen(true);
+      if (pinned) setLayout({ panelOpen: true });
+    }
+    setFocusKey((k) => k + 1);
+  }
+  const chatKey = s?.ordinal ?? 0;
+  const pushMessage = useCallback(
+    (m: Message) =>
+      setChats((c) => ({ ...c, [chatKey]: [...(c[chatKey] ?? []), m] })),
+    [chatKey],
+  );
+  useEffect(() => setPassage(""), [chatKey]);
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const modal = document.querySelector("dialog[open]");
+      if (e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat) {
+        const key = e.key.toLowerCase();
+        if (key === "k") {
+          e.preventDefault();
+          if (palette) setPalette(false);
+          else if (!modal && !busy) setPalette(true);
+        } else if (key === "b" && !modal) {
+          e.preventDefault();
+          toggleSidebar();
+        } else if (key === "j" && !modal && view === "lesson") {
+          e.preventDefault();
+          togglePanel();
+        } else if (key === "," && !modal && !busy) {
+          e.preventDefault();
+          showSettings("appearance");
+        }
+      } else if (e.key === "Escape" && !modal) {
+        if (view === "lesson" && panelOpen && !pinned) {
+          setPanelOpen(false);
+          return;
+        }
+        if (narrow && sidebarOpen) {
+          setSidebarOpen(false);
+          return;
+        }
+        if (!focus || setup) return;
+        const target = e.target as HTMLInputElement;
+        if (["INPUT", "TEXTAREA"].includes(target.tagName) && target.value)
+          return;
+        F(null);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const commands: Command[] = [];
+  if (s && n) {
+    if (view !== "lesson")
+      commands.push({
+        group: "Dersler",
+        name: "Derse dön",
+        detail: s.goal,
+        icon: "lesson",
+        run: openSession,
+      });
+    if (!independent)
+      commands.push({
+        group: "Dersler",
+        name: "Bilgi haritam",
+        detail: "Kavram ağı",
+        icon: "graph",
+        run: () => {
+          U(false);
+          F(focus ?? n);
+        },
+      });
+  }
+  if (view !== "start")
+    commands.push({
+      group: "Dersler",
+      name: "Ana ekran",
+      detail: "Bilgi grafiği ve yeni ders",
+      icon: "home",
+      run: goHome,
+    });
+  commands.push(
+    {
+      group: "Dersler",
+      name: "Yeni hedef",
+      detail: "Yeni ders başlat",
+      icon: "plus",
+      run: newLesson,
+    },
+    {
+      group: "Dersler",
+      name: "Yeni alıştırma",
+      detail: "Formül atölyesi",
+      icon: "pencil",
+      run: newPractice,
+    },
+  );
+  if (s) {
+    s.history.forEach((h, i) => {
+      if (!h.phase || h.index === undefined || !h.nodes[h.index]) return;
+      commands.push({
+        group: "Önceki dersler",
+        name: h.goal,
+        detail: h.phase === "done" ? "Özeti aç" : "Kaldığım yerden devam et",
+        icon: "lesson",
+        run: () => void resumeCourse(i),
+      });
+    });
+    if (!independent)
+      concepts.forEach((c) =>
+        commands.push({
+          group: "Kavramlar",
+          name: c.topic.title,
+          detail: states[c.topic.status],
+          icon: "graph",
+          run: () => {
+            U(false);
+            F(c.topic);
+          },
+        }),
+      );
+  }
+  commands.push({
+    group: "Model",
+    name: "Model ayarları",
+    icon: "sliders",
+    run: () => showSettings("models"),
+  });
+  for (const p of providers)
+    commands.push({
+      group: "Model",
+      name: p.label,
+      detail: p.id === model ? "Seçili" : p.mode,
+      icon: p.mode === "Bu Mac" ? "device" : "cloud",
+      run: () => void act(() => chooseModel(p.id)),
+    });
+  commands.push(
+    {
+      group: "Görünüm",
+      name: "Ayarlar",
+      detail: "Tema ve okuma",
+      icon: "gear",
+      keys: "⌘,",
+      run: () => showSettings("appearance"),
+    },
+    {
+      group: "Görünüm",
+      name: sidebarOpen ? "Kenar çubuğunu gizle" : "Kenar çubuğunu göster",
+      icon: "sidebar",
+      keys: "⌘B",
+      run: toggleSidebar,
+    },
+  );
+  if (view === "lesson")
+    commands.push({
+      group: "Görünüm",
+      name: panelOpen ? "Yan paneli kapat" : "Yan paneli aç",
+      icon: "panel",
+      keys: "⌘J",
+      run: togglePanel,
+    });
+  commands.push(
+    {
+      group: "Tema",
+      name: "macOS’u izle",
+      detail: appearance.theme === "system" ? "Seçili" : undefined,
+      icon: "eye",
+      run: () =>
+        setAppearance({ ...appearance, theme: "system", overrides: {} }),
+    },
+    ...presets.map((p) => ({
+      group: "Tema",
+      name: p.name,
+      detail:
+        appearance.theme === p.id
+          ? "Seçili"
+          : p.kind === "dark"
+            ? "Koyu"
+            : "Açık",
+      icon: "eye",
+      run: () => setAppearance({ ...appearance, theme: p.id, overrides: {} }),
+    })),
+  );
+
+  const lead = !sidebarPinned && (
+    <div className="bar-lead">
+      <button
+        className="icon-button"
+        onClick={toggleSidebar}
+        aria-label="Kenar çubuğunu göster"
+        aria-expanded={false}
+        title="Kenar çubuğunu göster (⌘B)"
+      >
+        <Icon name="sidebar" />
+      </button>
+      {s && view !== "start" && (
+        <button className="bar-new" disabled={busy} onClick={newLesson}>
+          + Yeni hedef
         </button>
-        {s && (
-          <button
-            disabled={busy}
-            onClick={() => {
-              U(!setup);
-              F(null);
-              E("");
-            }}
-          >
-            {setup ? "Derse dön" : "+ Yeni hedef"}
-          </button>
-        )}
-      </header>
+      )}
+    </div>
+  );
+
+  function importFile(file: File) {
+    void act(async () => {
+      if (file.size > 96000 || !/[.](txt|md)$/i.test(file.name))
+        throw Error("En çok 96 KB boyutunda TXT veya Markdown dosyası seç.");
+      const text = await file.text();
+      if (!text.trim() || text.includes("\0"))
+        throw Error("Okunabilir bir metin seç.");
+      if (formula) FT(text);
+      else S(text);
+    });
+  }
+  function begin() {
+    void act(async () => {
+      const g = local ? demos[demo].name : formula ? formulaGoal : goal,
+        t = local
+          ? demos[demo].text
+          : formula
+            ? formulaText
+            : (reference ?? source);
+      const nodes = local ? demos[demo].nodes : await createLesson(g, t);
+      await save(start(g, t, nodes, model, current) as Session);
+      U(false);
+      F(null);
+      A("");
+      R("");
+      C(50);
+    });
+  }
+
+  return (
+    <div
+      className="app"
+      data-sidebar={sidebarOpen ? (narrow ? "overlay" : "open") : "closed"}
+      data-view={view}
+    >
+      {sidebarOpen && (
+        <>
+          {narrow && (
+            <div
+              className="scrim"
+              aria-hidden="true"
+              onClick={() => setSidebarOpen(false)}
+            />
+          )}
+          <Sidebar
+            s={view === "loading" ? null : s}
+            view={view}
+            busy={busy}
+            independent={independent}
+            home={goHome}
+            newLesson={newLesson}
+            newPractice={newPractice}
+            openSession={openSession}
+            resume={(i) => void resumeCourse(i)}
+            openTopic={openTopic}
+            settings={() => showSettings("appearance")}
+            close={toggleSidebar}
+          />
+        </>
+      )}
       {settings && (
         <Preferences
           model={model}
           ready={ready}
           refresh={refresh}
           choose={chooseModel}
-          close={() => showSettings(false)}
+          close={() => showSettings(null)}
+          section={settings}
+          appearance={appearance}
+          setAppearance={setAppearance}
+          dark={dark}
         />
       )}
-      {error && <p role="alert">{error}</p>}
-      {editing ? (
-        <main className="intro">
-          <aside>
-            <small>ÖĞRENME ATÖLYESİ</small>
-            <h1>
-              Bugün ne <br />
-              öğrenelim?
-            </h1>
-            <p>
-              Bir hedef seç. Öğrenme yolun, verdiğin yanıtlara göre şekillensin.
-            </p>
-            <CourseIllustration />
-            <div className="intro-guide">
-              <strong>Nasıl ilerleyeceksin?</strong>
-              <ol>
-                <li>Bildiklerini kısa sorularla göster.</li>
-                <li>Eksiklerini örneklerle tamamla.</li>
-                <li>Yeni bir soruyu kendi başına çöz.</li>
-              </ol>
-            </div>
-          </aside>
-          <section>
-            <div className="intro-title">
-              <h2>{local ? "Örnek ders" : "Yeni ders"}</h2>
-              {local && <span>Çevrimdışı</span>}
-            </div>
-            <label>
-              Hedef
-              {local ? (
-                <select
-                  aria-label="Örnek hedef"
-                  value={demo}
-                  onChange={(e) => D(Number(e.target.value))}
-                >
-                  {demos.map((item, i) => (
-                    <option key={i} value={i}>
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <input
-                  value={formula ? formulaGoal : goal}
-                  readOnly={local}
-                  onChange={(e) => (formula ? FG : G)(e.target.value)}
-                />
-              )}
-              {model === "Apple" && <small>{goal.length}/200 karakter</small>}
-            </label>
-            <label>
-              Kaynak metin
-              <textarea
-                rows={local ? 5 : 7}
-                value={
-                  local ? demos[demo].text : formula ? formulaText : source
-                }
-                readOnly={local}
-                onChange={(e) => (formula ? FT : S)(e.target.value)}
-              />
-              {!local &&
-                !formula &&
-                !source.trim() &&
-                (reference ? (
-                  <details>
-                    <summary>Yerleşik kaynak kullanılacak · {goal}</summary>
-                    {reference}
-                  </details>
-                ) : (
-                  <small>
-                    Bu hedef için kayıtlı kaynak yok. İlgili metni ekle.
-                  </small>
-                ))}
-              {model === "Apple" && (
-                <small>{source.length}/4000 karakter</small>
-              )}
-            </label>
-            {!local && (
-              <div className="file-import">
-                <label>
-                  Metin dosyası aç (.txt, .md)
-                  <input
-                    type="file"
-                    accept=".txt,.md,text/plain,text/markdown"
-                    disabled={busy}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = "";
-                      if (file)
-                        act(async () => {
-                          if (
-                            file.size > 96000 ||
-                            !/[.](txt|md)$/i.test(file.name)
-                          )
-                            throw Error(
-                              "En çok 96 KB boyutunda TXT veya Markdown dosyası seç.",
-                            );
-                          const text = await file.text();
-                          if (!text.trim() || text.includes("\0"))
-                            throw Error("Okunabilir bir metin seç.");
-                          if (formula) FT(text);
-                          else S(text);
-                        });
-                    }}
-                  />
-                </label>
-              </div>
-            )}
-            <p>
-              {local
-                ? "Kendi metninle çalışmak için üst menüden bir model seç."
-                : formula
-                  ? "Her satıra bir formül yaz. Adlarda yalnızca harf kullan. Toplama (+), çıkarma (−) ve çarpma (×) desteklenir. En fazla 6 formül. İşlemler bu Mac’te yapılır."
-                  : model === "Apple"
-                    ? "Apple Intelligence metni bu Mac’te işler. İki bölümden boşluk doldurma çalışması hazırlar."
-                    : cloud
-                      ? model === "OpenAI"
-                        ? "Başlatınca hedef ve kaynak OpenAI API’ye gönderilir. Kullanım ücretli olabilir."
-                        : "Başlatınca hedef ve kaynak OpenRouter ile seçilen ücretsiz model sağlayıcısına gönderilir."
-                      : model === "Ollama"
-                        ? "Hedef ve metin bu Mac’te Ollama’ya iletilir."
-                        : "Başlattığında hedef ve metin " +
-                          model +
-                          " hizmetine gönderilir. Hesap kotan kullanılabilir."}
-            </p>
-            {!local && !formula && (
-              <div role="status">
-                {ready === null
-                  ? "Bağlantı kontrol ediliyor…"
-                  : cloud
-                    ? ready[model]
-                      ? "Anahtar kayıtlı. Bağlantı ilk istekte sınanır."
-                      : "Başlamak için API anahtarını kaydet."
-                    : model === "Codex"
-                      ? ready.Codex
-                        ? "Codex oturumu açık"
-                        : "Terminalde codex login ile giriş yap."
-                      : ready[model]
-                        ? model === "Apple"
-                          ? "Apple Intelligence bu Mac'te kullanılabilir."
-                          : model === "Claude"
-                            ? "Claude oturumu açık"
-                            : "Yerel model bulundu"
-                        : model === "Apple"
-                          ? "Apple Intelligence bu Mac'te kullanılamıyor."
-                          : model === "Claude"
-                            ? "Claude oturumu bulunamadı. Terminalde claude auth login komutuyla giriş yap."
-                            : "Ollama’yı aç ve yerel bir model yükle."}
-                {cloud && (
-                  <button disabled={busy} onClick={() => showSettings(true)}>
-                    {ready?.[model] ? "Anahtarı yönet" : "API anahtarı ekle"}
-                  </button>
-                )}
-                <button disabled={busy || !ready} onClick={refresh}>
-                  Yeniden kontrol et
-                </button>
-              </div>
-            )}
-            {local && (
-              <div className="lesson-preview">
-                <small>Dersin konuları</small>
-                <ol>
-                  {demos[demo].nodes.map((node, i) => (
-                    <li key={node.id}>
-                      <span>{i + 1}</span>
-                      {node.title}
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            )}
-            {progress && (
-              <div className="lesson-stream" aria-live="polite">
-                <strong>
-                  {progress.length
-                    ? "Taslak konular"
-                    : "Ollama kaynağı inceliyor…"}
-                </strong>
-                <ol>
-                  {progress.map((title, i) => (
-                    <li key={i}>{title}</li>
-                  ))}
-                </ol>
-                <em>
-                  Ders açılmadan önce alıntılar kaynak metinle
-                  karşılaştırılacak.
-                </em>
-              </div>
-            )}
-            <button
-              className="primary"
-              disabled={
-                busy ||
-                (formula && (!formulaGoal.trim() || !formulaText.trim())) ||
-                (!local &&
-                  !formula &&
-                  (!ready?.[model] ||
-                    !goal.trim() ||
-                    (!source.trim() && !reference) ||
-                    (model === "Apple" &&
-                      (goal.length > 200 || source.length > 4000))))
-              }
-              onClick={() =>
-                act(async () => {
-                  const g = local
-                      ? demos[demo].name
-                      : formula
-                        ? formulaGoal
-                        : goal,
-                    t = local
-                      ? demos[demo].text
-                      : formula
-                        ? formulaText
-                        : (reference ?? source);
-                  const nodes = local
-                    ? demos[demo].nodes
-                    : await createLesson(g, t);
-                  await save(start(g, t, nodes, model, current) as Session);
-
-                  U(false);
-                  F(null);
-                  A("");
-                  R("");
-                  C(50);
-                })
-              }
-            >
-              {busy ? "Hazırlanıyor…" : "Derse başla →"}
-            </button>
-          </section>
+      {palette && <Commands items={commands} close={() => setPalette(false)} />}
+      {error && (
+        <div className="toast">
+          <Icon name="alert" />
+          <p role="alert">{error}</p>
+          <button
+            className="icon-button small"
+            onClick={() => E("")}
+            aria-label="Uyarıyı kapat"
+          >
+            <Icon name="close" size={14} />
+          </button>
+        </div>
+      )}
+      {view === "loading" ? (
+        <main className="view loading-view" aria-busy="true">
+          <header className="view-bar">{lead}</header>
+          <p className="loading-note" role="status">
+            Dersler yükleniyor…
+          </p>
         </main>
+      ) : view === "start" ? (
+        <HomeView
+          hasSession={!!s}
+          concepts={concepts}
+          courses={courses}
+          model={model}
+          busy={busy}
+          demo={demo}
+          setDemo={D}
+          demos={demos}
+          goal={goal}
+          setGoal={G}
+          source={source}
+          setSource={S}
+          formulaGoal={formulaGoal}
+          setFormulaGoal={FG}
+          formulaText={formulaText}
+          setFormulaText={FT}
+          reference={reference}
+          ready={ready}
+          refresh={() => void refresh()}
+          progress={progress}
+          start={begin}
+          choose={(id) => void act(() => chooseModel(id))}
+          setMode={(practice) =>
+            void act(() =>
+              chooseModel(
+                practice
+                  ? "Formula"
+                  : layout.lessonModel !== "Formula"
+                    ? layout.lessonModel
+                    : "Yerel",
+              ),
+            )
+          }
+          settings={() => showSettings("models")}
+          openTopic={openTopic}
+          importFile={importFile}
+          graphOn={layout.graph}
+          setGraphOn={(v) => setLayout({ graph: v })}
+          view={layout.homeView}
+          setView={(v) => setLayout({ homeView: v })}
+          lead={lead}
+        />
       ) : (
         s &&
         n &&
         (focus ? (
-          <KnowledgeMap session={s} focus={focus} select={F} />
+          <KnowledgeMap
+            session={s}
+            focus={focus}
+            select={F}
+            lead={lead}
+            view={layout.mapView}
+            setView={(v) => setLayout({ mapView: v })}
+            wide={mainWidth >= 900}
+          />
         ) : (
-          <main className="lesson-view">
-            <aside>
-              {independent ? (
-                <div className="practice-rail">
-                  <small>BAĞIMSIZ ÇALIŞMA</small>
-                  <h2>Sıra sende</h2>
-                  <p>
-                    Önce kendi yöntemini dene. Konu adlarını ve kaynakları
-                    çözümden sonra görebilirsin.
-                  </p>
-                  <ol>
-                    {s.nodes.map((node, i) => {
-                      if (s.singlePractice && i !== s.index) return null;
-                      const prev = s.attempts.findLast(
-                        (a) => a.id === node.id && a.phase === "practice",
-                      );
-                      return (
-                        <li
-                          key={node.id}
-                          aria-current={i === s.index ? "step" : undefined}
-                        >
-                          <span>
-                            {s.singlePractice ? "Yeni soru" : "Soru " + (i + 1)}
-                          </span>
-                          <em>
-                            {i === s.index
-                              ? "Şimdi"
-                              : prev?.correct
-                                ? prev.help
-                                  ? "Yardımla"
-                                  : "Bağımsız"
-                                : "Bekliyor"}
-                          </em>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                </div>
-              ) : (
-                <>
-                  <small>{n.recall ? "METİN HATIRLAMA" : "ÖĞRENME YOLU"}</small>
-                  <h2>{s.goal}</h2>
-                  <button className="map-link" onClick={() => F(n)}>
-                    Bilgi haritam ↗
-                  </button>
-                  {s.nodes.map((x, i) => (
-                    <button
-                      className={"node " + (i === s.index ? "current" : "")}
-                      key={x.id}
-                      onClick={() => F(x)}
-                    >
-                      <b className={x.status} />
-                      <div>
-                        {x.title}
-                        <em>
-                          {states[x.status]}
-                          {x.requires.length
-                            ? " · " +
-                              x.requires
-                                .map(
-                                  (id) =>
-                                    s.nodes.find((y) => y.id === id)?.title,
-                                )
-                                .join(" + ")
-                            : ""}
-                        </em>
-                      </div>
-                    </button>
-                  ))}
-                  <p>
-                    {s.attempts.length} kayıt · {s.history.length + 1} ders
-                  </p>
-                </>
-              )}
-              {s.history.map((h, i) => (
-                <details key={h.ordinal ?? i} className="previous">
-                  <summary>
-                    {(h.ordinal ?? i) + 1} · {h.goal}
-                  </summary>
-                  {h.phase && h.index !== undefined && h.nodes[h.index] ? (
-                    <>
-                      <p>
-                        {labels[h.phase]}
-                        {!independent &&
-                          h.phase !== "practice" &&
-                          " · " + h.nodes[h.index].title}
-                      </p>
-                      <button
-                        className="resume"
-                        disabled={busy}
-                        onClick={() =>
-                          act(async () => {
-                            const next = resume(current, i) as Session;
-                            await save(next);
-                            restoreDraft(next);
-                            F(null);
-                          })
-                        }
-                      >
-                        {h.phase === "done"
-                          ? "Özeti aç"
-                          : "Kaldığım yerden devam et"}
-                      </button>
-                    </>
-                  ) : (
-                    <p>Eski kayıt · Yalnızca geçmiş</p>
-                  )}
-                  {!independent &&
-                    h.nodes.map((x) => (
-                      <button key={x.id} onClick={() => F(x)}>
-                        {x.title}
-                      </button>
-                    ))}
-                </details>
-              ))}
-            </aside>
-            <section>
-              <LessonPath phase={phase} />
-              <small>
-                {s.singlePractice && phase !== "review"
-                  ? "Yeni soru"
-                  : n.recall && phase === "practice"
-                    ? "Hatırlama çalışması"
-                    : phase === "practice" && s.help
-                      ? "Yardımlı çalışma"
-                      : labels[phase]}
-                {!s.singlePractice && question && (
-                  <>
-                    　 /　{1 + s.index} · {s.nodes.length}
-                  </>
-                )}
-              </small>
-              {question ? (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!answer.trim() || busy) return;
-                    act(async () => {
-                      await transition(submit(s, answer, confidence, reason));
-                    });
-                  }}
-                >
-                  {phase === "review" && s.returnPoint && (
-                    <div>
-                      <p>
-                        “{s.nodes[s.returnPoint.index].title}” sorusuna dönmeden
-                        önce {n.title} konusunu kontrol edelim.
-                      </p>
-                      <p>{n.explanation}</p>
-                      <button
-                        type="button"
-                        className="aid"
-                        disabled={busy}
-                        onClick={() =>
-                          act(() => transition(returnToQuestion(s)))
-                        }
-                      >
-                        Asıl soruya dön
-                      </button>
-                    </div>
-                  )}
-                  {phase === "predict" && n.repeatedMeasure && (
-                    <p>
-                      Bu soruyu daha önce gördün. Şimdi konuyu uygulayarak
-                      kontrol edelim.
-                    </p>
-                  )}
-                  {phase === "predict" &&
-                    !n.repeatedMeasure &&
-                    s.attempts.some(
-                      (a) =>
-                        a.id === n.id && a.phase === "measure" && a.correct,
-                    ) && (
-                      <p>
-                        İlk yanıtın doğruydu. Emin olmadığın bu adımı yeni bir
-                        soruyla pekiştirelim.
-                      </p>
-                    )}
-                  {phase === "teach" && (
-                    <>
-                      <p>{n.explanation}</p>
-                      {demos.some(
-                        (d) =>
-                          d.text === s.source &&
-                          d.nodes.some(
-                            (x) => x.id === n.id && x.quote === n.quote,
-                          ),
-                      ) && (
-                        <ExampleLab
-                          id={
-                            s.source === analysisMaterial &&
-                            n.id === "py.lookup"
-                              ? "sales.lookup"
-                              : n.id
-                          }
-                        />
-                      )}
-                    </>
-                  )}
-                  {phase === "measure" && n.priorGoal && (
-                    <p>
-                      “{n.priorGoal}” dersinde bunu bağımsız çözdün. Yeni bir
-                      örnekle kontrol edelim.
-                    </p>
-                  )}
-                  <h2>{question}</h2>
-                  {s.help && s.support !== "source" && (
-                    <blockquote>
-                      {s.support === "reflect" ? (
-                        <>
-                          “{s.attempts.at(-1)?.reason}”
-                          <br />
-                          Bu adımı kaynakla karşılaştır. Hangi varsayımını
-                          değiştirirdin?
-                        </>
-                      ) : s.support === "hint" ? (
-                        <>İpucu · {n.hint}</>
-                      ) : (
-                        <>
-                          Tekrar deneyelim. {n.hint}
-                          <br />
-                          {n.example}
-                        </>
-                      )}
-                    </blockquote>
-                  )}
-                  {s.help &&
-                    last?.id === n.id &&
-                    last.phase === phase &&
-                    last.correct === false &&
-                    last.reason.trim() &&
-                    (last.feedback ? (
-                      <p>
-                        {advice[last.feedback]}{" "}
-                        {last.feedback === "concept" && <q>{n.quote}</q>}
-                      </p>
-                    ) : (
-                      [
-                        "Claude",
-                        "Codex",
-                        "OpenAI",
-                        "OpenRouter",
-                        "Ollama",
-                      ].includes(model) &&
-                      ready?.[model] && (
-                        <div>
-                          <small>
-                            Son yanıt, gerekçe, soru ve alıntı{" "}
-                            {model === "Ollama"
-                              ? "bu Mac’te işlenir"
-                              : model + " hizmetine gönderilir"}
-                            .
-                          </small>
-                          <button
-                            type="button"
-                            className="aid"
-                            disabled={busy}
-                            onClick={() =>
-                              act(async () => {
-                                const feedback = await window.learning.feedback(
-                                  model,
-                                  {
-                                    quote: n.quote,
-                                    question,
-                                    answer: last.answer,
-                                    reason: last.reason,
-                                  },
-                                );
-                                await save({
-                                  ...current!,
-                                  attempts: [
-                                    ...s.attempts.slice(0, -1),
-                                    { ...last, feedback },
-                                  ],
-                                });
-                              })
-                            }
-                          >
-                            Gerekçemi incele
-                          </button>
-                        </div>
-                      )
-                    ))}
-                  <input
-                    aria-label="Yanıt"
-                    placeholder="Kısa yanıtın"
-                    value={answer}
-                    disabled={busy}
-                    onChange={(e) => {
-                      const answer = e.target.value;
-                      A(answer);
-                      window.learning.draft({ answer, reason, confidence });
-                    }}
-                  />
-                  <label>
-                    Nasıl düşündün?
-                    <textarea
-                      rows={2}
-                      value={reason}
-                      disabled={busy}
-                      onChange={(e) => {
-                        const reason = e.target.value;
-                        R(reason);
-                        window.learning.draft({ answer, reason, confidence });
-                      }}
-                      placeholder="Aklından geçenleri yaz…"
-                    />
-                  </label>
-                  <label>
-                    Eminlik · %{confidence}
-                    <input
-                      type="range"
-                      value={confidence}
-                      disabled={busy}
-                      onChange={(e) => {
-                        const confidence = +e.target.value;
-                        C(confidence);
-                        window.learning.draft({ answer, reason, confidence });
-                      }}
-                    />
-                  </label>
-                  <button disabled={busy || !answer.trim()} className="primary">
-                    {phase === "predict" ? "Açıklamayı gör" : "Yanıtla →"}
-                  </button>
-                  {s.help &&
-                    (phase === "teach" || phase === "practice") &&
-                    s.nodes
-                      .filter((x) => n.requires.includes(x.id) && !x.recall)
-                      .map((x) => (
-                        <button
-                          key={x.id}
-                          type="button"
-                          className="aid"
-                          disabled={busy}
-                          onClick={() =>
-                            act(() =>
-                              transition(reviewPrerequisite(current, x.id)),
-                            )
-                          }
-                        >
-                          Ön koşulu çalış · {x.title}
-                        </button>
-                      ))}
-                  {phase === "practice" && s.support !== "example" && (
-                    <button
-                      type="button"
-                      className="aid"
-                      disabled={busy}
-                      onClick={() => act(() => save(requestHelp(current)))}
-                    >
-                      {s.help && s.support !== "source"
-                        ? "Çözümlü örneği göster"
-                        : "İpucu al"}
-                    </button>
-                  )}
-                  {phase === "practice" && !s.help && (
-                    <p>
-                      İpucu alırsan veya kaynağı açarsan çözümün yardımlı
-                      kaydedilir.
-                    </p>
-                  )}
-                  {independent ? (
-                    <button
-                      type="button"
-                      className="show-source"
-                      disabled={busy}
-                      onClick={() => act(() => save(openEvidence(current)))}
-                    >
-                      Kaynağı aç · Yardımlı çözüm
-                    </button>
-                  ) : (
-                    <details
-                      open={s.support === "source"}
-                      key={phase + s.index}
-                    >
-                      <summary>Kaynak bölümünü göster</summary>
-                      {n.quote}
-                    </details>
-                  )}
-                </form>
-              ) : (
-                <>
-                  <h2>{labels[phase]}</h2>
-                  {phase === "ready" ? (
-                    <p>
-                      Şimdi aynı konuları farklı sorularla dene. Önce kendi
-                      başına çöz, ihtiyacın olursa ipucu iste.
-                    </p>
-                  ) : (
-                    <p>
-                      Yanıtlarını ve kaynaklarını görmek için öğrenme yolundan
-                      bir konu seç.
-                    </p>
-                  )}
-                  {phase === "done" && (
-                    <ul className="results">
-                      {s.nodes.map((node, i) => {
-                        const last = s.attempts.findLast(
-                          (a) => a.id === node.id && a.phase === "practice",
-                        );
-                        return (
-                          <li key={node.id}>
-                            <div>
-                              <strong>{node.title}</strong>
-                              <em>
-                                {last?.help
-                                  ? "Yardımla çözüldü"
-                                  : states[node.status]}
-                              </em>
-                            </div>
-                            {canRetry(s, i) && (
-                              <button
-                                disabled={busy}
-                                onClick={() =>
-                                  act(async () => {
-                                    await save(retry(s, i));
-                                    restoreDraft(null);
-                                  })
-                                }
-                              >
-                                Yeni soruyla dene
-                              </button>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                  {phase === "ready" ? (
-                    <button
-                      className="primary"
-                      disabled={busy}
-                      onClick={() => act(() => save(submit(s, "", 0, "")))}
-                    >
-                      Yeni sorularla çalış →
-                    </button>
-                  ) : (
-                    <button className="primary" onClick={() => U(true)}>
-                      Yeni hedef seç
-                    </button>
-                  )}
-                </>
-              )}
-            </section>
-          </main>
+          <SessionView
+            s={s}
+            n={n}
+            question={question}
+            independent={independent}
+            busy={busy}
+            model={model}
+            ready={ready}
+            answer={answer}
+            reason={reason}
+            confidence={confidence}
+            setAnswer={(v) => draft({ answer: v })}
+            setReason={(v) => draft({ reason: v })}
+            setConfidence={(v) => draft({ confidence: v })}
+            submitAnswer={() =>
+              act(async () => {
+                await transition(submit(s, answer, confidence, reason));
+              })
+            }
+            returnToQuestion={() => act(() => transition(returnToQuestion(s)))}
+            reviewPrerequisite={(id) =>
+              act(() => transition(reviewPrerequisite(current, id)))
+            }
+            requestHelp={() => act(() => save(requestHelp(current)))}
+            openEvidence={() => act(() => save(openEvidence(current)))}
+            askFeedback={(last) =>
+              act(async () => {
+                const feedback = await window.learning.feedback(model, {
+                  quote: n.quote,
+                  question: question!,
+                  answer: last.answer,
+                  reason: last.reason,
+                });
+                await save({
+                  ...current!,
+                  attempts: [...s.attempts.slice(0, -1), { ...last, feedback }],
+                });
+              })
+            }
+            canRetry={(i) => canRetry(s, i)}
+            retry={(i) =>
+              act(async () => {
+                await save(retry(s, i));
+                restoreDraft(null);
+              })
+            }
+            next={() => act(() => save(submit(s, "", 0, "")))}
+            newGoal={() => U(true)}
+            openTopic={openTopic}
+            showExample={demos.some(
+              (d) =>
+                d.text === s.source &&
+                d.nodes.some((x) => x.id === n.id && x.quote === n.quote),
+            )}
+            exampleId={
+              s.source === analysisMaterial && n.id === "py.lookup"
+                ? "sales.lookup"
+                : n.id
+            }
+            choose={(id) => void act(() => chooseModel(id))}
+            settings={() => showSettings("models")}
+            ask={ask}
+            lead={lead}
+            palette={() => setPalette(true)}
+            panelOpen={panelOpen}
+            togglePanel={togglePanel}
+            pinned={pinned}
+            panel={
+              panelOpen && (
+                <RightPanel
+                  s={s}
+                  n={n}
+                  independent={independent}
+                  model={model}
+                  ready={ready}
+                  tab={layout.panelTab}
+                  setTab={(t) => setLayout({ panelTab: t })}
+                  width={layout.panelWidth}
+                  setWidth={(w) =>
+                    setLayout({
+                      panelWidth: Math.round(Math.min(560, Math.max(280, w))),
+                    })
+                  }
+                  pinned={pinned}
+                  canPin={canPin}
+                  toggleMode={() =>
+                    setLayout({
+                      panelMode: pinned ? "floating" : "pinned",
+                    })
+                  }
+                  close={togglePanel}
+                  openTopic={openTopic}
+                  passage={passage}
+                  setPassage={setPassage}
+                  fallback={question ?? n.explanation}
+                  messages={chats[chatKey] ?? []}
+                  push={pushMessage}
+                  focusKey={focusKey}
+                />
+              )
+            }
+          />
         ))
       )}
-    </>
+    </div>
   );
 }
