@@ -72,6 +72,61 @@ export function resume(s, index) {
     history: archive(s).filter((h) => h.ordinal !== ordinal),
   };
 }
+function prepareDiagnostic(node, goal, history) {
+  const topic = { ...node, status: "gray", priorGoal: undefined };
+  delete topic.repeatedMeasure;
+  if (node.recall) return topic;
+  const normalized = (text) =>
+    text.normalize("NFC").trim().replace(/\s+/gu, " ");
+  const seen = new Set();
+  let prior;
+  for (const course of history) {
+    for (const other of course.nodes) {
+      if (
+        other.recall ||
+        other.title !== node.title ||
+        other.quote !== node.quote
+      )
+        continue;
+      const prompts = {
+        measure: other.measure,
+        predict: other.predict,
+        teach: other.question,
+        practice: other.practice,
+      };
+      for (const attempt of course.attempts) {
+        if (attempt.id !== other.id) continue;
+        const prompt = attempt.prompt ?? prompts[attempt.phase];
+        if (prompt) seen.add(normalized(prompt));
+        if (
+          course.goal !== goal &&
+          attempt.phase === "practice" &&
+          attempt.correct &&
+          attempt.help === false
+        )
+          prior = course.goal;
+      }
+    }
+  }
+  if (!prior) return topic;
+  if (seen.has(normalized(node.measure))) {
+    const reserved = [node.question, node.practice, node.predict].map(
+      normalized,
+    );
+    const fresh = node.alternatives?.find(
+      ({ text }) =>
+        !seen.has(normalized(text)) && !reserved.includes(normalized(text)),
+    );
+    if (!fresh) return { ...topic, repeatedMeasure: true };
+    topic.measure = fresh.text;
+    topic.measureKey = fresh.answer;
+    topic.alternatives = node.alternatives.filter(
+      ({ text }) => normalized(text) !== normalized(fresh.text),
+    );
+  }
+  topic.priorGoal = prior;
+  return topic;
+}
 export function start(goal, source, nodes, model, old) {
   if (
     !goal.trim() ||
@@ -85,28 +140,7 @@ export function start(goal, source, nodes, model, old) {
     ordinal: history.length,
     goal,
     source,
-    nodes: nodes.map((n) => {
-      const prior = history.findLast(
-        (course) =>
-          course.goal !== goal &&
-          course.nodes.some(
-            (x) =>
-              !x.recall &&
-              !n.recall &&
-              x.title === n.title &&
-              x.quote === n.quote &&
-              x.measure !== n.measure &&
-              course.attempts.some(
-                (a) =>
-                  a.id === x.id &&
-                  a.phase === "practice" &&
-                  a.correct &&
-                  !a.help,
-              ),
-          ),
-      );
-      return { ...n, status: "gray", priorGoal: prior?.goal };
-    }),
+    nodes: nodes.map((n) => prepareDiagnostic(n, goal, history)),
     model,
     history,
     phase: "measure",
@@ -188,7 +222,11 @@ export function submit(prev, answer, confidence, reason) {
   if (phase === "measure") {
     const uncertain = practiceSupport(false, confidence, reason) === "example";
     n.status =
-      correct && !uncertain ? (n.recall ? "recalled" : "green") : "yellow";
+      correct && !uncertain && !n.repeatedMeasure
+        ? n.recall
+          ? "recalled"
+          : "green"
+        : "yellow";
     if (++s.index < nodes.length) return s;
   } else if (!correct) {
     s.support =
