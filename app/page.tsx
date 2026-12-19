@@ -1,7 +1,14 @@
 "use client";
 import { graph, identity } from "./graph.mjs";
 import { useState, useEffect } from "react";
-import { lesson, material, start, submit, requestHelp } from "./flow.mjs";
+import {
+  lesson,
+  material,
+  start,
+  submit,
+  resume,
+  requestHelp,
+} from "./flow.mjs";
 import { analysisLesson, analysisMaterial } from "./analysis.mjs";
 const demos = [
   { name: "Python listelerini okumak", text: material, nodes: lesson },
@@ -28,6 +35,10 @@ type Attempt = {
   time: number;
 };
 type Course = {
+  ordinal?: number;
+  phase?: string;
+  index?: number;
+  draft?: { answer: string; reason: string; confidence: number };
   goal: string;
   source: string;
   nodes: Topic[];
@@ -46,6 +57,7 @@ declare global {
     learning: {
       readiness(): Promise<Record<string, boolean>>;
       load(): Promise<Session | null>;
+      draft(draft: Course["draft"]): void;
       save(s: Session): Promise<void>;
       generate(m: string, g: string, t: string): Promise<Topic[]>;
     };
@@ -88,7 +100,9 @@ function KnowledgeMap({
   select: (x: Topic | null) => void;
 }) {
   const [query, search] = useState("");
-  const courses = [...session.history, session];
+  const courses = [...session.history, session].sort(
+    (a, b) => (a.ordinal ?? 0) - (b.ordinal ?? 0),
+  );
   const concepts: Concept[] = graph(courses);
   const current = concepts.find((x) => identity(x.topic) === identity(focus))!;
   const filtered = concepts.filter((c) =>
@@ -233,6 +247,12 @@ export default function Home() {
     [answer, A] = useState(""),
     [reason, R] = useState(""),
     [confidence, C] = useState(50);
+  function restoreDraft(x: Session | null) {
+    A(x?.draft?.answer ?? "");
+    R(x?.draft?.reason ?? "");
+    C(x?.draft?.confidence ?? 50);
+  }
+  const current = s ? { ...s, draft: { answer, reason, confidence } } : null;
   async function refresh() {
     setReady(null);
     try {
@@ -247,6 +267,7 @@ export default function Home() {
       .load()
       .then((x) => {
         set(x);
+        restoreDraft(x);
         M(x?.model || "Yerel");
       })
       .catch((e) => E(e.message))
@@ -295,7 +316,10 @@ export default function Home() {
           onChange={(e) => {
             const v = e.target.value;
             M(v);
-            if (s) act(() => save({ ...s, model: v }));
+            if (s)
+              act(() =>
+                save({ ...s, draft: { answer, reason, confidence }, model: v }),
+              );
           }}
         >
           {["Yerel", "Codex", "Claude", "Ollama", "Apple"].map((x) => (
@@ -424,7 +448,7 @@ export default function Home() {
                   const nodes = local
                     ? demos[demo].nodes
                     : await window.learning.generate(model, g, t);
-                  await save(start(g, t, nodes, model, s) as Session);
+                  await save(start(g, t, nodes, model, current) as Session);
                   U(false);
                   F(null);
                   A("");
@@ -477,8 +501,35 @@ export default function Home() {
                 {s.attempts.length} kayıt · {s.history.length + 1} ders
               </p>
               {s.history.map((h, i) => (
-                <details key={i}>
-                  <summary>{h.goal}</summary>
+                <details key={h.ordinal ?? i} className="previous">
+                  <summary>
+                    {(h.ordinal ?? i) + 1} · {h.goal}
+                  </summary>
+                  {h.phase && h.index !== undefined && h.nodes[h.index] ? (
+                    <>
+                      <p>
+                        {labels[h.phase]} · {h.nodes[h.index].title}
+                      </p>
+                      <button
+                        className="resume"
+                        disabled={busy}
+                        onClick={() =>
+                          act(async () => {
+                            const next = resume(current, i) as Session;
+                            await save(next);
+                            restoreDraft(next);
+                            F(null);
+                          })
+                        }
+                      >
+                        {h.phase === "done"
+                          ? "Özeti aç"
+                          : "Kaldığım yerden devam et"}
+                      </button>
+                    </>
+                  ) : (
+                    <p>Eski kayıt · Yalnızca geçmiş</p>
+                  )}
                   {h.nodes.map((x) => (
                     <button key={x.id} onClick={() => F(x)}>
                       {x.title}
@@ -539,14 +590,24 @@ export default function Home() {
                     aria-label="Yanıt"
                     placeholder="Kısa yanıtın"
                     value={answer}
-                    onChange={(e) => A(e.target.value)}
+                    disabled={busy}
+                    onChange={(e) => {
+                      const answer = e.target.value;
+                      A(answer);
+                      window.learning.draft({ answer, reason, confidence });
+                    }}
                   />
                   <label>
                     Nasıl düşündün?
                     <textarea
                       rows={2}
                       value={reason}
-                      onChange={(e) => R(e.target.value)}
+                      disabled={busy}
+                      onChange={(e) => {
+                        const reason = e.target.value;
+                        R(reason);
+                        window.learning.draft({ answer, reason, confidence });
+                      }}
                       placeholder="Aklından geçenleri yaz…"
                     />
                   </label>
@@ -555,7 +616,12 @@ export default function Home() {
                     <input
                       type="range"
                       value={confidence}
-                      onChange={(e) => C(+e.target.value)}
+                      disabled={busy}
+                      onChange={(e) => {
+                        const confidence = +e.target.value;
+                        C(confidence);
+                        window.learning.draft({ answer, reason, confidence });
+                      }}
                     />
                   </label>
                   <button disabled={busy || !answer.trim()} className="primary">
@@ -566,7 +632,7 @@ export default function Home() {
                       type="button"
                       className="aid"
                       disabled={busy}
-                      onClick={() => act(() => save(requestHelp(s)))}
+                      onClick={() => act(() => save(requestHelp(current)))}
                     >
                       {s.help ? "Çözümlü örneği göster" : "İpucu al"}
                     </button>

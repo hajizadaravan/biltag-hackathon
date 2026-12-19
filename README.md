@@ -12,7 +12,7 @@ Yerel seçimi hazır türk dilində Python dərsidir. İlk suala 0, ikinciyə 8 
 
 ## Məhdudiyyətlər
 
-Şəxsi məlumatlar ~/Documents/Learning/Mac altında açıq JSON formatındadır. Documents buludla sinxronlaşdırıla bilər. Yeni hədəfə keçəndə əvvəlki dərsin sübutları qalır, həmin sessiyaya yenidən daxil olmaq hələ mümkün deyil. Eyni başlıq və eyni sitat olan dərslər birlikdə göstərilir. Semantik uyğunluq yoxlanmır.
+Şəxsi məlumatlar ~/Documents/Learning/Mac altında açıq JSON formatındadır. Documents buludla sinxronlaşdırıla bilər. Hədəf dəyişəndə cari sual, qaralama, əminlik, əsaslandırma və kömək vəziyyəti saxlanılır. Əvvəlki dərsin adını açıb “Kaldığım yerden devam et” seç. Pəncərəni normal bağlayanda qaralama diskə yazılır. Məcburi bağlanmada son dəyişikliklər itə bilər. Əvvəlki versiyalarda dayanma nöqtəsi saxlanmamış arxivlər yalnız oxunur. Eyni başlıq və eyni sitat olan dərslər birlikdə göstərilir. Semantik uyğunluq yoxlanmır.
 
 Claude və Ollama üçün yerli quraşdırma tələb olunur. Tətbiq Claude hesabının açıq olub-olmadığını və Ollama-da lokal modelin mövcudluğunu yoxlayır. Hesaba giriş istifadəyə qalan limiti göstərmir. Claude limitə çatanda xidmətin verdiyi yenilənmə saatı göstərilir. Codex bu CLI versiyasında deaktivdir. Model seçimi növbəti dərsin yaradılmasına təsir edir. Cari dərs sabitdir. Cavab açarı ilə dəqiq müqayisə aparılır. Əminlik və əsaslandırma saxlanılır, hələ çətinliyi dəyişmir.
 

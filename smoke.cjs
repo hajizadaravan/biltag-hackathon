@@ -95,6 +95,38 @@ async function answer(t) {
   await click("Bilgi haritam ↗");
   await click("← Oturuma dön");
   assert.equal(await p.getByLabel("Yanıt", { exact: true }).inputValue(), "57");
+  await p.locator("form textarea").fill("İlk gün daha yüksek");
+  await p.locator("input[type=range]").press("End");
+  await click("+ Yeni hedef");
+  await p.getByLabel("Örnek hedef").selectOption("0");
+  await click("Derse başla →");
+  await p.getByText("İlk öğenin indeksi kaçtır?").waitFor();
+  await app.close();
+  await launch();
+  await p
+    .locator(".previous summary")
+    .filter({ hasText: "Satış verilerini" })
+    .click();
+  await click("Kaldığım yerden devam et");
+  await p.getByText(/Farkı bulurken/).waitFor();
+  assert.equal(await p.getByLabel("Yanıt", { exact: true }).inputValue(), "57");
+  assert.equal(
+    await p.locator("form textarea").inputValue(),
+    "İlk gün daha yüksek",
+  );
+  assert.equal(await p.locator("input[type=range]").inputValue(), "100");
+  assert.equal(await p.locator(".previous").count(), 2);
+  await answer("57");
+  await p.getByText(/Bir gün 57/).waitFor();
+  await app.close();
+  await launch();
+  await p.getByText(/Bir gün 57/).waitFor();
+  assert.equal(await p.getByLabel("Yanıt", { exact: true }).inputValue(), "");
+  await p.getByLabel("Yanıt", { exact: true }).fill("28");
+  await app.close();
+  await launch();
+  await p.getByText(/Bir gün 57/).waitFor();
+  assert.equal(await p.getByLabel("Yanıt", { exact: true }).inputValue(), "28");
   console.log("PASS", root);
 })()
   .catch(async (e) => {

@@ -14,7 +14,14 @@ ipcMain.handle("readiness", async () => {
   return { ...providers, Apple };
 });
 ipcMain.handle("load", () => store.load());
-ipcMain.handle("save", (_, s) => store.save(s));
+let pendingDraft;
+ipcMain.on("draft", (_, draft) => {
+  pendingDraft = draft;
+});
+ipcMain.handle("save", (_, s) => {
+  store.save(s);
+  pendingDraft = undefined;
+});
 ipcMain.handle("generate", (_, model, goal, source) =>
   require("./generate.cjs").generate(model, goal, source),
 );
@@ -34,6 +41,22 @@ app.whenReady().then(() => {
   });
   w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   w.webContents.on("will-navigate", (e) => e.preventDefault());
+  w.on("close", (event) => {
+    if (!pendingDraft) return;
+    try {
+      const state = store.load();
+      if (state) store.save({ ...state, draft: pendingDraft });
+      pendingDraft = undefined;
+    } catch {
+      const choice = require("electron").dialog.showMessageBoxSync(w, {
+        type: "warning",
+        message: "Taslak kaydedilemedi.",
+        buttons: ["Derse dön", "Kaydetmeden kapat"],
+        cancelId: 0,
+      });
+      if (choice !== 1) event.preventDefault();
+    }
+  });
   w.loadFile(path.join(__dirname, "../out/index.html"));
 });
 app.on("window-all-closed", () => app.quit());
