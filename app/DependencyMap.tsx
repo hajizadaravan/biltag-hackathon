@@ -6,6 +6,7 @@ import {
   nodeHeight,
   nodeWidth,
 } from "./dependency-layout.mjs";
+import { Icon } from "./workspace";
 import "./dependency.css";
 
 type MapTopic = { title: string; status: string };
@@ -15,7 +16,7 @@ type MapConcept<Topic> = {
   outgoing: number[];
 };
 
-const statuses = {
+export const statuses = {
   gray: "Bekliyor",
   recalled: "Hatırlandı",
   blue: "Öğreniliyor",
@@ -28,82 +29,156 @@ type Status = keyof typeof statuses;
 const minZoom = 50;
 const maxZoom = 200;
 const zoomStep = 25;
+const hues = 6;
+
+export type Place = { x: number; y: number; width: number; height: number };
 
 export function DependencyMap<Topic extends MapTopic>({
   concepts,
   current,
   select,
+  clusters,
+  muted,
+  initialZoom = 100,
+  title = "Kavram ağı",
+  onPlace,
 }: {
   concepts: MapConcept<Topic>[];
-  current: MapConcept<Topic>;
+  current?: MapConcept<Topic>;
   select: (topic: Topic) => void;
+  clusters?: { of: number[]; labels: string[] };
+  muted?: Set<number>;
+  initialZoom?: number;
+  title?: string;
+  onPlace?: (place: Place | null) => void;
 }) {
   const layout = useMemo(() => layoutDependencies(concepts), [concepts]);
-  const selected = concepts.indexOf(current);
-  const [zoom, setZoom] = useState(100);
+  const selected = current ? concepts.indexOf(current) : -1;
+  const [zoom, setZoom] = useState(initialZoom);
   const viewport = useRef<HTMLDivElement>(null);
   const id = useId();
   const scale = zoom / 100;
+  const level = zoom <= 75 ? "far" : "near";
+
+  const hulls = useMemo(() => {
+    if (!clusters) return [];
+    const boxes = new Map<number, number[]>();
+    concepts.forEach((_, i) => {
+      const c = clusters.of[i];
+      const n = layout.nodes[i];
+      if (c === undefined || !n) return;
+      const b = boxes.get(c);
+      if (!b) boxes.set(c, [n.x, n.y, n.x + nodeWidth, n.y + nodeHeight]);
+      else {
+        b[0] = Math.min(b[0], n.x);
+        b[1] = Math.min(b[1], n.y);
+        b[2] = Math.max(b[2], n.x + nodeWidth);
+        b[3] = Math.max(b[3], n.y + nodeHeight);
+      }
+    });
+    return [...boxes].map(([c, [x1, y1, x2, y2]]) => ({
+      c,
+      x: x1 - 12,
+      y: y1 - 12,
+      width: x2 - x1 + 24,
+      height: y2 - y1 + 24,
+    }));
+  }, [clusters, concepts, layout]);
 
   useEffect(() => {
     const area = viewport.current;
-    const position = layout.nodes[selected];
-    if (!area || !position) return;
-    const left = position.x * scale;
-    const top = position.y * scale;
-    const right = left + nodeWidth * scale;
-    const bottom = top + nodeHeight * scale;
-    if (left < area.scrollLeft || right > area.scrollLeft + area.clientWidth) {
-      area.scrollLeft = (left + right - area.clientWidth) / 2;
-    }
-    if (top < area.scrollTop || bottom > area.scrollTop + area.clientHeight) {
-      area.scrollTop = (top + bottom - area.clientHeight) / 2;
-    }
+    const node = area?.querySelector<HTMLElement>(
+      '.dependency-node[aria-pressed="true"]',
+    );
+    if (!area || !node) return;
+    const a = area.getBoundingClientRect();
+    const r = node.getBoundingClientRect();
+    const style = getComputedStyle(area);
+    const left = a.left + parseFloat(style.paddingLeft);
+    const right = a.right - parseFloat(style.paddingRight);
+    if (r.left < left || r.right > right)
+      area.scrollLeft += (r.left + r.right) / 2 - (left + right) / 2;
+    if (r.top < a.top || r.bottom > a.bottom)
+      area.scrollTop += (r.top + r.bottom) / 2 - (a.top + a.bottom) / 2;
   }, [layout, scale, selected]);
 
+  useEffect(() => {
+    const area = viewport.current;
+    if (!onPlace || !area) return;
+    let frame = 0;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const node = area.querySelector<HTMLElement>(
+          '.dependency-node[aria-pressed="true"]',
+        );
+        if (!node) return onPlace(null);
+        const a = area.getBoundingClientRect();
+        const r = node.getBoundingClientRect();
+        onPlace({
+          x: r.left - a.left,
+          y: r.top - a.top,
+          width: r.width,
+          height: r.height,
+        });
+      });
+    };
+    measure();
+    area.addEventListener("scroll", measure, { passive: true });
+    const observer = new ResizeObserver(measure);
+    observer.observe(area);
+    return () => {
+      cancelAnimationFrame(frame);
+      area.removeEventListener("scroll", measure);
+      observer.disconnect();
+    };
+  }, [onPlace, layout, scale, selected]);
+
   return (
-    <section className="dependency-map" aria-labelledby={`${id}-title`}>
-      <header className="dependency-heading">
-        <div>
-          <h3 id={`${id}-title`}>Kavram ağı</h3>
-          <p>
-            {concepts.length} kavram · {layout.edges.length} ön koşul bağlantısı
-          </p>
-        </div>
-        <div
-          className="dependency-zoom"
-          role="group"
-          aria-label="Harita yakınlaştırma"
+    <section
+      className="dependency-map"
+      data-level={level}
+      aria-labelledby={`${id}-title`}
+    >
+      <h3 id={`${id}-title`} className="visually-hidden">
+        {title}
+      </h3>
+      <div
+        className="dependency-zoom"
+        role="group"
+        aria-label="Harita yakınlaştırma"
+      >
+        <button
+          type="button"
+          disabled={zoom <= minZoom}
+          onClick={() =>
+            setZoom((value) => Math.max(minZoom, value - zoomStep))
+          }
+          aria-label="Uzaklaştır"
+          title="Uzaklaştır"
         >
-          <button
-            type="button"
-            disabled={zoom <= minZoom}
-            onClick={() =>
-              setZoom((value) => Math.max(minZoom, value - zoomStep))
-            }
-            aria-label="Uzaklaştır"
-          >
-            −
-          </button>
-          <button
-            type="button"
-            onClick={() => setZoom(100)}
-            aria-label={`Yakınlaştırma yüzde ${zoom}. Yüzde 100'e dön`}
-          >
-            %{zoom}
-          </button>
-          <button
-            type="button"
-            disabled={zoom >= maxZoom}
-            onClick={() =>
-              setZoom((value) => Math.min(maxZoom, value + zoomStep))
-            }
-            aria-label="Yakınlaştır"
-          >
-            +
-          </button>
-        </div>
-      </header>
+          <Icon name="minus" size={14} />
+        </button>
+        <button
+          type="button"
+          className="zoom-value"
+          onClick={() => setZoom(100)}
+          aria-label={`Yakınlaştırma yüzde ${zoom}. Yüzde 100'e dön`}
+        >
+          %{zoom}
+        </button>
+        <button
+          type="button"
+          disabled={zoom >= maxZoom}
+          onClick={() =>
+            setZoom((value) => Math.min(maxZoom, value + zoomStep))
+          }
+          aria-label="Yakınlaştır"
+          title="Yakınlaştır"
+        >
+          <Icon name="plus" size={14} />
+        </button>
+      </div>
       <div
         ref={viewport}
         className="dependency-viewport"
@@ -123,6 +198,24 @@ export function DependencyMap<Topic extends MapTopic>({
               transform: `scale(${scale})`,
             }}
           >
+            {hulls.map((h) => (
+              <div
+                key={h.c}
+                className="dependency-cluster"
+                data-hue={h.c % hues}
+                style={{
+                  left: h.x,
+                  top: h.y,
+                  width: h.width,
+                  height: h.height,
+                }}
+                aria-hidden="true"
+              >
+                <span style={{ fontSize: 11 / scale }}>
+                  {clusters!.labels[h.c]}
+                </span>
+              </div>
+            ))}
             <svg
               className="dependency-edges"
               width={layout.width}
@@ -159,6 +252,7 @@ export function DependencyMap<Topic extends MapTopic>({
               const status: Status = Object.hasOwn(statuses, topic.status)
                 ? (topic.status as Status)
                 : "gray";
+              const dim = !!muted?.has(i);
               return (
                 <button
                   key={i}
@@ -167,6 +261,12 @@ export function DependencyMap<Topic extends MapTopic>({
                   aria-pressed={i === selected}
                   aria-label={`${topic.title} · ${statuses[status]}`}
                   title={topic.title}
+                  data-dim={dim || undefined}
+                  data-hue={
+                    clusters?.of[i] !== undefined
+                      ? clusters.of[i] % hues
+                      : undefined
+                  }
                   onClick={() => select(topic)}
                   style={{
                     left: layout.nodes[i].x,
@@ -180,25 +280,33 @@ export function DependencyMap<Topic extends MapTopic>({
                     data-status={status}
                     aria-hidden="true"
                   />
-                  <span>{topic.title}</span>
+                  <span className="dependency-text">
+                    <span className="dependency-title">{topic.title}</span>
+                    <small>{statuses[status]}</small>
+                  </span>
                 </button>
               );
             })}
           </div>
         </div>
       </div>
-      <ul className="dependency-legend" aria-label="Kavram durumları">
-        {Object.entries(statuses).map(([status, label]) => (
-          <li key={status}>
-            <span
-              className="dependency-dot"
-              data-status={status}
-              aria-hidden="true"
-            />
-            {label}
-          </li>
-        ))}
-      </ul>
     </section>
+  );
+}
+
+export function Legend() {
+  return (
+    <ul className="dependency-legend" aria-label="Kavram durumları">
+      {Object.entries(statuses).map(([status, label]) => (
+        <li key={status}>
+          <span
+            className="dependency-dot"
+            data-status={status}
+            aria-hidden="true"
+          />
+          {label}
+        </li>
+      ))}
+    </ul>
   );
 }
