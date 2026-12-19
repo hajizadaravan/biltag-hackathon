@@ -1,5 +1,8 @@
 const { app, BrowserWindow, ipcMain } = require("electron");
 const path = require("node:path");
+// Tests and the demo pass their own data folder; keep window settings there too.
+if (process.env.LEARNING_ROOT)
+  app.setPath("userData", path.join(process.env.LEARNING_ROOT, "app-data"));
 process.env.PATH +=
   ":/opt/homebrew/bin:/usr/local/bin:" + app.getPath("home") + "/.local/bin";
 const store = require("./store.cjs").createStore(
@@ -63,7 +66,10 @@ app.whenReady().then(() => {
     height: 830,
     minWidth: 760,
     minHeight: 600,
-    backgroundColor: "#f6f5ef",
+    title: "Learning",
+    titleBarStyle: "hiddenInset",
+    trafficLightPosition: { x: 20, y: 22 },
+    backgroundColor: "#141414",
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       sandbox: true,
@@ -72,6 +78,17 @@ app.whenReady().then(() => {
     },
   });
   w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  // Traffic lights hide in full screen, so the toolbar can use that space.
+  const fullScreen = (on) =>
+    w.webContents
+      .executeJavaScript(
+        on
+          ? "document.documentElement.dataset.fullscreen = ''"
+          : "delete document.documentElement.dataset.fullscreen",
+      )
+      .catch(() => {});
+  w.on("enter-full-screen", () => fullScreen(true));
+  w.on("leave-full-screen", () => fullScreen(false));
   w.webContents.on("will-navigate", (e) => e.preventDefault());
   w.on("close", (event) => {
     if (!pendingDraft) return;
@@ -94,4 +111,7 @@ app.whenReady().then(() => {
 app.on("window-all-closed", () => app.quit());
 ipcMain.handle("feedback", (_, model, data) =>
   require("./feedback.cjs").feedback(model, data),
+);
+ipcMain.handle("ask", (_, model, data) =>
+  require("./ask.cjs").ask(model, data),
 );

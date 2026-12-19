@@ -6,9 +6,25 @@ Apple Silicon üçün Electron, Next.js və TypeScript. Learning müvəqqəti ad
 
 Hazır tətbiq üçün `open dist/v1/mac-arm64/Learning.app` işlət. Mənbədən başlamaq üçün Node 26 ilə `npm ci`, Electron binary-si quraşdırılmayıbsa `node node_modules/electron/install.js`, sonra `npm run build` və `npm start` işlət. `npm test` məntiqi, `node smoke.cjs` müvəqqəti qovluqda real Electron pəncərəsini yoxlayır.
 
+## Pəncərə və qısayollar
+
+İlk açılışda tətbiq tünd kömür temasında başlayır. Ayarlar → Görünüş bölməsində on bir hazır tema, rəngləri əl ilə dəyişmək, temanı JSON kimi köçürmək və geri yükləmək, bir də “macOS’u izle” seçimi var. Okuma bölməsində dərs mətninin şrifti, ölçüsü (12–24), sütunun eni, başlıqlarda serif, sıx tarixçə və kodda liqaturalar dəyişir.
+
+Sol panel ana ekranı, yeni dərsi, yeni məşqi, axtarışı və dərsləri göstərir. Dərslər “Devam eden”, “Tamamlanan” və “Eski kayıtlar” qruplarına düşür. Ana ekranda bilik qrafı, altda yeni dərs kartı durur. Qrafı gizlədəndə yalnız saylar qalır.
+
+Dərsdə keçmiş suallar və cavablar yuxarıdan aşağı axır, cari sual aşağıdakı kartdadır. Mətni seçəndə “Sor” və “Alıntıla” çıxır. “Alıntıla” seçilən hissəni əsaslandırmaya əlavə edir. “Sor” sağ paneldə yan sual açır. Claude, Codex, OpenAI, OpenRouter və ya Ollama seçilibsə cavabı həmin model verir. Bulud modelində seçilən parça və sual həmin xidmətə gedir, panel bunu yazır. Yerel, Formül və Apple rejimlərində dərs mənbəyindən uyğun cümlələr göstərilir. Sərbəst məşqdə yan sual bağlıdır, yalnız “Alıntıla” qalır.
+
+Sağ paneldə Plan, Yan soru və Araçlar var. Eni kənarından çəkərək və ya ox düymələri ilə dəyişir, en yadda qalır. Geniş pəncərədə paneli sabitləmək və ya üzən etmək olar, dar pəncərədə panel dərsin üstündə açılır.
+
+⌘K keçid siyahısını, ⌘B sol paneli, ⌘J sağ paneli, ⌘, ayarları açır. Esc ən üstdəki təbəqəni bağlayır, xəritədə isə dərsə qaytarır. Nümunədəki seçimlərdə rəqəm düymələri variantı seçir, oxlar variantlar arasında gəzir.
+
+`node workspace-smoke.cjs` temaları, qısayolları, yan sualı, seçim menyusunu və 760 piksel endə sığmanı yoxlayır. `LEARNING_SCREENSHOTS=<qovluq>` əlavə etsən hər ekranın şəkli həmin qovluğa yazılır.
+
+Source Sans 3, JetBrains Mono və CMU Serif şriftləri tətbiqin içindədir. SIL OFL lisenziyaları `app/fonts` qovluğundadır.
+
 ## Demo
 
-Yerel seçimi hazır türk dilində Python dərsidir. İlk suala 0, ikinciyə 8 yaz. Proqnozdan sonra 12 yaz, nümunə görünəndə tətbiqi bağlayıb aç. Eyni suala 36 cavabını ver. Ayrıca məşqdə 0 və 32 yaz. Solda mövzuya basıb sitatı və cəhdləri aç.
+Yerel seçimi hazır türk dilində Python dərsidir. İlk suala 0, ikinciyə 8 yaz. Proqnozdan sonra 12 yaz, nümunə görünəndə tətbiqi bağlayıb aç. Eyni suala 36 cavabını ver. Ayrıca məşqdə 0 və 32 yaz. Başlıqdakı mövzu nöqtəsinə və ya Plan panelindəki mövzuya basıb sitatı və cəhdləri aç.
 
 ## Məhdudiyyətlər
 
@@ -34,7 +50,7 @@ Swift və FoundationModels tələb olunur. Apple Intelligence aktiv olmalıdır.
 
 ## Dərslərarası bilik xəritəsi
 
-Dərsdə “Bilgi haritam” düyməsini seç. Anlayış və ya hədəf adı ilə axtar. Seçilən anlayışın ilkin şərtlərinə və ondan asılı mövzulara keçmək üçün əlaqəli düymələrə bas. Dərsin adının altında həmin sessiyanın vəziyyəti, tam mənbədə işarələnmiş sitat və cəhdlər görünür. “Oturuma dön” yazdığın cavabı qoruyur.
+Plan panelində və ya ⌘K siyahısında “Bilgi haritam” seç. Anlayış və ya hədəf adı ilə axtar. Seçilən anlayışın ilkin şərtlərinə və ondan asılı mövzulara keçmək üçün əlaqəli düymələrə bas. Dərsin adının altında həmin sessiyanın vəziyyəti, tam mənbədə işarələnmiş sitat və cəhdlər görünür. “Oturuma dön” yazdığın cavabı qoruyur.
 
 Xəritə açılarkən yerli sessiyalardan qurulur. Eyni başlıq, eyni sitat və eyni məşq növü olan qeydlər bir anlayışda birləşir. Müxtəlif ifadələrlə yazılmış eyni fikir avtomatik tanınmır. Oxlar dərslərdə qeyd edilmiş ilkin şərtləri göstərir.
 
@@ -78,4 +94,4 @@ Dərsdə səhv cavabdan və ya məşqdə kömək aldıqdan sonra “Ön koşulu 
 
 Ollama ilə dərs yaradılarkən hazır olan mövzuların başlıqları qaralama kimi görünür. Dərs yalnız bütün cavab alındıqdan, struktur və sitatlar yoxlandıqdan sonra açılır. Digər modellər hazır cavabı birdəfəlik göstərir.
 
-Python və satış nümunələrində dərs zamanı indekslərə basıb nəticəni dəyişmək və iki satış rəqəmi arasındakı fərqi vurğulamaq olur. Bilik xəritəsində oxlar ilkin mövzudan ondan asılı mövzuya gedir. Rəng həmin anlayışın son cəhdi olan dərsdəki vəziyyətini göstərir. Düyünü seçəndə mənbə və hər dərsin cəhdləri aşağıda açılır. Böyütmə düymələri görünüşü dəyişir. Klaviatura ilə keçid üçün Tab və Enter istifadə et.
+Python və satış nümunələrində dərs zamanı indekslərə basıb nəticəni dəyişmək və iki satış rəqəmi arasındakı fərqi vurğulamaq olur. Bilik xəritəsində oxlar ilkin mövzudan ondan asılı mövzuya gedir. Rəng həmin anlayışın son cəhdi olan dərsdəki vəziyyətini göstərir. Düyünü seçəndə yanında mənbə və hər dərsin cəhdləri olan kart açılır. Dar pəncərədə kart aşağıda görünür. “Liste” görünüşü anlayışları dərslər üzrə qovluqlarda, ox sayları ilə göstərir. Böyütmə düymələri görünüşü dəyişir. Klaviatura ilə keçid üçün Tab və Enter istifadə et.

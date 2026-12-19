@@ -56,10 +56,8 @@ async function answer(t) {
   const check = p.getByLabel("Yanıt", { exact: true });
   await check.fill("8");
   await check.press("Enter");
-  await p
-    .getByText(/12, 24, 36, 48/)
-    .first()
-    .waitFor();
+  // Past questions stay in the reading flow, so wait for the question card.
+  await p.locator("form h2", { hasText: /12, 24, 36, 48/ }).waitFor();
   assert.equal(await check.inputValue(), "3");
   assert.equal(
     await p.locator("form textarea").inputValue(),
