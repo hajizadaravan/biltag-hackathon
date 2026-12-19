@@ -8,6 +8,8 @@ import {
   submit,
   resume,
   requestHelp,
+  reviewPrerequisite,
+  returnToQuestion,
   canRetry,
   retry,
 } from "./flow.mjs";
@@ -51,6 +53,7 @@ type Course = {
 };
 type Session = Course & {
   singlePractice?: boolean;
+  returnPoint?: { index: number };
   model: string;
   phase: string;
   index: number;
@@ -91,6 +94,7 @@ const aids: Record<string, string> = {
   reflect: "Gerekçeyi gözden geçirme",
 };
 const labels: Record<string, string> = {
+  review: "Ön koşul tekrarı",
   measure: "Ön değerlendirme",
   predict: "Tahmin",
   teach: "Uygulama",
@@ -355,6 +359,10 @@ export default function Home() {
     await window.learning.save(x);
     set(x);
   }
+  async function transition(next: Session) {
+    await save(next);
+    restoreDraft(next);
+  }
   async function act(f: () => Promise<void>) {
     B(true);
     E("");
@@ -388,6 +396,7 @@ export default function Home() {
         measure: n.measure,
         predict: n.predict,
         teach: n.question,
+        review: n.question,
         practice: n.practice,
       } as Record<string, string>
     )[phase];
@@ -767,7 +776,7 @@ export default function Home() {
             </aside>
             <section>
               <small>
-                {s.singlePractice
+                {s.singlePractice && phase !== "review"
                   ? "Yeni soru"
                   : n.recall && phase === "practice"
                     ? "Hatırlama çalışması"
@@ -784,13 +793,29 @@ export default function Home() {
                     e.preventDefault();
                     if (!answer.trim() || busy) return;
                     act(async () => {
-                      await save(submit(s, answer, confidence, reason));
-                      A("");
-                      R("");
-                      C(50);
+                      await transition(submit(s, answer, confidence, reason));
                     });
                   }}
                 >
+                  {phase === "review" && s.returnPoint && (
+                    <div>
+                      <p>
+                        “{s.nodes[s.returnPoint.index].title}” sorusuna dönmeden
+                        önce {n.title} konusunu kontrol edelim.
+                      </p>
+                      <p>{n.explanation}</p>
+                      <button
+                        type="button"
+                        className="aid"
+                        disabled={busy}
+                        onClick={() =>
+                          act(() => transition(returnToQuestion(s)))
+                        }
+                      >
+                        Asıl soruya dön
+                      </button>
+                    </div>
+                  )}
                   {phase === "predict" && n.repeatedMeasure && (
                     <p>
                       Bu soruyu daha önce gördün. Şimdi konuyu uygulayarak
@@ -934,6 +959,25 @@ export default function Home() {
                   <button disabled={busy || !answer.trim()} className="primary">
                     {phase === "predict" ? "Açıklamayı gör" : "Yanıtla →"}
                   </button>
+                  {s.help &&
+                    (phase === "teach" || phase === "practice") &&
+                    s.nodes
+                      .filter((x) => n.requires.includes(x.id) && !x.recall)
+                      .map((x) => (
+                        <button
+                          key={x.id}
+                          type="button"
+                          className="aid"
+                          disabled={busy}
+                          onClick={() =>
+                            act(() =>
+                              transition(reviewPrerequisite(current, x.id)),
+                            )
+                          }
+                        >
+                          Ön koşulu çalış · {x.title}
+                        </button>
+                      ))}
                   {phase === "practice" && s.support !== "example" && (
                     <button
                       type="button"
