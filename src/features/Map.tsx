@@ -58,130 +58,67 @@ export const states = {
 export function Status({ state, compact = false }: { state: State; compact?: boolean }) {
   return (
     <span className={s.status} data-state={state} title={states[state]}>
-      <b aria-hidden="true">
-        {{ new: '○', retry: '↻', mixed: '◐', practice: '!', mastered: '✓' }[state]}
-      </b>
+      <b aria-hidden="true" />
       <span className={compact ? s.sr : undefined}>{states[state]}</span>
     </span>
   )
 }
-const branches = [
-  [
-    [300, 259],
-    [258, 217],
-    [253, 153],
-    [186, 135],
-    [130, 169],
-  ],
-  [
-    [300, 259],
-    [341, 202],
-    [351, 139],
-    [418, 77],
-    [450, 120],
-  ],
-  [
-    [300, 259],
-    [373, 288],
-    [422, 269],
-    [479, 319],
-    [398, 369],
-  ],
-]
-const stars = Array.from({ length: 480 }, (_, i) => [
-  300 + 470 * Math.sin(i * 47.182) * Math.cos(i * 13.91),
-  260 + 454 * Math.sin(i * 97.31) * Math.sin(i * 3.56),
-])
-export function Map({
-  snapshot,
-  onSelect,
-  intro = true,
-  active,
-  changed,
-}: {
-  snapshot?: Snapshot
-  onSelect: (s: Skill) => void
-  intro?: boolean
-  active?: Skill
-  changed?: Skill
-}) {
+type MapProps = {
+  snapshot: Snapshot
+  onSelect: (skill: Skill) => void
+  intro: boolean
+}
+
+export function Map({ snapshot, onSelect, intro }: MapProps) {
+  const active = snapshot.current.skill
+  const [cursor, setCursor] = React.useState(active)
+  const nodes = React.useRef<Array<HTMLButtonElement | null>>([])
+
+  function move(event: React.KeyboardEvent, index: number) {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
+    if (!step) return
+    event.preventDefault()
+    nodes.current[index + step]?.focus()
+  }
+
   return (
-    <div className={s.sky} data-intro={intro}>
-      <svg className={s.stars} aria-hidden="true" viewBox="0 0 600 520">
-        {stars.map(([x, y], i) => (
-          <circle key={i} cx={x} cy={y} r={i % 11 === 1 ? 1.35 : 0.7} opacity={0.15 + (i % 6) / 10} />
-        ))}
-        <g fill="none" stroke="currentColor" strokeWidth=".65">
-          {[144, 215, 285, 355].map((r) => (
-            <circle
-              key={r}
-              cx="300"
-              cy="259"
-              r={r}
-              opacity=".24"
-              strokeDasharray={r === 215 ? '3 6' : undefined}
-            />
-          ))}
-          <ellipse cx="300" cy="259" rx="347" ry="122" transform="rotate(-29 300 259)" opacity=".26" />
-          <path
-            d="M60 276l29 53 67 6 36 63 49-27M89 329l103 69M351 139l128 22 32 56M479 161l-29-41"
-            opacity=".6"
-          />
-        </g>
-        {[
-          [60, 276],
-          [89, 329],
-          [156, 335],
-          [192, 398],
-          [241, 371],
-          [479, 161],
-          [511, 217],
-        ].map(([x, y]) => (
-          <circle key={x} cx={x} cy={y} r="2.4" />
-        ))}
-        {branches.map((branch, i) => (
-          <g key={i} className={s.branch} data-selected={active === skills[i]}>
-            <polyline
-              points={branch.join(' ')}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.4"
-              pathLength="1"
-            />
-            {branch.map(([x, y], j) => (
-              <g key={x} transform={`translate(${x} ${y})`}>
-                <circle r="7" opacity=".08" />
-                <circle r="3" fill="currentColor" />
-                {j === 2 && <path d="M-10 0Q0 0 0-11Q0 0 10 0Q0 0 0 11Q0 0-10 0" fill="white" />}
-              </g>
-            ))}
-          </g>
-        ))}
-      </svg>
-      <div className={s.origin}>
-        <Icon name="mark" size={24} />
+    <section className={s.path} aria-label="Öğrenme yolu">
+      <div className={s.row}>
+        <h2>Öğrenme yolu</h2>
+        <small>Ok tuşlarıyla seç, Enter ile aç</small>
       </div>
-      {skills.map((skill, i) => {
-        const [x, y] = branches[i][4]
-        const state = snapshot?.progress[skill].state
-        return (
-          <button
-            type="button"
-            key={skill}
-            className={s.node}
-            data-node={skill}
-            aria-pressed={active === skill}
-            onClick={() => onSelect(skill)}
-            style={{ left: x / 6 + '%', top: y / 5.2 + '%' }}
-          >
-            <span key={state} data-changed={skill === changed}>
-              <Icon name={skill} size={23} />
-            </span>
-            <strong>{titles[skill]}</strong>
-            {state ? <Status state={state} /> : <small>{subjects[skill]}</small>}
-          </button>
-        )
-      })}
-    </div>
+      <div className={s.graph} data-intro={intro}>
+        {skills.map((skill, index) => (
+          <div key={skill} className={s.step}>
+            {index > 0 && (
+              <svg className={s.edge} aria-hidden="true">
+                <line x1="0" x2="100%" y1="50%" y2="50%" pathLength="1" />
+              </svg>
+            )}
+            <button
+              type="button"
+              ref={(node) => {
+                nodes.current[index] = node
+              }}
+              className={s.node}
+              data-node={skill}
+              aria-label={titles[skill] + ' ' + states[snapshot.progress[skill].state]}
+              title={states[snapshot.progress[skill].state]}
+              aria-pressed={active === skill}
+              tabIndex={cursor === skill ? 0 : -1}
+              onFocus={() => setCursor(skill)}
+              onKeyDown={(event) => move(event, index)}
+              onClick={() => onSelect(skill)}
+            >
+              <Status state={snapshot.progress[skill].state} compact />
+              <span>
+                {titles[skill]}
+                <small aria-hidden="true">{subjects[skill]}</small>
+              </span>
+            </button>
+          </div>
+        ))}
+      </div>
+    </section>
   )
 }

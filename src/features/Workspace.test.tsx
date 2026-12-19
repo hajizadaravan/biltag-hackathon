@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, expect, it, vi } from 'vitest'
 import type { Api, Snapshot } from '../shared/contracts'
 import { goal, Workspace } from './Workspace'
+import { Map } from './Map'
 
 afterEach(cleanup)
 
@@ -96,4 +97,39 @@ it('confirms a suggested path, sends only tags, then reopens on conflict', async
   await screen.findByText(/%40 indirim/)
   expect(open).toHaveBeenCalledWith('1')
   expect(screen.queryByDisplayValue('225')).toBeNull()
+})
+
+it('moves focus along the learning path without opening a lesson', () => {
+  const progress = { state: 'new', next: 'probe', format: 'text' } as const
+  const snap: Snapshot = {
+    profile: { id: '1', alias: 'Ada', sample: false },
+    history: [],
+    progress: { discount: progress, python: progress, circuit: progress },
+    current: {
+      id: 'a',
+      skill: 'discount',
+      format: 'text',
+      stage: 'probe',
+      input: { percent: 25, sale: 180 },
+    },
+  }
+  const select = vi.fn()
+  render(<Map snapshot={snap} onSelect={select} intro={false} />)
+  const first = screen.getByRole('button', { name: 'Yüzdeler Henüz denenmedi' })
+  const second = screen.getByRole('button', { name: 'Python Henüz denenmedi' })
+  const last = screen.getByRole('button', { name: 'Elektrik devreleri Henüz denenmedi' })
+
+  first.focus()
+  fireEvent.keyDown(first, { key: 'ArrowRight' })
+  expect(document.activeElement).toBe(second)
+  fireEvent.keyDown(second, { key: 'ArrowLeft' })
+  expect(document.activeElement).toBe(first)
+  fireEvent.keyDown(first, { key: 'ArrowDown' })
+  fireEvent.keyDown(second, { key: 'ArrowDown' })
+  expect(document.activeElement).toBe(last)
+  fireEvent.keyDown(last, { key: 'ArrowUp' })
+  expect(document.activeElement).toBe(second)
+  expect(select).not.toHaveBeenCalled()
+  fireEvent.click(second)
+  expect(select).toHaveBeenCalledWith('python')
 })

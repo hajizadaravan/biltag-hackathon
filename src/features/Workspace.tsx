@@ -113,7 +113,15 @@ function Login({ api, enter, teach }: LoginProps) {
     </div>
   )
 }
-function Goal({ api, select }: { api: Api; select: (skill: Skill) => void }) {
+function Goal({
+  api,
+  select,
+  onPath,
+}: {
+  api: Api
+  select: (skill: Skill) => void
+  onPath: () => void
+}) {
   const [text, setText] = useState('')
   const [suggestions, setSuggestions] = useState<Skill[]>([])
   const [message, setMessage] = useState('')
@@ -134,6 +142,7 @@ function Goal({ api, select }: { api: Api; select: (skill: Skill) => void }) {
       setSuggestions(tags)
       setMessage('Hedefine uyan dersler')
     } finally {
+      onPath()
       setBusy(false)
     }
   }
@@ -157,6 +166,7 @@ function Goal({ api, select }: { api: Api; select: (skill: Skill) => void }) {
             setText('LGS matematikte yüzdeler')
             setSuggestions(['discount'])
             setMessage('Seçtiğin ders')
+            onPath()
           }}
         >
           <Icon name="discount" />
@@ -254,7 +264,7 @@ function Student({ api, initial, fresh, exit, teach }: StudentProps) {
   const [snap, setSnap] = useState(initial)
   const [map, setMap] = useState(fresh)
   const [intro, setIntro] = useState(fresh)
-  const [changed, setChanged] = useState<Skill>()
+  const [pathVersion, setPathVersion] = useState(0)
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -338,7 +348,6 @@ function Student({ api, initial, fresh, exit, teach }: StudentProps) {
       setLast(
         answer !== undefined && attempt ? summary + (attempt.correct ? 'Doğru' : 'Bu kez olmadı') : '',
       )
-      setChanged(answer === undefined ? undefined : skill)
       if (main.current) main.current.scrollTop = 0
       setSnap(next)
       setMap(false)
@@ -368,7 +377,6 @@ function Student({ api, initial, fresh, exit, teach }: StudentProps) {
     setError('')
     if (map) {
       setIntro(false)
-      setChanged(undefined)
     }
     focusMain(!map, skill)
   }
@@ -487,10 +495,15 @@ function Student({ api, initial, fresh, exit, teach }: StudentProps) {
           <main ref={main} tabIndex={-1} hidden={mobileRight}>
             {error && <div role="alert">{error}</div>}
             <div hidden={!map} className={s.map}>
-              {map && (
-                <Map snapshot={snap} onSelect={select} active={skill} changed={changed} intro={intro} />
-              )}
-              <Goal api={api} select={select} />
+              {map && <Map key={pathVersion} snapshot={snap} onSelect={select} intro={intro} />}
+              <Goal
+                api={api}
+                select={select}
+                onPath={() => {
+                  setIntro(true)
+                  setPathVersion((version) => version + 1)
+                }}
+              />
             </div>
             <fieldset hidden={map} disabled={busy} className={s.task} key={q.id}>
               <div className={s.stream} aria-live="polite">
