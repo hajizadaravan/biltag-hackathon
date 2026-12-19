@@ -1,25 +1,34 @@
 :root {
   color-scheme: dark;
-  --bg: #050505;
-  --sidebar: #0a0a0a;
-  --panel: #111;
+  --bg: #101010;
+  --sidebar: #101010;
+  --panel: #171717;
+  --raised: #222;
   --selected: #222;
-  --border: #292929;
-  --text: #f2f2f2;
-  --muted: #a6a6a6;
+  --border: #262626;
+  --line: #2e2e2e;
+  --hair: #262626;
+  --text: #ededed;
+  --muted: #9a9a9a;
+  --faint: #7d7d7d;
+  --accent: #e9b123;
   --focus: #8dbbff;
   --success: #6fdbad;
   --caution: #ecc66e;
   --error: #ff948f;
   --secondary: 12px;
   --heading: 18px;
-  --sidebar-width: 248px;
-  --inspector-width: 272px;
+  --sidebar-width: 256px;
+  --inspector-width: 288px;
   --content-width: 680px;
-  --topbar: 40px;
-  --field-border: #505050;
+  --topbar: 60px;
+  --field-border: #4a4a4a;
   --ease: cubic-bezier(0.4, 0, 0.2, 1);
-  --code: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --serif: 'STIX Two Text', 'Iowan Old Style', Charter, Georgia, serif;
+  --math: 'STIX Two Math', 'STIX Two Text', 'Cambria Math', 'Latin Modern Math', serif;
+  --mono: 'SF Mono', ui-monospace, Menlo, Consolas, 'Liberation Mono', monospace;
+  --code: var(--mono);
 }
 
 *,
@@ -32,9 +41,7 @@ body {
   margin: 0;
   color: var(--text);
   background: var(--bg);
-  font:
-    400 13px/1.45 system-ui,
-    sans-serif;
+  font: 400 13px/1.45 var(--sans);
   -webkit-font-smoothing: antialiased;
 }
 
