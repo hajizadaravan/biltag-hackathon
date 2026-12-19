@@ -1,0 +1,303 @@
+.tool {
+  width: min(100%, var(--content-width));
+  margin-inline: auto;
+  padding-top: 24px;
+}
+.kicker {
+  display: block;
+  margin-bottom: 4px;
+  font-family: var(--mono);
+  font-size: 11px !important;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint) !important;
+}
+.tool h2,
+.classroom h2 {
+  font-size: var(--heading);
+  font-weight: 500;
+  line-height: 1.3;
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+.tool p,
+.classroom p {
+  color: var(--muted);
+  margin: 0 0 16px;
+  text-wrap: pretty;
+  line-height: 1.45;
+}
+.editor,
+.diagram,
+.evidence aside {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  border-radius: 8px;
+}
+.editor {
+  overflow: hidden;
+}
+.toolbar,
+.line,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.line,
+.toolbar {
+  justify-content: space-between;
+  padding: 4px 12px;
+  font-size: var(--secondary);
+}
+.line {
+  padding-block: 8px;
+  border-top: 1px solid var(--border);
+}
+.line code,
+.toolbar code {
+  color: var(--muted);
+}
+.editor textarea {
+  display: block;
+  width: 100%;
+  min-height: 120px;
+  padding: 12px;
+  resize: vertical;
+  background: var(--bg);
+  color: var(--text);
+  border: 0;
+  font: 13px/1.5 var(--code);
+  outline-offset: -3px;
+}
+.editor p[role='alert'] {
+  margin: 12px 16px;
+  overflow-wrap: anywhere;
+  color: var(--error);
+}
+.actions button,
+.primary,
+.tool select,
+.empty button,
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  padding: 4px 12px;
+  min-height: 30px;
+  background: var(--panel);
+  border-radius: 6px;
+}
+.tool select {
+  height: 32px;
+  border-color: var(--field-border);
+}
+.actions button:is(:hover, [aria-pressed='true']),
+.classroom nav button:hover,
+.classroom nav button[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--text);
+}
+.primary {
+  color: var(--bg);
+  background: var(--text);
+}
+.primary:disabled {
+  opacity: 0.55;
+}
+.primary:hover:enabled {
+  background: white;
+}
+.diagram {
+  display: block;
+  width: 100%;
+  max-height: 208px;
+  color: #aaa;
+  margin-block: 16px;
+}
+.diagram text {
+  font-size: 14px;
+}
+@media (max-width: 500px) {
+  .diagram text {
+    font-size: 18px;
+  }
+}
+.lit {
+  color: var(--caution);
+}
+.off {
+  color: #999;
+}
+.correct {
+  color: var(--success);
+}
+.mistake {
+  color: var(--error);
+}
+.empty {
+  padding: 24px;
+}
+.classroom {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  height: calc(100dvh - var(--topbar));
+  min-height: 0;
+  overflow: hidden;
+}
+.classroom nav,
+.detail {
+  overflow: auto;
+}
+.classroom nav {
+  background: var(--sidebar);
+  border-right: 1px solid var(--border);
+  padding: 8px;
+}
+.classroom nav h2,
+.classroom h3 {
+  font-size: var(--secondary);
+  color: var(--muted);
+  font-weight: 600;
+  margin: 8px;
+}
+.classroom nav button {
+  display: flex;
+  justify-content: space-between;
+  min-height: 34px;
+  border: none;
+  border-radius: 6px;
+  padding: 4px 8px;
+  background: transparent;
+  text-align: left;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.classroom nav button > small {
+  flex: none;
+}
+.classroom nav button + button {
+  margin-top: 4px;
+}
+.classroom small {
+  color: var(--muted);
+  font-size: var(--secondary);
+  font-weight: 400;
+  letter-spacing: normal;
+}
+.detail {
+  padding: 24px;
+}
+.evidence {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: minmax(0, var(--content-width)) var(--inspector-width);
+  gap: 24px;
+  align-items: start;
+}
+.evidence h3 {
+  margin: 16px 0 8px;
+}
+.evidence aside {
+  padding: 12px;
+}
+.evidence aside h3 {
+  margin: 0 0 8px;
+}
+.evidence .line {
+  padding-inline: 0;
+}
+.line small {
+  display: block;
+}
+.back {
+  display: none;
+}
+@media (max-width: 1050px) {
+  .evidence {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+@media (max-width: 759px) {
+  .classroom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .classroom[data-detail='true'] nav,
+  .classroom[data-detail='false'] .detail {
+    display: none;
+  }
+  .back {
+    display: inline-flex;
+    margin-bottom: 12px;
+  }
+  .actions button {
+    padding: 4px 8px;
+  }
+  .detail {
+    padding: 16px;
+  }
+  .editor textarea {
+    padding-inline: 8px;
+  }
+}
+
+.tool .actions {
+  display: grid;
+  gap: 8px;
+}
+.tool .actions button {
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border-color: var(--line);
+  background: transparent;
+  font-size: 15px;
+  font-weight: 400;
+  color: #e6e6e6;
+}
+.tool .actions button::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid #5a5a5a;
+  flex: none;
+}
+.tool .actions button:hover {
+  border-color: #4a4a4a;
+  background: color-mix(in srgb, white 3%, transparent);
+}
+.tool [role='status'] {
+  color: var(--text);
+  border-left: 2px solid var(--accent);
+  padding-left: 12px;
+}
+
+.classroom nav h2 {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.detail > h2,
+.detail > div > h2 {
+  font-family: var(--serif);
+  font-size: 30px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.classroom nav button {
+  border-radius: 10px;
+  min-height: 40px;
+  font-size: 15px;
+}
