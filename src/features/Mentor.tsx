@@ -10,6 +10,19 @@ export const sourceNames: Record<SourceId, string> = {
   codex: 'Codex (aboneliğin)',
 }
 const order: SourceId[] = ['api', 'claude', 'codex']
+/* Server limits: the API answers within 5 s, subscription tools within 12 s. */
+export const limitFor = (source?: SourceId) => (source && source !== 'api' ? 12 : 5)
+
+function useSeconds(since?: number) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (since === undefined) return
+    setNow(Date.now())
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [since])
+  return since === undefined ? 0 : Math.max(0, Math.floor((now - since) / 1000))
+}
 
 type Props = { api: Api; snapshot: Snapshot; onConflict?: () => void }
 export function Mentor(props: Props) {
@@ -22,9 +35,12 @@ export function Mentor(props: Props) {
 }
 function HintRequest({ api, snapshot, onConflict }: Props) {
   const [hint, setHint] = useState<Hint>()
-  const [busy, setBusy] = useState(false)
+  const [since, setSince] = useState<number>()
   const [failed, setFailed] = useState(false)
+  const pending = useRef(false)
   const live = useRef(true)
+  const seconds = useSeconds(since)
+  const limit = limitFor(snapshot.sourceId)
   useEffect(() => {
     live.current = true
     return () => {
@@ -32,10 +48,13 @@ function HintRequest({ api, snapshot, onConflict }: Props) {
     }
   }, [])
   async function request() {
-    setBusy(true)
+    if (pending.current) return
+    pending.current = true
+    setSince(Date.now())
     setFailed(false)
     try {
       const reply = await api.hint(snapshot.profile.id, snapshot.current.id)
+      if (!live.current) return
       if (reply.questionId === snapshot.current.id) setHint(reply)
       else setFailed(true)
     } catch (error) {
@@ -43,31 +62,52 @@ function HintRequest({ api, snapshot, onConflict }: Props) {
       if ((error as { status?: number })?.status === 409) onConflict?.()
       else setFailed(true)
     } finally {
-      setBusy(false)
+      pending.current = false
+      if (live.current) setSince(undefined)
     }
   }
+  if (hint)
+    return (
+      <div className={s.mentor} aria-live="polite" data-source={hint.source}>
+        <small className={s.mentorLabel}>
+          <Icon name="hint" />
+          {hint.source === 'ready' ? 'Hazır ipucu' : 'Mentor'}
+        </small>
+        <p className={s.hintText}>{hint.text}</p>
+        {hint.source === 'ready' && hint.reason && <small className={s.hintWhy}>{hint.reason}</small>}
+      </div>
+    )
+  if (since !== undefined)
+    return (
+      <div
+        className={s.mentor}
+        data-waiting
+        aria-live="polite"
+        aria-busy="true"
+        style={{ '--limit': limit + 's' } as React.CSSProperties}
+      >
+        <small className={s.mentorLabel}>
+          <Icon name="hint" />
+          <span>Mentor düşünüyor…</span>
+          <span className={s.seconds} aria-hidden="true">
+            {seconds} sn
+          </span>
+        </small>
+        <small className={s.hintWhy}>
+          Yanıt gelmezse en fazla {limit} sn sonra hazır bir ipucu gösterilir.
+        </small>
+        <span className={s.wait} aria-hidden="true" />
+      </div>
+    )
   return (
     <div className={s.mentor} aria-live="polite">
-      {hint ? (
-        <>
-          <small>
-            <Icon name="hint" />
-            {hint.source === 'ready' ? 'Hazır ipucu' : 'Mentor'}
-          </small>
-          {hint.text}
-          {hint.source === 'ready' && hint.reason && <small>{hint.reason}</small>}
-        </>
-      ) : (
-        <>
-          <button type="button" onClick={request} disabled={busy}>
-            <Icon name="hint" />
-            {busy ? 'İpucu hazırlanıyor…' : 'İpucu'}
-          </button>
-          <small>
-            {failed ? 'İpucu alınamadı. Tekrar dene.' : 'İpucu alırsan bu deneme alıştırma sayılır.'}
-          </small>
-        </>
-      )}
+      <button type="button" onClick={request}>
+        <Icon name="hint" />
+        İpucu
+      </button>
+      <small>
+        {failed ? 'İpucu alınamadı. Tekrar dene.' : 'İpucu alırsan bu deneme alıştırma sayılır.'}
+      </small>
     </div>
   )
 }

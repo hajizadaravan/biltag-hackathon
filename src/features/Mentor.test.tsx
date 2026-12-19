@@ -114,3 +114,55 @@ it('has no fake usage counter, effort level or voice control', () => {
   expect(screen.queryByText('Durdur')).toBeNull()
   expect(screen.queryByLabelText('Düşünme düzeyi')).toBeNull()
 })
+
+function deferred() {
+  let resolve!: (hint: Hint) => void
+  const promise = new Promise<Hint>((r) => {
+    resolve = r
+  })
+  return { promise, resolve }
+}
+
+it('shows the mentor thinking with elapsed seconds and sends one request', async () => {
+  vi.useFakeTimers()
+  const reply = deferred()
+  const hint = vi.fn(() => reply.promise)
+  render(<Mentor api={{ hint } as unknown as Api} snapshot={snapshot('claude')} />)
+  const button = screen.getByRole('button', { name: /İpucu/ })
+  fireEvent.click(button)
+  fireEvent.click(button)
+  expect(screen.getByText('Mentor düşünüyor…')).toBeTruthy()
+  expect(screen.getByText('0 sn')).toBeTruthy()
+  expect(screen.getByText(/en fazla 12 sn/)).toBeTruthy()
+  await act(async () => vi.advanceTimersByTime(3000))
+  expect(screen.getByText('3 sn')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /İpucu/ })).toBeNull()
+  expect(hint).toHaveBeenCalledOnce()
+  expect(hint).toHaveBeenCalledWith('p1', 'q1')
+  await act(async () => reply.resolve({ questionId: 'q1', text: 'Son fiyat hangi payı gösteriyor?', source: 'model' }))
+  expect(screen.queryByText('Mentor düşünüyor…')).toBeNull()
+  expect(screen.getByText('Mentor')).toBeTruthy()
+  expect(screen.getByText('Son fiyat hangi payı gösteriyor?')).toBeTruthy()
+})
+
+it('uses the shorter API limit in the waiting note', () => {
+  const hint = vi.fn(() => new Promise<Hint>(() => {}))
+  render(<Mentor api={{ hint } as unknown as Api} snapshot={snapshot('api')} />)
+  fireEvent.click(screen.getByRole('button', { name: /İpucu/ }))
+  expect(screen.getByText(/en fazla 5 sn/)).toBeTruthy()
+})
+
+it('labels a ready hint and shows why the model was not used', async () => {
+  const hint = vi.fn(async (): Promise<Hint> => ({
+    questionId: 'q1',
+    text: 'İndirim ilk fiyattan hesaplanır.',
+    source: 'ready',
+    reason: 'Yanıt süresi doldu.',
+  }))
+  render(<Mentor api={{ hint } as unknown as Api} snapshot={snapshot('codex')} />)
+  fireEvent.click(screen.getByRole('button', { name: /İpucu/ }))
+  expect(await screen.findByText('Hazır ipucu')).toBeTruthy()
+  expect(screen.getByText('İndirim ilk fiyattan hesaplanır.')).toBeTruthy()
+  expect(screen.getByText('Yanıt süresi doldu.')).toBeTruthy()
+  expect(screen.queryByText('Mentor')).toBeNull()
+})

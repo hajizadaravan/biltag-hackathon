@@ -892,6 +892,70 @@
   color: var(--accent);
 }
 
+.mentor[data-source],
+.mentor[data-waiting] {
+  display: grid;
+  gap: 6px;
+  position: relative;
+}
+.mentor .hintText {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text);
+  max-width: 62ch;
+}
+.mentor .hintWhy {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--faint);
+}
+.mentor[data-waiting] .mentorLabel {
+  color: var(--text);
+}
+.mentor[data-waiting] .mentorLabel svg {
+  color: var(--accent);
+}
+.seconds {
+  margin-left: 2px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+  text-transform: none;
+}
+.wait {
+  display: block;
+  height: 1px;
+  background: var(--line);
+  overflow: hidden;
+}
+.wait::before {
+  content: '';
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mentor[data-waiting] .mentorLabel svg {
+    animation: think 1.2s ease-in-out infinite alternate;
+  }
+  .wait::before {
+    animation: wait var(--limit, 12s) linear forwards;
+  }
+}
+@keyframes think {
+  from {
+    opacity: 0.35;
+  }
+}
+@keyframes wait {
+  to {
+    transform: scaleX(1);
+  }
+}
+
 /* Evidence */
 .evidence {
   position: absolute;
