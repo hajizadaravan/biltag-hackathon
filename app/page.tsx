@@ -1,4 +1,5 @@
 "use client";
+import { CourseIllustration, LessonPath } from "./workspace";
 import { graph, identity, similarityCandidates } from "./graph.mjs";
 import { useState, useEffect, useMemo } from "react";
 import {
@@ -8,6 +9,7 @@ import {
   submit,
   resume,
   requestHelp,
+  openEvidence,
   reviewPrerequisite,
   returnToQuestion,
   canRetry,
@@ -89,6 +91,7 @@ const advice: Record<string, string> = {
     "Hangi adımın zor geldiğini ayıramadım. Önce verilenleri ve aradığını yaz.",
 };
 const aids: Record<string, string> = {
+  source: "Kaynak",
   hint: "İpucu",
   example: "Çözümlü örnek",
   reflect: "Gerekçeyi gözden geçirme",
@@ -380,6 +383,7 @@ export default function Home() {
     cloud = model === "OpenAI" || model === "OpenRouter",
     local = model === "Yerel",
     formula = model === "Formula";
+  const independent = phase === "practice" && !s?.help;
   const last = s?.attempts.at(-1);
   const reference =
     !local && !formula && !source.trim()
@@ -462,23 +466,29 @@ export default function Home() {
       {editing ? (
         <main className="intro">
           <aside>
-            <small>01 / BAŞLANGIÇ</small>
+            <small>ÖĞRENME ATÖLYESİ</small>
             <h1>
               Bugün ne <br />
               öğrenelim?
             </h1>
             <p>
-              Bir hedef seç. Kaynağından kısa sorularla başlayalım, ardından
-              eksiklerine göre yolunu çizelim.
+              Bir hedef seç. Öğrenme yolun, verdiğin yanıtlara göre şekillensin.
             </p>
-            <div className="motif">
-              ◯ ── ◉<br />
-              　　　 │<br />
-              　◉ ── ◎
+            <CourseIllustration />
+            <div className="intro-guide">
+              <strong>Nasıl ilerleyeceksin?</strong>
+              <ol>
+                <li>Bildiklerini kısa sorularla göster.</li>
+                <li>Eksiklerini örneklerle tamamla.</li>
+                <li>Yeni bir soruyu kendi başına çöz.</li>
+              </ol>
             </div>
           </aside>
           <section>
-            <h2>{local ? "Örnek ders" : "Yeni ders"}</h2>
+            <div className="intro-title">
+              <h2>{local ? "Örnek ders" : "Yeni ders"}</h2>
+              {local && <span>Çevrimdışı</span>}
+            </div>
             <label>
               Hedef
               {local ? (
@@ -505,7 +515,7 @@ export default function Home() {
             <label>
               Kaynak metin
               <textarea
-                rows={7}
+                rows={local ? 5 : 7}
                 value={
                   local ? demos[demo].text : formula ? formulaText : source
                 }
@@ -612,7 +622,7 @@ export default function Home() {
             )}
             <p>
               {local
-                ? "Bu hazır ders çevrimdışı çalışır. Kendi metnin için üstten bir model seç."
+                ? "Kendi metninle çalışmak için üst menüden bir model seç."
                 : formula
                   ? "Her satıra bir formül yaz. Adlarda yalnızca harf kullan. Toplama (+), çıkarma (−) ve çarpma (×) desteklenir. En fazla 6 formül. İşlemler bu Mac’te yapılır."
                   : model === "Apple"
@@ -653,6 +663,19 @@ export default function Home() {
                 <button disabled={busy || !ready} onClick={refresh}>
                   Yeniden kontrol et
                 </button>
+              </div>
+            )}
+            {local && (
+              <div className="lesson-preview">
+                <small>Dersin konuları</small>
+                <ol>
+                  {demos[demo].nodes.map((node, i) => (
+                    <li key={node.id}>
+                      <span>{i + 1}</span>
+                      {node.title}
+                    </li>
+                  ))}
+                </ol>
               </div>
             )}
             <button
@@ -703,39 +726,80 @@ export default function Home() {
         (focus ? (
           <KnowledgeMap session={s} focus={focus} select={F} />
         ) : (
-          <main>
+          <main className="lesson-view">
             <aside>
-              <small>{n.recall ? "METİN HATIRLAMA" : "ÖĞRENME YOLU"}</small>
-              <h2>{s.goal}</h2>
-              <button className="map-link" onClick={() => F(n)}>
-                Bilgi haritam ↗
-              </button>
-              {s.nodes.map((x, i) => (
-                <button
-                  className={"node " + (i === s.index ? "current" : "")}
-                  key={x.id}
-                  onClick={() => F(x)}
-                >
-                  <b className={x.status} />
-                  <div>
-                    {x.title}
-                    <em>
-                      {states[x.status]}
-                      {x.requires.length
-                        ? " · " +
-                          x.requires
-                            .map(
-                              (id) => s.nodes.find((y) => y.id === id)?.title,
-                            )
-                            .join(" + ")
-                        : ""}
-                    </em>
-                  </div>
-                </button>
-              ))}
-              <p>
-                {s.attempts.length} kayıt · {s.history.length + 1} ders
-              </p>
+              {independent ? (
+                <div className="practice-rail">
+                  <small>BAĞIMSIZ ÇALIŞMA</small>
+                  <h2>Sıra sende</h2>
+                  <p>
+                    Önce kendi yöntemini dene. Konu adlarını ve kaynakları
+                    çözümden sonra görebilirsin.
+                  </p>
+                  <ol>
+                    {s.nodes.map((node, i) => {
+                      if (s.singlePractice && i !== s.index) return null;
+                      const prev = s.attempts.findLast(
+                        (a) => a.id === node.id && a.phase === "practice",
+                      );
+                      return (
+                        <li
+                          key={node.id}
+                          aria-current={i === s.index ? "step" : undefined}
+                        >
+                          <span>
+                            {s.singlePractice ? "Yeni soru" : "Soru " + (i + 1)}
+                          </span>
+                          <em>
+                            {i === s.index
+                              ? "Şimdi"
+                              : prev?.correct
+                                ? prev.help
+                                  ? "Yardımla"
+                                  : "Bağımsız"
+                                : "Bekliyor"}
+                          </em>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </div>
+              ) : (
+                <>
+                  <small>{n.recall ? "METİN HATIRLAMA" : "ÖĞRENME YOLU"}</small>
+                  <h2>{s.goal}</h2>
+                  <button className="map-link" onClick={() => F(n)}>
+                    Bilgi haritam ↗
+                  </button>
+                  {s.nodes.map((x, i) => (
+                    <button
+                      className={"node " + (i === s.index ? "current" : "")}
+                      key={x.id}
+                      onClick={() => F(x)}
+                    >
+                      <b className={x.status} />
+                      <div>
+                        {x.title}
+                        <em>
+                          {states[x.status]}
+                          {x.requires.length
+                            ? " · " +
+                              x.requires
+                                .map(
+                                  (id) =>
+                                    s.nodes.find((y) => y.id === id)?.title,
+                                )
+                                .join(" + ")
+                            : ""}
+                        </em>
+                      </div>
+                    </button>
+                  ))}
+                  <p>
+                    {s.attempts.length} kayıt · {s.history.length + 1} ders
+                  </p>
+                </>
+              )}
               {s.history.map((h, i) => (
                 <details key={h.ordinal ?? i} className="previous">
                   <summary>
@@ -744,7 +808,10 @@ export default function Home() {
                   {h.phase && h.index !== undefined && h.nodes[h.index] ? (
                     <>
                       <p>
-                        {labels[h.phase]} · {h.nodes[h.index].title}
+                        {labels[h.phase]}
+                        {!independent &&
+                          h.phase !== "practice" &&
+                          " · " + h.nodes[h.index].title}
                       </p>
                       <button
                         className="resume"
@@ -766,22 +833,26 @@ export default function Home() {
                   ) : (
                     <p>Eski kayıt · Yalnızca geçmiş</p>
                   )}
-                  {h.nodes.map((x) => (
-                    <button key={x.id} onClick={() => F(x)}>
-                      {x.title}
-                    </button>
-                  ))}
+                  {!independent &&
+                    h.nodes.map((x) => (
+                      <button key={x.id} onClick={() => F(x)}>
+                        {x.title}
+                      </button>
+                    ))}
                 </details>
               ))}
             </aside>
             <section>
+              <LessonPath phase={phase} />
               <small>
                 {s.singlePractice && phase !== "review"
                   ? "Yeni soru"
                   : n.recall && phase === "practice"
                     ? "Hatırlama çalışması"
-                    : labels[phase]}
-                {!s.singlePractice && (
+                    : phase === "practice" && s.help
+                      ? "Yardımlı çalışma"
+                      : labels[phase]}
+                {!s.singlePractice && question && (
                   <>
                     　 /　{1 + s.index} · {s.nodes.length}
                   </>
@@ -841,7 +912,7 @@ export default function Home() {
                     </p>
                   )}
                   <h2>{question}</h2>
-                  {s.help && (
+                  {s.help && s.support !== "source" && (
                     <blockquote>
                       {s.support === "reflect" ? (
                         <>
@@ -985,24 +1056,50 @@ export default function Home() {
                       disabled={busy}
                       onClick={() => act(() => save(requestHelp(current)))}
                     >
-                      {s.help ? "Çözümlü örneği göster" : "İpucu al"}
+                      {s.help && s.support !== "source"
+                        ? "Çözümlü örneği göster"
+                        : "İpucu al"}
                     </button>
                   )}
                   {phase === "practice" && !s.help && (
-                    <p>İpucu alırsan bu çözüm yardımlı olarak kaydedilir.</p>
+                    <p>
+                      İpucu alırsan veya kaynağı açarsan çözümün yardımlı
+                      kaydedilir.
+                    </p>
                   )}
-                  <details key={phase + s.index}>
-                    <summary>Kaynak bölümünü göster</summary>
-                    {n.quote}
-                  </details>
+                  {independent ? (
+                    <button
+                      type="button"
+                      className="show-source"
+                      disabled={busy}
+                      onClick={() => act(() => save(openEvidence(current)))}
+                    >
+                      Kaynağı aç · Yardımlı çözüm
+                    </button>
+                  ) : (
+                    <details
+                      open={s.support === "source"}
+                      key={phase + s.index}
+                    >
+                      <summary>Kaynak bölümünü göster</summary>
+                      {n.quote}
+                    </details>
+                  )}
                 </form>
               ) : (
                 <>
                   <h2>{labels[phase]}</h2>
-                  <p>
-                    Kaynağı ve yanıtlarını görmek için soldaki konulardan birini
-                    seç.
-                  </p>
+                  {phase === "ready" ? (
+                    <p>
+                      Şimdi aynı konuları farklı sorularla dene. Önce kendi
+                      başına çöz, ihtiyacın olursa ipucu iste.
+                    </p>
+                  ) : (
+                    <p>
+                      Yanıtlarını ve kaynaklarını görmek için öğrenme yolundan
+                      bir konu seç.
+                    </p>
+                  )}
                   {phase === "done" && (
                     <ul className="results">
                       {s.nodes.map((node, i) => {

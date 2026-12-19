@@ -25,7 +25,9 @@ body {
   margin: 0;
   background: var(--canvas);
   color: var(--ink);
-  font: 15px/1.55 system-ui, sans-serif;
+  font:
+    15px/1.55 system-ui,
+    sans-serif;
   overflow-wrap: anywhere;
 }
 
@@ -57,7 +59,9 @@ header > strong i {
   border-radius: 7px;
   background: var(--accent);
   color: #fff4dd;
-  font: normal 17px/1 system-ui, sans-serif;
+  font:
+    normal 17px/1 system-ui,
+    sans-serif;
 }
 
 header > span {
@@ -348,18 +352,22 @@ body > [role="alert"] {
 }
 
 .intro {
-  grid-template-columns: minmax(0, 0.73fr) minmax(0, 1fr);
+  align-items: stretch;
+  max-width: 1120px;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
 }
 
 .intro > aside {
-  padding: clamp(20px, 3.4vw, 47px);
+  padding: clamp(20px, 3vw, 40px);
   border-color: #372137;
   background: #3b263e;
   color: #fff7eb;
 }
 
 .intro > aside > small {
-  display: none;
+  color: #ffd4ac;
+  letter-spacing: 0.14em;
+  margin-bottom: 24px;
 }
 
 .intro > aside p {
@@ -370,16 +378,6 @@ body > [role="alert"] {
 
 .intro textarea {
   max-height: 19rem;
-}
-
-.motif {
-  width: min(100%, 310px);
-  aspect-ratio: 280 / 116;
-  margin-top: clamp(14px, 2.3vw, 30px);
-  font-size: 0;
-  line-height: 0;
-  /* Drawn here so the exported file:// page needs no asset path. */
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 280 116'%3E%3Cpath d='M10 14h52m-52 0v10m260 78h-52m52 0V92' fill='none' stroke='%238b718e'/%3E%3Cpath d='M27 51 68 28m-41 23 49 40m-8-63 54 31m-46 32 46-32m0 0 51-39m-51 39 58 29m0 0 44-39m-51-29 51 29m0 0 31 25' fill='none' stroke='%23b79eb8' stroke-width='1.2'/%3E%3Cpath d='M27 51 76 91l46-32 58 29 44-39' fill='none' stroke='%23e3ab73' stroke-width='1.7'/%3E%3Cg fill='%233b263e' stroke='%23e6cfe6' stroke-width='1.4'%3E%3Ccircle cx='27' cy='51' r='4'/%3E%3Ccircle cx='68' cy='28' r='5'/%3E%3Ccircle cx='76' cy='91' r='5'/%3E%3Ccircle cx='173' cy='20' r='4'/%3E%3Ccircle cx='180' cy='88' r='5'/%3E%3Ccircle cx='255' cy='74' r='4'/%3E%3C/g%3E%3Ccircle cx='122' cy='59' r='12' fill='%233b263e' stroke='%23e3ab73'/%3E%3Ccircle cx='122' cy='59' r='6.5' fill='%23e3ab73'/%3E%3Ccircle cx='224' cy='49' r='6' fill='%23f1e0ee'/%3E%3C/svg%3E") left center / contain no-repeat;
 }
 
 form h2 {
@@ -508,7 +506,9 @@ aside > p:last-child {
   padding: clamp(9px, 1.6vw, 21px);
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: radial-gradient(#ccbecd 0.75px, transparent 0.75px) 0 0 / 12px 12px, #f5eff4;
+  background:
+    radial-gradient(#ccbecd 0.75px, transparent 0.75px) 0 0 / 12px 12px,
+    #f5eff4;
   text-align: center;
 }
 
@@ -685,5 +685,237 @@ input::file-selector-button {
   .node.current,
   .map nav button[aria-pressed="true"] {
     border-color: Highlight;
+  }
+}
+
+.intro-title {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  gap: 6px;
+}
+.intro-title h2 {
+  margin: 0;
+}
+.intro-title span {
+  font-size: 13px;
+  color: #256447;
+  font-weight: 600;
+}
+.intro-title span::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  margin-right: 7px;
+}
+.intro > section {
+  display: flex;
+  flex-direction: column;
+}
+.intro .primary {
+  margin-top: auto;
+}
+.lesson-preview {
+  margin: 0 0 20px;
+}
+.lesson-preview ol {
+  display: flex;
+  flex-wrap: wrap;
+  list-style: none;
+  gap: 6px 18px;
+  padding: 0;
+  margin: 6px 0 0;
+}
+.lesson-preview li {
+  font-size: 14px;
+}
+.lesson-preview li span {
+  display: inline-grid;
+  place-items: center;
+  color: var(--accent);
+  font-weight: 650;
+  background: var(--accent-light);
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+.intro textarea[readonly] {
+  field-sizing: content;
+  min-height: 8em;
+}
+.intro .primary {
+  width: 100%;
+  min-height: 48px;
+  font-size: 15px;
+}
+.intro textarea[readonly] {
+  font-family: var(--display);
+  font-size: 18px;
+  line-height: 1.55;
+  border: 1px solid var(--line);
+  padding: 14px 18px;
+}
+.course-art {
+  display: block;
+  width: 100%;
+  max-height: 180px;
+  margin: 20px 0;
+}
+.intro-guide {
+  border-top: 1px solid #735674;
+  padding-top: 18px;
+  font-size: 14px;
+}
+.intro-guide ol {
+  padding-left: 21px;
+  margin: 10px 0 0;
+  color: #f5e2ee;
+  line-height: 1.9;
+}
+.intro-guide li::marker {
+  color: #ffd4ac;
+}
+.lesson-path,
+.practice-rail ol {
+  list-style: none;
+  padding: 0;
+}
+.lesson-path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin: 0 0 24px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.lesson-path li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 550;
+}
+.lesson-path span {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.lesson-path [aria-current] {
+  font-weight: 750;
+  color: var(--accent);
+}
+.lesson-path [aria-current] span {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+.lesson-path .passed span {
+  background: #d8ebdf;
+  color: #215d45;
+  border-color: transparent;
+}
+.practice-rail li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+  font-size: 14px;
+}
+.practice-rail [aria-current] {
+  font-weight: 700;
+  color: var(--accent);
+}
+.practice-rail p {
+  font-size: 14px;
+  color: var(--muted);
+}
+.show-source {
+  background: transparent;
+  border: 0;
+  padding: 6px 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  color: var(--accent);
+}
+.lesson-view > section {
+  padding-block: clamp(18px, 2.2vw, 30px);
+}
+@media (max-width: 950px) {
+  .lesson-path {
+    gap: 6px 10px;
+  }
+  .lesson-path li {
+    font-size: 12px;
+  }
+  .lesson-path span {
+    width: 20px;
+    height: 20px;
+  }
+  .intro-guide {
+    font-size: 13px;
+  }
+}
+@media (max-width: 700px) {
+  .intro-guide,
+  .course-art {
+    display: none;
+  }
+  .intro > aside > small {
+    margin-bottom: 10px;
+  }
+  .lesson-view > section {
+    grid-row: 1;
+  }
+}
+
+@media (min-width: 701px) and (max-height: 700px) {
+  .intro {
+    margin-block: 12px;
+  }
+  .intro > section,
+  .intro > aside {
+    padding: 18px 22px;
+  }
+  .intro-title {
+    margin-bottom: 12px;
+  }
+  .intro textarea[readonly] {
+    font-size: 16px;
+    min-height: 7em;
+    padding: 10px 12px;
+  }
+  .intro label,
+  .intro p,
+  .lesson-preview {
+    margin-bottom: 10px;
+  }
+  .intro .course-art {
+    max-height: 116px;
+    margin-block: 12px;
+  }
+  .intro > aside > small {
+    margin-bottom: 14px;
+  }
+  .intro .primary {
+    min-height: 42px;
+  }
+  .intro h1 {
+    font-size: clamp(38px, 4vw, 48px);
+  }
+  .intro-guide {
+    padding-top: 10px;
   }
 }

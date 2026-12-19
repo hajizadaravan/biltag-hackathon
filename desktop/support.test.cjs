@@ -59,3 +59,19 @@ test("wrong low confidence practice requests an example", () => {
   const state = submit(practiceState(), "wrong", 20, "test");
   assert.equal(state.support, "example");
 });
+
+test("opening evidence marks only the active practice as assisted and preserves its draft", () => {
+  const { openEvidence } = require("../app/flow.mjs");
+  const s = practiceState();
+  s.draft = { answer: "0", reason: "ilk", confidence: 75 };
+  const aided = openEvidence(s);
+  assert.equal(s.help, false);
+  assert.equal(aided.support, "source");
+  assert.deepEqual(aided.draft, s.draft);
+  const next = submit(aided, "0", 75, "ilk");
+  assert.equal(next.attempts.at(-1).support, "source");
+  assert.equal(next.nodes[0].status, "green");
+  assert.equal(next.help, false);
+  assert.equal(requestHelp(aided).support, "hint");
+  assert.equal(openEvidence(requestHelp(s)).support, "hint");
+});
