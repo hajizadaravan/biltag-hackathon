@@ -194,31 +194,34 @@ test("Claude uses an empty temporary directory and disables tools", async (t) =>
   await assert.rejects(access(cwd), { code: "ENOENT" });
 });
 
-test("Codex fails closed when there is no no-tools switch", async (t) => {
+test("Codex uses isolated read-only execution with shell, integrations and agents disabled", async (t) => {
   const cli = mockCli(t, (command, args, options, input) => {
     assert.equal(command, "codex");
-    assert.deepEqual(args, ["exec", "--help"]);
-    assert.equal(input, undefined);
-    return "  --sandbox <MODE>\n";
-  });
-  await assert.rejects(
-    generate("Codex", goal, source),
-    /no verifiable --no-tools/,
-  );
-  assert.equal(cli.mock.callCount(), 1);
-});
-
-test("Codex uses a verified no-tools switch when present", async (t) => {
-  const cli = mockCli(t, (command, args, options, input) => {
-    assert.equal(command, "codex");
-    if (args.includes("--help")) return "      --no-tools\n";
-    assert.ok(args.includes("--no-tools") && args.includes("--ephemeral"));
-    assert.equal(args[args.indexOf("--sandbox") + 1], "read-only");
+    for (const flag of [
+      "--strict-config",
+      "--ignore-user-config",
+      "--ignore-rules",
+      "--ephemeral",
+      "read-only",
+      'web_search="disabled"',
+      'approval_policy="never"',
+    ])
+      assert.ok(args.includes(flag));
+    for (const tool of [
+      "shell_tool",
+      "unified_exec",
+      "hooks",
+      "apps",
+      "plugins",
+      "computer_use",
+      "multi_agent",
+    ])
+      assert.equal(args[args.indexOf(tool) - 1], "--disable");
     assert.deepEqual(JSON.parse(input.split("\n\n").at(-1)), { goal, source });
     return JSON.stringify(lesson);
   });
   assert.deepEqual(await generate("Codex", goal, source), lesson);
-  assert.equal(cli.mock.callCount(), 2);
+  assert.equal(cli.mock.callCount(), 1);
 });
 test("Claude quota errors are distinct from login failures and do not leak output", async (t) => {
   t.mock.method(childProcess, "execFile", (_c, _a, _o, callback) => {

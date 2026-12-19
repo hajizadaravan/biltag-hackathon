@@ -1,5 +1,16 @@
 export const identity = (topic) =>
   JSON.stringify([topic.title, topic.quote, !!topic.recall]);
+
+export function similarityCandidates(concepts, current) {
+  const linked = new Set([...current.incoming, ...current.outgoing]);
+  const candidates = [];
+  for (let i = concepts.length - 1; i >= 0 && candidates.length < 128; i--) {
+    const concept = concepts[i];
+    if (concept !== current && !linked.has(i)) candidates.push(concept.topic);
+  }
+  return [current.topic, ...candidates.reverse()];
+}
+
 export function graph(courses) {
   const indexes = new Map(),
     result = [];
