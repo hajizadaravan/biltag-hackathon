@@ -1,5 +1,5 @@
 import type { Attempt, Hint, MentorInput, Skill, SourceId } from '../shared/contracts'
-import { reasonFor, runSource } from './sources'
+import { limits, prepareSource, reasonFor, runSource } from './sources'
 
 const questions = {
   base: 'İndirim hangi fiyat üzerinden yapıldı?',
@@ -29,14 +29,16 @@ export function ask(input: MentorInput, signal: AbortSignal, source: SourceId = 
   return choose(source, { skill, format, error }, choices(input), signal)
 }
 
-async function timed<T>(run: (signal: AbortSignal) => Promise<T>) {
+// The login check runs first, so only the model call itself counts toward the source's limit.
+async function timed<T>(source: SourceId, run: (signal: AbortSignal) => Promise<T>) {
+  await prepareSource(source)
   const controller = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
   const deadline = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
       controller.abort()
       reject(controller.signal.reason)
-    }, 5000)
+    }, limits[source] ?? limits.api)
   })
   try {
     return await Promise.race([run(controller.signal), deadline])
@@ -47,7 +49,7 @@ async function timed<T>(run: (signal: AbortSignal) => Promise<T>) {
 
 export async function hintFor(source: SourceId, input: MentorInput, questionId: string): Promise<Hint> {
   try {
-    const key = await timed(signal => ask(input, signal, source))
+    const key = await timed(source, signal => ask(input, signal, source))
     return { questionId, source: 'model', text: choices(input)[key] }
   } catch (error) {
     const text = input.error === 'added' ? questions.base : questions.remaining
@@ -59,7 +61,7 @@ export async function suggestFor(source: SourceId, tags: Skill[]): Promise<Skill
   const allowed = [...new Set(tags)]
   const options = Object.fromEntries(allowed.map(tag => [tag, tag]))
   try {
-    const id = await timed(signal => choose(source, { task: 'goal', tags: allowed }, options, signal))
+    const id = await timed(source, signal => choose(source, { task: 'goal', tags: allowed }, options, signal))
     return allowed.filter(tag => tag === id)
   } catch {
     return allowed
@@ -79,7 +81,7 @@ export async function explainFor(source: SourceId, skill: Skill, history: Attemp
     summary: attempts.length + ' denemede ' + attempts.filter(a => a.correct).length + ' doğru yanıt var. Son yanıt ' + result + '.',
   }
   try {
-    const id = await timed(signal => choose(source, { task: 'explain', skill, events }, options, signal))
+    const id = await timed(source, signal => choose(source, { task: 'explain', skill, events }, options, signal))
     return options[id as keyof typeof options]
   } catch {
     return options.last

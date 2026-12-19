@@ -103,11 +103,31 @@ async function checkLogin(id: Cli, signal: AbortSignal) {
   } else if (!/logged in using ChatGPT/i.test(out + err)) throw new SourceError(login)
 }
 
+// API calls get 5 s. A subscription CLI starts a whole agent, which takes 5-6 s in practice.
+export const limits: Record<SourceId, number> = { api: 5000, claude: 12_000, codex: 12_000 }
+const loginTtl = 60_000
+const logins = new Map<Cli, { at: number; check: Promise<void> }>()
+
+function known(id: SourceId) {
+  return id === 'api' || id === 'claude' || id === 'codex'
+}
+
+// Checks readiness before the request limit starts. A successful login check is reused for a minute.
+export async function prepareSource(id: SourceId): Promise<void> {
+  if (!known(id)) throw new SourceError(unavailable)
+  if (id === 'api') return void apiConfig()
+  const cached = logins.get(id)
+  if (cached && Date.now() - cached.at < loginTtl) return cached.check
+  const check = checkLogin(id, AbortSignal.timeout(5000))
+  logins.set(id, { at: Date.now(), check })
+  check.catch(() => { if (logins.get(id)?.check === check) logins.delete(id) })
+  return check
+}
+
 export function listSources(): Promise<ModelSource[]> {
   return Promise.all((['api', 'claude', 'codex'] as const).map(async id => {
     try {
-      if (id === 'api') apiConfig()
-      else await checkLogin(id, AbortSignal.timeout(5000))
+      await prepareSource(id)
       return { id, ready: true }
     } catch (error) {
       return { id, ready: false, reason: reasonFor(error) }
@@ -142,7 +162,6 @@ async function requestApi(prompt: string, signal: AbortSignal) {
 }
 
 async function requestCli(id: Cli, prompt: string, signal: AbortSignal) {
-  await checkLogin(id, signal)
   const args = id === 'claude'
     ? ['-p', '--output-format', 'json', '--tools', '', '--no-session-persistence',
         '--strict-mcp-config', '--setting-sources', '']
@@ -162,13 +181,19 @@ async function requestCli(id: Cli, prompt: string, signal: AbortSignal) {
 }
 
 export async function runSource(id: SourceId, prompt: string, signal: AbortSignal): Promise<string> {
+  let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    if (id !== 'api' && id !== 'claude' && id !== 'codex') throw new SourceError(unavailable)
-    const deadline = AbortSignal.any([signal, AbortSignal.timeout(5000)])
+    await prepareSource(id)
+    signal.throwIfAborted()
+    const limit = new AbortController()
+    timer = setTimeout(() => limit.abort(new DOMException('Timed out', 'TimeoutError')), limits[id])
+    const deadline = AbortSignal.any([signal, limit.signal])
     const text = id === 'api' ? await requestApi(prompt, deadline) : await requestCli(id, prompt, deadline)
     if (typeof text !== 'string' || !text.trim()) throw new SourceError(unavailable)
     return text
   } catch (error) {
     throw new SourceError(reasonFor(error))
+  } finally {
+    clearTimeout(timer)
   }
 }

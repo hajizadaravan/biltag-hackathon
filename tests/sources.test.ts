@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -9,6 +9,10 @@ let reasonFor: Sources['reasonFor']
 let runSource: Sources['runSource']
 
 let bin: string
+// Real-time waits that fake setTimeout cannot stall.
+function tick() { return new Promise(resolve => setImmediate(resolve)) }
+async function until(done: () => boolean) { while (!done()) await tick() }
+async function pause(ms: number) { const end = performance.now() + ms; await until(() => performance.now() >= end) }
 function fake(name: string, code: string) {
   writeFileSync(join(bin, name), '#!' + process.execPath + '\n' + code, { mode: 0o700 })
 }
@@ -30,6 +34,7 @@ afterEach(() => {
 })
 
 it('distinguishes missing executable, missing subscription and logged in', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
   fake('codex', "console.error('Logged in using ChatGPT')")
   const result = await listSources()
   expect(result.map(s => s.id)).toEqual(['api', 'claude', 'codex'])
@@ -38,6 +43,7 @@ it('distinguishes missing executable, missing subscription and logged in', async
   fake('claude', "console.log(JSON.stringify({ loggedIn:false, email:'secret' }))")
   fake('codex', "console.error('Logged in using an API key')")
   vi.stubEnv('MODEL_KEY', '')
+  vi.advanceTimersByTime(61_000) // past the cached codex login
   const unavailable = await listSources()
   expect(unavailable.every(s => !s.ready)).toBe(true)
   expect(unavailable[1].reason).toMatch(/Giriş/)
@@ -115,4 +121,42 @@ it('leaves an unset config directory out of the child environment', async () => 
     else console.log(JSON.stringify({ result: String('CLAUDE_CONFIG_DIR' in process.env) }))
   `)
   expect(await runSource('claude', 'pick', AbortSignal.timeout(2000))).toBe('false')
+})
+
+it('caches a successful login check for a minute and rechecks a failed one', async () => {
+  const log = join(bin, 'checks')
+  fake('claude', `
+    const fs = require('node:fs')
+    fs.appendFileSync(${JSON.stringify(log)}, 'x')
+    console.log(JSON.stringify({ loggedIn: fs.readFileSync(${JSON.stringify(log)}, 'utf8').length > 1 }))
+  `)
+  const checks = () => readFileSync(log, 'utf8').length
+  vi.useFakeTimers({ toFake: ['Date'] })
+  expect((await listSources())[1].ready).toBe(false)
+  expect((await listSources())[1].ready).toBe(true)
+  expect(checks()).toBe(2)
+  vi.advanceTimersByTime(59_000)
+  expect((await listSources())[1].ready).toBe(true)
+  expect(checks()).toBe(2)
+  vi.advanceTimersByTime(2_000)
+  await listSources()
+  expect(checks()).toBe(3)
+})
+
+it('gives a subscription CLI twelve seconds after its login check', async () => {
+  const started = join(bin, 'started')
+  fake('claude', `
+    if (process.argv[2] === 'auth') console.log('{"loggedIn":true}')
+    else { require('node:fs').writeFileSync(${JSON.stringify(started)}, ''); setInterval(() => {}, 1000) }
+  `)
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  let settled = false
+  const pending = runSource('claude', 'pick', new AbortController().signal).finally(() => { settled = true })
+  pending.catch(() => {})
+  await until(() => existsSync(started))
+  await vi.advanceTimersByTimeAsync(11_999)
+  await pause(300)
+  expect(settled).toBe(false)
+  await vi.advanceTimersByTimeAsync(1)
+  await expect(pending).rejects.toThrow('Yanıt süresi doldu.')
 })

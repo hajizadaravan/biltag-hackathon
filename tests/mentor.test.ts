@@ -2,11 +2,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { openStore } from '../src/server/store'
 import { makeApi } from '../src/server/session'
 import { ask } from '../src/server/mentor'
-import { listSources, runSource } from '../src/server/sources'
+import { listSources, prepareSource, runSource } from '../src/server/sources'
 import type { Api, Snapshot } from '../src/shared/contracts'
 
-vi.mock('../src/server/sources', () => ({
-  runSource: vi.fn(), listSources: vi.fn(), reasonFor: () => 'Kaynak kullanılamıyor.',
+vi.mock('../src/server/sources', async original => ({
+  limits: (await original<typeof import('../src/server/sources')>()).limits,
+  runSource: vi.fn(), listSources: vi.fn(), prepareSource: vi.fn(), reasonFor: () => 'Kaynak kullanılamıyor.',
 }))
 
 let db: ReturnType<typeof openStore>
@@ -52,6 +53,36 @@ it('aborts at five seconds even if the source never settles', async () => {
   await vi.advanceTimersByTimeAsync(1)
   expect((await pending).source).toBe('ready')
   expect(model.mock.calls[0][2].aborted).toBe(true)
+})
+
+it('gives subscription sources twelve seconds', async () => {
+  await api.useSource(id, 'codex')
+  vi.useFakeTimers()
+  model.mockImplementation(() => new Promise(() => {}))
+  const pending = api.hint(id, first.current.id)
+  await vi.advanceTimersByTimeAsync(11_999)
+  expect(model.mock.calls[0][2].aborted).toBe(false)
+  await vi.advanceTimersByTimeAsync(1)
+  expect((await pending).source).toBe('ready')
+  expect(model.mock.calls[0][2].aborted).toBe(true)
+})
+
+it('starts the limit only after the login check', async () => {
+  await api.useSource(id, 'codex')
+  vi.useFakeTimers()
+  vi.mocked(prepareSource).mockImplementation(() => new Promise(resolve => setTimeout(resolve, 4000)))
+  model.mockImplementation(() => new Promise(() => {}))
+  const pending = api.hint(id, first.current.id)
+  await vi.advanceTimersByTimeAsync(4000 + 11_999)
+  expect(model.mock.calls[0][2].aborted).toBe(false)
+  await vi.advanceTimersByTimeAsync(1)
+  expect((await pending).source).toBe('ready')
+})
+
+it('falls back with the reason when the source is not ready', async () => {
+  vi.mocked(prepareSource).mockRejectedValue(new Error('Giriş yapılmadı.'))
+  expect(await api.hint(id, first.current.id)).toMatchObject({ source: 'ready', reason: 'Kaynak kullanılamıyor.' })
+  expect(model).not.toHaveBeenCalled()
 })
 
 it('persists assistance before waiting and drops a late answer', async () => {
