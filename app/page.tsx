@@ -1,0 +1,390 @@
+"use client";
+import { useState, useEffect } from "react";
+import { lesson, material, start, submit } from "./flow.mjs";
+type Topic = (typeof lesson)[number] & { status: string };
+type Attempt = {
+  id: string;
+  phase: string;
+  answer: string;
+  reason: string;
+  confidence: number;
+  help: boolean;
+  correct: boolean | null;
+  time: number;
+};
+type Course = {
+  goal: string;
+  source: string;
+  nodes: Topic[];
+  attempts: Attempt[];
+};
+type Session = Course & {
+  model: string;
+  phase: string;
+  index: number;
+  help: boolean;
+  history: Course[];
+};
+declare global {
+  interface Window {
+    learning: {
+      load(): Promise<Session | null>;
+      save(s: Session): Promise<void>;
+      generate(m: string, g: string, t: string): Promise<Topic[]>;
+    };
+  }
+}
+const labels: Record<string, string> = {
+  measure: "Ön değerlendirme",
+  predict: "Tahmin",
+  teach: "Uygulama",
+  ready: "Ders tamamlandı",
+  practice: "Bağımsız çalışma",
+  done: "Oturum özeti",
+};
+const states: Record<string, string> = {
+  gray: "Bekliyor",
+  blue: "Öğreniliyor",
+  yellow: "Tekrar gerekli",
+  green: "Uygulandı",
+  purple: "Bağımsız çözüldü",
+};
+export default function Home() {
+  const [s, set] = useState<Session | null>(null),
+    [model, M] = useState("Yerel"),
+    [goal, G] = useState("Python listelerini okumak"),
+    [source, S] = useState(material),
+    [setup, U] = useState(false),
+    [busy, B] = useState(true),
+    [error, E] = useState(""),
+    [focus, F] = useState<Topic | null>(null),
+    [answer, A] = useState(""),
+    [reason, R] = useState(""),
+    [confidence, C] = useState(50);
+  useEffect(() => {
+    window.learning
+      .load()
+      .then((x) => {
+        set(x);
+        M(x?.model || "Yerel");
+      })
+      .catch((e) => E(e.message))
+      .finally(() => B(false));
+  }, []);
+  async function save(x: Session) {
+    await window.learning.save(x);
+    set(x);
+  }
+  async function act(f: () => Promise<void>) {
+    B(true);
+    E("");
+    try {
+      await f();
+    } catch (e) {
+      E(String(e));
+    } finally {
+      B(false);
+    }
+  }
+  const n = s?.nodes[s.index],
+    phase = s?.phase || "",
+    editing = setup || !s,
+    local = model === "Yerel";
+  const question =
+    n &&
+    (
+      {
+        measure: n.measure,
+        predict: n.predict,
+        teach: n.question,
+        practice: n.practice,
+      } as Record<string, string>
+    )[phase];
+  return (
+    <>
+      <header>
+        <strong>
+          <i>✳</i> Learning
+        </strong>
+        <span>Çalışma alanım</span>
+        <select
+          aria-label="Model"
+          disabled={busy}
+          value={model}
+          onChange={(e) => {
+            const v = e.target.value;
+            M(v);
+            if (s) act(() => save({ ...s, model: v }));
+          }}
+        >
+          {["Yerel", "Codex", "Claude", "Ollama"].map((x) => (
+            <option disabled={x === "Codex"} key={x}>
+              {x}
+            </option>
+          ))}
+        </select>
+        {s && (
+          <button
+            disabled={busy}
+            onClick={() => {
+              U(!setup);
+              F(null);
+              E("");
+            }}
+          >
+            {setup ? "Derse dön" : "+ Yeni hedef"}
+          </button>
+        )}
+      </header>
+      {error && <p role="alert">{error}</p>}
+      {editing ? (
+        <main className="intro">
+          <aside>
+            <small>01 / BAŞLANGIÇ</small>
+            <h1>
+              Bugün ne <br />
+              öğrenelim?
+            </h1>
+            <p>
+              Bir hedef seç. Kaynağından kısa sorularla başlayalım, ardından
+              eksiklerine göre yolunu çizelim.
+            </p>
+            <div className="motif">
+              ◯ ── ◉<br />
+              　　　 │<br />
+              　◉ ── ◎
+            </div>
+          </aside>
+          <section>
+            <h2>{local ? "Örnek ders" : "Yeni ders"}</h2>
+            <label>
+              Hedef
+              <input
+                value={local ? "Python listelerini okumak" : goal}
+                readOnly={local}
+                onChange={(e) => G(e.target.value)}
+              />
+            </label>
+            <label>
+              Kaynak metin
+              <textarea
+                rows={7}
+                value={local ? material : source}
+                readOnly={local}
+                onChange={(e) => S(e.target.value)}
+              />
+            </label>
+            <p>
+              {local
+                ? "Bu hazır ders çevrimdışı çalışır. Kendi metnin için üstten bir model seç."
+                : model === "Ollama"
+                  ? "Hedef ve metin bu Mac’te Ollama’ya iletilir."
+                  : "Başlattığında hedef ve metin " +
+                    model +
+                    " hizmetine gönderilir. Hesap kotan kullanılabilir."}
+            </p>
+            <button
+              className="primary"
+              disabled={busy || !goal.trim() || !source.trim()}
+              onClick={() =>
+                act(async () => {
+                  const g = local ? "Python listelerini okumak" : goal,
+                    t = local ? material : source;
+                  const nodes = local
+                    ? lesson
+                    : await window.learning.generate(model, g, t);
+                  await save(start(g, t, nodes, model, s) as Session);
+                  U(false);
+                  F(null);
+                  A("");
+                  R("");
+                  C(50);
+                })
+              }
+            >
+              {busy ? "Hazırlanıyor…" : "Derse başla →"}
+            </button>
+          </section>
+        </main>
+      ) : (
+        s &&
+        n && (
+          <main>
+            <aside>
+              <small>ÖĞRENME YOLU</small>
+              <h2>{s.goal}</h2>
+              {s.nodes.map((x, i) => (
+                <button
+                  className={"node " + (i === s.index ? "current" : "")}
+                  key={x.id}
+                  onClick={() => F(x)}
+                >
+                  <b className={x.status} />
+                  <div>
+                    {x.title}
+                    <em>
+                      {states[x.status]}
+                      {x.requires.length
+                        ? " · " +
+                          x.requires
+                            .map(
+                              (id) => s.nodes.find((y) => y.id === id)?.title,
+                            )
+                            .join(" + ")
+                        : ""}
+                    </em>
+                  </div>
+                </button>
+              ))}
+              <p>
+                {s.attempts.length} kayıt · {s.history.length + 1} ders
+              </p>
+              {s.history.map((h, i) => (
+                <details key={i}>
+                  <summary>{h.goal}</summary>
+                  {h.nodes.map((x) => (
+                    <button key={x.id} onClick={() => F(x)}>
+                      {x.title}
+                    </button>
+                  ))}
+                </details>
+              ))}
+            </aside>
+            <section>
+              {focus ? (
+                <>
+                  <button onClick={() => F(null)}>← Oturuma dön</button>
+                  <h2>{focus.title}</h2>
+                  <blockquote>{focus.quote}</blockquote>
+                  {[...s.history, s].map((h, i) => {
+                    const matches = h.nodes.filter(
+                      (x) =>
+                        x === focus ||
+                        (!h.nodes.includes(focus) &&
+                          x.quote === focus.quote &&
+                          x.title === focus.title),
+                    );
+                    return (
+                      matches.length > 0 && (
+                        <article key={i}>
+                          <h3>
+                            {i + 1} · {h.goal}
+                          </h3>
+                          <details>
+                            <summary>Kaynağın tamamı</summary>
+                            {h.source}
+                          </details>
+                          {h.attempts
+                            .filter((a) => matches.some((m) => a.id === m.id))
+                            .map((a, j) => (
+                              <p key={j}>
+                                {labels[a.phase]} ·{" "}
+                                {a.help ? "Yardımlı" : "Yardımsız"} · %
+                                {a.confidence}
+                                <br />
+                                <strong>{a.answer}</strong>{" "}
+                                {a.correct === null
+                                  ? ""
+                                  : a.correct
+                                    ? "✓"
+                                    : "×"}{" "}
+                                {a.reason}
+                              </p>
+                            ))}
+                        </article>
+                      )
+                    );
+                  })}
+                </>
+              ) : (
+                <>
+                  <small>
+                    {labels[phase]}　 /　{1 + s.index} · {s.nodes.length}
+                  </small>
+                  {question ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!answer.trim() || busy) return;
+                        act(async () => {
+                          await save(submit(s, answer, confidence, reason));
+                          A("");
+                          R("");
+                          C(50);
+                        });
+                      }}
+                    >
+                      {phase === "teach" && <p>{n.explanation}</p>}
+                      <h2>{question}</h2>
+                      {s.help && (
+                        <blockquote>
+                          Tekrar deneyelim. {n.hint}
+                          <br />
+                          {n.example}
+                        </blockquote>
+                      )}
+                      <input
+                        aria-label="Yanıt"
+                        placeholder="Kısa yanıtın"
+                        value={answer}
+                        onChange={(e) => A(e.target.value)}
+                      />
+                      <label>
+                        Nasıl düşündün?
+                        <textarea
+                          rows={2}
+                          value={reason}
+                          onChange={(e) => R(e.target.value)}
+                          placeholder="Aklından geçenleri yaz…"
+                        />
+                      </label>
+                      <label>
+                        Eminlik · %{confidence}
+                        <input
+                          type="range"
+                          value={confidence}
+                          onChange={(e) => C(+e.target.value)}
+                        />
+                      </label>
+                      <button
+                        disabled={busy || !answer.trim()}
+                        className="primary"
+                      >
+                        {phase === "predict" ? "Açıklamayı gör" : "Yanıtla →"}
+                      </button>
+                      <details>
+                        <summary>Kaynak bölümünü göster</summary>
+                        {n.quote}
+                      </details>
+                    </form>
+                  ) : (
+                    <>
+                      <h2>{labels[phase]}</h2>
+                      <p>
+                        Kaynağı ve yanıtlarını görmek için soldaki konulardan
+                        birini seç.
+                      </p>
+                      {phase === "ready" ? (
+                        <button
+                          className="primary"
+                          disabled={busy}
+                          onClick={() => act(() => save(submit(s, "", 0, "")))}
+                        >
+                          Yeni sorularla çalış →
+                        </button>
+                      ) : (
+                        <button className="primary" onClick={() => U(true)}>
+                          Yeni hedef seç
+                        </button>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+            </section>
+          </main>
+        )
+      )}
+    </>
+  );
+}

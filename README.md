@@ -1,0 +1,17 @@
+# Learning · Mac üçün ilk sınaq
+
+Apple Silicon üçün Electron, Next.js və TypeScript. Learning müvəqqəti addır. Bu layihə əvvəlki MVP-dən ayrıdır.
+
+## İşə salma
+
+Hazır tətbiq üçün `open dist/mac-arm64/Learning.app` işlət. Mənbədən başlamaq üçün Node 26 ilə `npm ci`, Electron binary-si quraşdırılmayıbsa `node node_modules/electron/install.js`, sonra `npm run build` və `npm start` işlət. `npm test` məntiqi, `node smoke.cjs` müvəqqəti qovluqda real Electron pəncərəsini yoxlayır.
+
+## Demo
+
+Yerel seçimi hazır türk dilində Python dərsidir. İlk suala 0, ikinciyə 8 yaz. Proqnozdan sonra 12 yaz, nümunə görünəndə tətbiqi bağlayıb aç. Eyni suala 36 cavabını ver. Ayrıca məşqdə 0 və 32 yaz. Solda mövzuya basıb sitatı və cəhdləri aç.
+
+## Məhdudiyyətlər
+
+Şəxsi məlumatlar ~/Documents/Learning/Mac altında açıq JSON formatındadır. Documents buludla sinxronlaşdırıla bilər. Yeni hədəfə keçəndə əvvəlki dərsin sübutları qalır, həmin sessiyaya yenidən daxil olmaq hələ mümkün deyil. Eyni başlıq və eyni sitat olan dərslər birlikdə göstərilir. Semantik uyğunluq yoxlanmır.
+
+Claude və Ollama üçün yerli quraşdırma tələb olunur. Canlı sorğular yoxlanmayıb. Codex bu CLI versiyasında deaktivdir. Model seçimi növbəti dərsin yaradılmasına təsir edir. Cari dərs sabitdir. Cavab açarı ilə dəqiq müqayisə aparılır. Əminlik və əsaslandırma saxlanılır, hələ çətinliyi dəyişmir.

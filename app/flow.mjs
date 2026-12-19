@@ -1,0 +1,118 @@
+export const lesson = [
+  {
+    id: "py.index",
+    title: "İlk konum",
+    requires: [],
+    quote:
+      "Python listelerinde ilk öğenin indeksi 0’dır. Sonraki her öğede indeks bir artar.",
+    explanation:
+      "Köşeli parantezdeki sayı, baştan kaç adım ilerleyeceğini söyler.",
+    example: "[7, 4][0] → 7. Hiç adım atmadan ilk öğeyi alırsın.",
+    measure: "İlk öğenin indeksi kaçtır?",
+    measureKey: "0",
+    predict: "İndeks bir artınca hangi yöne gidersin?",
+    question: "[8, 3, 5][0] hangi sayıyı verir?",
+    key: "8",
+    practice: "[31, 18, 12] içinden 31’i almak için hangi indeksi yazarsın?",
+    practiceKey: "0",
+    hint: "Başlangıç noktasında kaç adım attın?",
+  },
+  {
+    id: "py.lookup",
+    title: "Değeri bulma",
+    requires: ["py.index"],
+    quote:
+      "liste[i] ifadesi i indeksindeki öğeyi verir. Örneğin [6, 9, 2][1] sonucu 9’dur.",
+    explanation:
+      "İlk konum 0. İkinci konum 1, üçüncü konum 2. Önce konumu bul, sonra oradaki değeri oku.",
+    example: "[10, 20, 30][2] → 30 çünkü 0’dan başlayıp iki adım ilerledik.",
+    measure: "[4, 7, 2][1] sonucu nedir?",
+    measureKey: "7",
+    predict: "[15, 30, 45][2] ilk mi, son mu?",
+    question: "[12, 24, 36, 48][2] hangi sayıyı verir?",
+    key: "36",
+    practice: "Günlük satışlar [23, 40, 11, 32]. satışlar[3] kaçtır?",
+    practiceKey: "32",
+    hint: "Her sayının altına sıfırdan başlayarak konumunu yaz.",
+  },
+];
+export const material = lesson.map((n) => n.quote).join("\n");
+export function start(goal, source, nodes, model, old) {
+  if (
+    !goal.trim() ||
+    !source.trim() ||
+    !nodes.length ||
+    nodes.some((n) => !n.quote || !source.includes(n.quote))
+  )
+    throw Error("Yeterli kaynak yok. İlgili metni ekle.");
+  const history = old
+    ? [
+        ...old.history,
+        {
+          goal: old.goal,
+          source: old.source,
+          nodes: old.nodes,
+          attempts: old.attempts,
+        },
+      ]
+    : [];
+  return {
+    goal,
+    source,
+    nodes: nodes.map((n) => ({ ...n, status: "gray" })),
+    model,
+    history,
+    phase: "measure",
+    index: 0,
+    attempts: [],
+    help: false,
+  };
+}
+export function submit(prev, answer, confidence, reason) {
+  const s = structuredClone(prev),
+    { phase, index, nodes } = s,
+    n = nodes[index];
+  if (phase === "ready") {
+    return { ...s, index: 0, phase: "practice", help: false };
+  }
+  if (phase === "done") return s;
+  const key = { measure: n.measureKey, teach: n.key, practice: n.practiceKey }[
+    phase
+  ];
+  const correct = key ? answer.trim() === key.trim() : null;
+  s.attempts.push({
+    id: n.id,
+    phase,
+    answer,
+    confidence,
+    reason,
+    correct,
+    help: s.help,
+    time: Date.now(),
+  });
+  if (phase === "predict") {
+    s.phase = "teach";
+    n.status = "blue";
+    return s;
+  }
+  if (phase === "measure") {
+    n.status = correct ? "green" : "yellow";
+    if (++s.index < nodes.length) return s;
+  } else if (!correct) {
+    s.help = true;
+    n.status = "yellow";
+    return s;
+  } else {
+    n.status = phase === "practice" && !s.help ? "purple" : "green";
+    s.help = false;
+  }
+  if (phase === "practice") {
+    if (index + 1 < nodes.length) s.index++;
+    else s.phase = "done";
+  } else {
+    const next = nodes.findIndex((x) => x.status === "yellow");
+    s.index = Math.max(0, next);
+    s.phase = next < 0 ? "ready" : "predict";
+  }
+  return s;
+}

@@ -1,0 +1,39 @@
+{
+  "name": "learning-mac",
+  "version": "1.0.0",
+  "description": "",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "test": "node --test desktop/*.test.cjs",
+    "build": "next build --webpack",
+    "start": "env -u ELECTRON_RUN_AS_NODE electron ."
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "electron": "^39.8.10",
+    "electron-builder": "^26.18.0",
+    "next": "^16.5.3",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.9.3"
+  },
+  "build": {
+    "appId": "local.learning.mac",
+    "productName": "Learning",
+    "files": [
+      "desktop/*.cjs",
+      "!desktop/*.test.cjs",
+      "out/**/*"
+    ],
+    "mac": {
+      "identity": null,
+      "target": "dmg"
+    }
+  }
+}
