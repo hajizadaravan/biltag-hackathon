@@ -60,3 +60,14 @@ test("an uncertain explanation triggers a worked example regardless of confidenc
   a.equal(s.attempts.at(-1).support, "example");
   a.equal(s.nodes[0].status, "green");
 });
+test("resuming a lesson preserves its number and consumes drafts on submission", () => {
+  const { resume } = require("../app/flow.mjs");
+  const first = start("A", material, lesson, "Yerel");
+  first.draft = { answer: "0", reason: "start", confidence: 70 };
+  const second = start("B", material, lesson, "Yerel", first);
+  const restored = resume(second, 0);
+  a.equal(restored.ordinal, 0);
+  a.equal(restored.history[0].ordinal, 1);
+  a.equal(submit(restored, "0", 70, "start").draft, undefined);
+  a.equal(restored.draft.answer, "0");
+});
