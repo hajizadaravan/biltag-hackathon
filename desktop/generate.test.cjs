@@ -172,6 +172,7 @@ test("Claude uses an empty temporary directory and disables tools", async (t) =>
   const cli = mockCli(t, async (command, args, options, input) => {
     cwd = options.cwd;
     assert.equal(command, "claude");
+    assert.equal(options.env.USER, process.env.USER);
     assert.equal(dirname(cwd), tmpdir());
     assert.match(basename(cwd), /^learning-lesson-/);
     assert.deepEqual(await readdir(cwd), []);
@@ -218,4 +219,21 @@ test("Codex uses a verified no-tools switch when present", async (t) => {
   });
   assert.deepEqual(await generate("Codex", goal, source), lesson);
   assert.equal(cli.mock.callCount(), 2);
+});
+test("Claude quota errors are distinct from login failures and do not leak output", async (t) => {
+  t.mock.method(childProcess, "execFile", (_c, _a, _o, callback) => {
+    callback(
+      new Error("failed"),
+      "You've hit your 5-hour limit · resets 5:40pm (Europe/Istanbul) private text",
+      "",
+    );
+    return {};
+  });
+  await assert.rejects(
+    generate("Claude", goal, source),
+    (e) =>
+      e.message.includes("limit") &&
+      e.message.includes("5:40pm") &&
+      !e.message.includes("private"),
+  );
 });

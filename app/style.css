@@ -209,3 +209,14 @@ label select {
   width: 100%;
   margin: 8px 0 16px;
 }
+[role="status"] {
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  justify-content: space-between;
+}
+[role="status"] button {
+  flex-shrink: 0;
+}
