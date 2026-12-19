@@ -1,0 +1,5 @@
+{
+  "text": "Etiket bedeli üzerinden %{percent} indirim uygulanan bir çanta için kasada {sale} TL tahsil edilmiştir. İndirimden önceki fiyat kaç TL’dir?",
+  "plain": "Bir ürünün fiyatı %{percent} düştü. Yeni fiyatı {sale} TL. Eski fiyatı kaç TL?",
+  "visual": "İndirim %{percent} · Şimdi {sale} TL · Önce kaç TL?"
+}
