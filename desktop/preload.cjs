@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 let generationId = 0;
 contextBridge.exposeInMainWorld("learning", {
   feedback: (model, data) => ipcRenderer.invoke("feedback", model, data),
+  ask: (model, data) => ipcRenderer.invoke("ask", model, data),
   readiness: () => ipcRenderer.invoke("readiness"),
   setKey: (model, value) => ipcRenderer.invoke("key", model, value),
   load: () => ipcRenderer.invoke("load"),

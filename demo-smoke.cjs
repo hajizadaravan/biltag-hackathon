@@ -60,10 +60,8 @@ async function answer(t) {
   await click("Ön koşulu çalış · İlk konum");
   await field.fill("8");
   await field.press("Enter");
-  await p
-    .getByText(/12, 24, 36, 48/)
-    .first()
-    .waitFor();
+  // Past questions stay in the reading flow, so wait for the question card.
+  await p.locator("form h2", { hasText: /12, 24, 36, 48/ }).waitFor();
   assert.equal(await field.inputValue(), "3");
   await answer("36");
   await click("Yeni sorularla çalış →");
