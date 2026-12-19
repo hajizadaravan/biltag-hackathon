@@ -38,8 +38,21 @@ ipcMain.handle("save", (_, s) => {
   store.save(s);
   pendingDraft = undefined;
 });
-ipcMain.handle("generate", (_, model, goal, source) =>
-  require("./generate.cjs").generate(model, goal, source),
+ipcMain.handle(
+  "generate",
+  ({ senderFrame }, model, goal, source, generationId) => {
+    const onProgress = Number.isSafeInteger(generationId)
+      ? (titles) => {
+          if (senderFrame && !senderFrame.isDestroyed())
+            senderFrame.send("lesson-progress", {
+              generationId,
+              provisional: true,
+              titles,
+            });
+        }
+      : undefined;
+    return require("./generate.cjs").generate(model, goal, source, onProgress);
+  },
 );
 ipcMain.handle("similarity", (_, items) =>
   require("./similarity.cjs").similar(items, 0),

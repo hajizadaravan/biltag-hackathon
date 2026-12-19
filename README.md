@@ -71,3 +71,11 @@ Ollama işləyəndə `OLLAMA_MODEL=qwen3:4b node ollama-smoke.cjs` yerli modelə
 ## Çətin sualdan əvvəlki mövzuya qayıtmaq
 
 Dərsdə səhv cavabdan və ya məşqdə kömək aldıqdan sonra “Ön koşulu çalış” ilə asılı mövzulardan birini seç. Həmin mövzunun tətbiq sualını düzgün cavablandıranda əvvəlki suala qayıdırsan. “Asıl soruya dön” ilə təkrarı yarımçıq saxlamaq da mümkündür. İlk sualdakı qaralama, əsaslandırma, əminlik və kömək vəziyyəti bərpa olunur. Təkrar cəhdləri xəritədə ayrıca görünür və sərbəst məşq nəticəsi sayılmır.
+
+## Model ayarları və bilik xəritəsi
+
+**Model ayarları** pəncərəsində yerli modellərin, CLI hesablarının və API açarlarının vəziyyətini yoxla. Model seçimi açıq suala və qaralamaya təsir etmir. Açarın Keychain-də olması sorğunun uğurlu olacağına zəmanət vermir.
+
+Ollama ilə dərs yaradılarkən hazır olan mövzuların başlıqları qaralama kimi görünür. Dərs yalnız bütün cavab alındıqdan, struktur və sitatlar yoxlandıqdan sonra açılır. Digər modellər hazır cavabı birdəfəlik göstərir.
+
+Python və satış nümunələrində dərs zamanı indekslərə basıb nəticəni dəyişmək və iki satış rəqəmi arasındakı fərqi vurğulamaq olur. Bilik xəritəsində oxlar ilkin mövzudan ondan asılı mövzuya gedir. Rəng həmin anlayışın son cəhdi olan dərsdəki vəziyyətini göstərir. Düyünü seçəndə mənbə və hər dərsin cəhdləri aşağıda açılır. Böyütmə düymələri görünüşü dəyişir. Klaviatura ilə keçid üçün Tab və Enter istifadə et.

@@ -1,0 +1,140 @@
+.example-lab {
+  margin: 16px 0 20px;
+  padding: clamp(14px, 2.4vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--field);
+}
+
+.example-lab h3 {
+  margin: 0 0 5px;
+  color: var(--accent);
+  font: 600 clamp(20px, 2.5vw, 26px)/1.15 var(--display);
+}
+
+.example-lab p {
+  margin: 0 0 14px;
+  color: var(--muted);
+}
+
+.example-lab-list {
+  display: block;
+  margin-bottom: 10px;
+  color: var(--accent);
+}
+
+.example-lab-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.example-lab .example-lab-choices button {
+  display: grid;
+  flex: 1 0 94px;
+  justify-items: center;
+  gap: 3px;
+  margin: 0;
+  padding: 10px 8px;
+  border: 1px solid var(--control-line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--accent);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.example-lab .example-lab-choices button strong {
+  font: 600 28px/1.2 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+.example-lab .example-lab-choices button:hover,
+.example-lab .example-lab-toggle:hover {
+  background: var(--accent-light);
+  color: var(--accent);
+}
+
+.example-lab .example-lab-choices button[aria-pressed="true"],
+.example-lab .example-lab-toggle[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--paper);
+}
+
+.example-lab-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-top: 12px;
+  padding: 8px 11px;
+  border-radius: 6px;
+  background: var(--accent-light);
+  color: var(--accent);
+}
+
+.example-lab-result code {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.example-lab-chart {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+
+.example-lab-chart dt {
+  margin-bottom: 2px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.example-lab-chart dd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.example-lab-bar-track {
+  display: block;
+  overflow: hidden;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--rail);
+}
+
+.example-lab-bar {
+  display: flex;
+  justify-content: flex-end;
+  overflow: hidden;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.example-lab-bar-gap {
+  border-left: 1px solid var(--accent);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--accent-light) 0 3px,
+    var(--control-line) 3px 5px
+  );
+}
+
+.example-lab .example-lab-toggle {
+  margin: 0;
+  border: 1px solid var(--control-line);
+  background: var(--paper);
+  color: var(--accent);
+}
+
+.example-lab-sales-result:empty {
+  margin: 0;
+  padding: 0;
+}
