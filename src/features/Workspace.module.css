@@ -637,6 +637,7 @@
 
 /* Main */
 .rest main {
+  position: relative;
   overflow: auto;
   outline: none;
 }
