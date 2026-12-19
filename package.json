@@ -7,7 +7,11 @@
     "test": "node --test desktop/*.test.cjs",
     "build": "next build --webpack",
     "start": "env -u ELECTRON_RUN_AS_NODE electron .",
-    "build:apple": "mkdir -p bin && swiftc -parse-as-library native/Lesson.swift -o bin/lesson"
+    "build:apple": "mkdir -p bin && swiftc -parse-as-library native/Lesson.swift -o bin/lesson",
+    "build:credentials": "mkdir -p bin && swiftc -parse-as-library native/Credentials.swift -o bin/credentials",
+    "build:similarity": "mkdir -p bin && swiftc -parse-as-library native/Similarity.swift -o bin/similarity",
+    "prebuild": "npm run build:apple && npm run build:credentials && npm run build:similarity",
+    "dist": "npm run build && electron-builder --mac dmg --arm64 --config.directories.output=dist/v1"
   },
   "keywords": [],
   "type": "commonjs",
@@ -40,6 +44,14 @@
       {
         "from": "bin/lesson",
         "to": "lesson"
+      },
+      {
+        "from": "bin/credentials",
+        "to": "credentials"
+      },
+      {
+        "from": "bin/similarity",
+        "to": "similarity"
       }
     ]
   }

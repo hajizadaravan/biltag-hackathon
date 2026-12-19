@@ -37,7 +37,9 @@ adım adım çözer. Yeni kavram, olgu veya kaynağın desteklemediği kural ekl
 measure bir kısa ön ölçüm, predict çözümden önce düşünme istemi, question bir kavrama sorusu,
 practice ise yeni bir uygulama olsun. hint cevabı vermeden yön göstersin.
 measureKey, key ve practiceKey ilgili soruya tek bir kesin yanıt versin. Her biri en çok
-48 karakter ve 5 sözcük olsun. Seçenek, açıklama veya satır sonu ekleme.`;
+48 karakter ve 5 sözcük olsun. Seçenek, açıklama veya satır sonu ekleme.
+İlk düğümde id "1", requires [] zorunlu. İkinci düğümde id "2", requires yalnızca [] veya ["1"] olabilir. Bağımsız konularda [] kullan.
+measure, question ve practice üç farklı, tüm verileri içeren, tek cevaplı soru olmalı. Hesaplamada birimi soruda belirt ve yalnız sayı iste. Örnek: "3 ve 4 kenarlı dikdörtgenin alanı kaç birimkaredir?" için yanıt "12". Cevapta işlem ve birim yazma.`;
 
 function validate(output, source) {
   let nodes;
@@ -124,6 +126,13 @@ function runCli(command, args, cwd, input) {
         const output = String(stdout || "") + " " + String(stderr || "");
         if (!error) resolve(stdout);
         else if (
+          command === "codex" &&
+          /out of credits|usage limit|rate limit/i.test(stderr || "")
+        )
+          reject(
+            new Error("Codex kullanım kotası doldu. Başka bir model seç."),
+          );
+        else if (
           command === "claude" &&
           /hit your .*limit|usage limit|rate limit/i.test(output)
         ) {
@@ -157,34 +166,15 @@ function runCli(command, args, cwd, input) {
   });
 }
 
-async function generateWithCli(model, input) {
+async function generateWithCli(model, input, policy) {
   const cwd = await mkdtemp(join(tmpdir(), "learning-lesson-"));
   try {
     if (model === "Codex") {
-      const help = await runCli("codex", ["exec", "--help"], cwd);
-      // A read-only sandbox still allows tool calls. Require a CLI-level switch.
-      if (!/^\s+--no-tools(?:\s|$)/m.test(help)) {
-        throw new Error(
-          "Installed Codex CLI has no verifiable --no-tools mode",
-        );
-      }
       return await runCli(
         "codex",
-        [
-          "exec",
-          "--no-tools",
-          "--sandbox",
-          "read-only",
-          "--skip-git-repo-check",
-          "--ignore-user-config",
-          "--ignore-rules",
-          "--ephemeral",
-          "-c",
-          'approval_policy="never"',
-          "-",
-        ],
+        require("./codex.cjs").args,
         cwd,
-        `${instructions}\n\n${input}`,
+        policy + "\n\n" + input,
       );
     }
     return await runCli(
@@ -206,7 +196,7 @@ async function generateWithCli(model, input) {
         "none",
         "--no-session-persistence",
         "--system-prompt",
-        instructions,
+        policy,
       ],
       cwd,
       input,
@@ -231,7 +221,7 @@ async function ollamaRequest(path, body) {
   return response.json();
 }
 
-async function generateWithOllama(input) {
+async function generateWithOllama(input, policy, format) {
   const { models } = await ollamaRequest("tags");
   const preferred = process.env.OLLAMA_MODEL;
   const selected =
@@ -251,7 +241,10 @@ async function generateWithOllama(input) {
     );
   const result = await ollamaRequest("generate", {
     model: selected.name,
-    system: instructions,
+    system: policy,
+    format,
+    options: { temperature: 0, num_ctx: 8192 },
+    ...(/^qwen3/i.test(selected.name) ? { think: false } : {}),
     prompt: input,
     stream: false,
   });
@@ -266,8 +259,42 @@ async function generateWithOllama(input) {
   return result.response;
 }
 
+const schema = {
+  type: "array",
+  minItems: 2,
+  maxItems: 6,
+  items: {
+    type: "object",
+    additionalProperties: false,
+    required: [...stringFields, "requires"],
+    properties: {
+      ...Object.fromEntries(
+        stringFields.map((field) => [field, { type: "string" }]),
+      ),
+      requires: { type: "array", items: { type: "string" } },
+    },
+  },
+};
+async function complete(model, policy, input, format) {
+  if (model === "Ollama") return generateWithOllama(input, policy, format);
+  if (model === "OpenAI" || model === "OpenRouter")
+    return require("./cloud.cjs").complete(model, policy, input);
+  if (model === "Claude" || model === "Codex")
+    return generateWithCli(model, input, policy);
+  throw Error("Bu model metin değerlendirmesini desteklemiyor.");
+}
 async function generate(model, goal, source) {
-  if (!["Codex", "Claude", "Ollama", "Apple", "Formula"].includes(model))
+  if (
+    ![
+      "Codex",
+      "Claude",
+      "Ollama",
+      "Apple",
+      "Formula",
+      "OpenAI",
+      "OpenRouter",
+    ].includes(model)
+  )
     throw new Error("Unsupported model");
   if (
     typeof goal !== "string" ||
@@ -285,11 +312,23 @@ async function generate(model, goal, source) {
       source,
     ).map((n) => ({ ...n, recall: true }));
   const input = JSON.stringify({ goal, source });
-  const output =
-    model === "Ollama"
-      ? await generateWithOllama(input)
-      : await generateWithCli(model, input);
+  const numeric = /hesapla|hesablama|calculate/iu.test(goal);
+  const format = structuredClone(schema);
+  if (numeric) {
+    for (const field of keys)
+      format.items.properties[field] = {
+        type: "string",
+        pattern: "^-?[0-9]{1,12}([.,][0-9]{1,6})?$",
+      };
+  }
+  const policy = numeric
+    ? instructions +
+      "\nHer measure, question ve practice sorusunda somut sayılar ver. Ölçme talimatı verme. Örnek biçim: measure: 8 ile 3 toplamı kaçtır?, measureKey: 11. Her sorunun sonucunu ayrı ayrı hesapla."
+    : instructions;
+  const output = await complete(model, policy, input, {
+    anyOf: [format, { type: "null" }],
+  });
   return validate(output, source);
 }
 
-module.exports = { generate };
+module.exports = { generate, complete };

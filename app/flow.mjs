@@ -186,7 +186,9 @@ export function submit(prev, answer, confidence, reason) {
     return s;
   }
   if (phase === "measure") {
-    n.status = correct ? (n.recall ? "recalled" : "green") : "yellow";
+    const uncertain = practiceSupport(false, confidence, reason) === "example";
+    n.status =
+      correct && !uncertain ? (n.recall ? "recalled" : "green") : "yellow";
     if (++s.index < nodes.length) return s;
   } else if (!correct) {
     s.support =
