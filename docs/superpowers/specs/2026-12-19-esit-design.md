@@ -52,15 +52,34 @@ Tək repoda TypeScript, Next.js App Router, lokal Node serveri, SQLite, Vitest v
 
 Əsas profil və cəhdlər SQLite-da, yarımçıq iş profillə açarlanan lokal yaddaşda saxlanır. SQLite sxemini, routing-i, API-ni və ortaq müqaviləni Qasım idarə edir. Python brauzerdə məhdud işçi prosesində işləyir. Şagird kodunu serverdə icra etmə. Tam IDE, ümumi fənn generatoru, həqiqi məktəb hesabları, PDF/şəkil idxalı, ödəniş və ictimai deploy sonrakı mərhələ üçündür. İdxal ilk əlavədir, yalnız əsas sınaqlar keçərsə ayrıca planlanır.
 
-## İş sahəsi
+## İş sahəsi · T3 Code
 
-**Dizaynın sahibi Rəvandır.** Bütün ekranlar, UI/UX, xəritə, şrift, tema, animasiyalar və vizual qəbul onun məsuliyyətindədir. Aşağıdakı vizual istiqamət Rəvanın dəqiqləşdirməsi üçün başlanğıc təklifidir.
+**Dizaynın sahibi Rəvandır.** Bütün ekranlarda vizual istinad [T3 Code-un masaüstü görünüşüdür](https://t3.codes/). İşə başlamazdan əvvəl [masaüstü şəklinə](https://t3.codes/_astro/app-desktop.BHuzLVLF.webp) və [masaüstü ilə telefonun yanaşı görünüşünə](https://github.com/pingdotgg/t3code/blob/main/.github/readme/hero.webp) bax. Qara fon, yığcam sol siyahı, yuxarıda cari yol, aşağıda sabit giriş sahəsi və sağda yığılan kontekst panelini dərsə uyğunlaşdır. EŞİT-in öz xəritəsi, işarələri və türkcə idarəetməsi var.
 
-Türkcə UI. Tünd Omarchy istiqaməti, fon `#101214`, səth `#191C20`, yazı `#F3F4F6`, fokus `#8DCBFF`, künc 0 px, 8 px boşluq addımı. Public Sans (lokal OFL), kod üçün sistem monospace. Sol siyahı və mərkəzdəki seçim eyni sətirdən başlayır. Animasiya yalnız dəyişən düyünə aiddir. Reduced motion aktivdirsə son vəziyyəti dərhal göstər.
+### Mac-də ekranın quruluşu
 
 ```text
-Mac    [Yolum · seçilmiş mövzu] [Xəritə və ya açıq məşq] [Mentor · son cəhd]
-Dar    [Seçilmiş mövzu] [Məşq] [İpucu aç]     Geri → əvvəlki seçim və fokus
+┌──────────────────┬───────────────────────────────────────────────┐
+│ EŞİT             │ Matematik / Yüzdeler         Harita   Kanıtlar│
+│ Derslerde ara    ├───────────────────────────────┬───────────────┤
+│                  │                               │ Son denemeler │
+│ Devam edenler    │        Açıq məşq              │ Metin    225  │
+│  Yüzdeler        │   xəritə, mağaza, kod         │ Sade      200 │
+│  Python          │   və ya elektrik dövrəsi      │               │
+│                  │                               │ Sonraki adım  │
+│ Tamamlananlar    │   Mentorun yönləndirici sualı │ Görsel soru   │
+│                  │   [Yanıtını yaz…   Kontrol et]│               │
+└──────────────────┴───────────────────────────────┴───────────────┘
 ```
 
-1280×800 və 390×844 ölçülərində yoxla. Bütün hərəkətləri klaviatura ilə etmək olur. Sürgünün rəqəm girişi, xəritənin siyahı alternativi var. Çıxış və profil dəyişikliyi əvvəlki cavabı yeni profilə daşımır.
+- **Sol sütun** 232 px. Axtarış, “Devam edenler” və “Tamamlananlar” qrupları. Sətirdə dərs, son addım və status işarəsi. Seçilmiş sətir açıq boz səth və mətnlə görünür. Yığanda mərkəz genişlənir. Yenidən açanda filtr, seçim və scroll bərpa olunur.
+- **Başlıq** 44 px. Fənn və cari dərs solda, “Harita” və “Kanıtlar” sağda. Xəritədən məşqə eyni pəncərədə keçilir. Geri qayıdanda fokus seçilmiş düyünə düşür.
+- **Mərkəz** sərbəst iş sahəsidir. Mətn axını maksimum 720 px, xəritə, kod və təcrübə bütün mövcud eni tutur. Şagirdin son cəhdi sağa düzülür. Mentorun sualı onun altında soldan başlayır. Təkrar başlıqları və dekorativ kartları çıxar. Bir anda bir məşq açılır.
+- **Aşağı giriş sahəsi** mərkəzin aşağı kənarında, ayrıca zəif sərhədli tünd səthdədir. İlkin seçimdə məqsəd, məsələdə rəqəm, proqnozda iki cavab göstərir. “İpucu” və “Kontrol et” cari suala aiddir. Enter göndərir, kod redaktorunda Enter yeni sətir açır. Son mesaj girişin altında gizlənməsin.
+- **Sağ panel** 264 px, kənardan 12 px məsafədədir. “Kanıtlar” son cəhdləri, formatı, yardım alınıb-alınmadığını və növbəti addımın səbəbini göstərir. Açıb-bağlayanda cari cavab və məşq saxlanır. Müəllim rejimində sol siyahıda şagird, mərkəzdə seçilmiş tarix, sağda izah görünür.
+
+### Rəvan üçün ilkin tokenlər və qəbul
+
+Aşağıdakı ölçü və rənglər EŞİT üçün təklifdir. Fon `#050505`, sol sütun `#0A0A0A`, giriş və panel `#111111`, seçim `#222222`, ayırıcı `#292929`, əsas yazı `#F2F2F2`, ikinci yazı `#A6A6A6`, fokus `#8DBBFF`. Struktur arakəsmələri 1 px, siyahı küncü 6 px, panel və giriş 14 px. Boşluq addımı 4 px. Sistem sans-serif, mətn 15/23 px, menyu 14/20 px, ikinci sətir 12/18 px. Monospace yalnız kodda. Rəngli işarələri nəticə və xəritə üçün saxla.
+
+1280×800-də hər iki sütun açıqdır. 1100 px-dən aşağı sağ panel sorğu ilə açılır. 760 px-dən aşağı bir səth göstər, siyahı və sübutlar növbə ilə açılsın. 390×844-də yuxarıda geri düyməsi, dərsin qısa adı və panel düyməsi qalır. Ekran klaviaturası açıqkən cavab və əməl görünür. Escape paneli bağlayır və fokusu çağıran düyməyə qaytarır. Sürgünün rəqəm girişi və xəritənin siyahı alternativi var. Statusa mətn və işarə əlavə et. Xəritə ilk dəfə budaqlarla açılır, sonrakı cəhddə yalnız dəyişən düyün hərəkət edir. Reduced motion aktivdirsə keçidi dərhal bitir.

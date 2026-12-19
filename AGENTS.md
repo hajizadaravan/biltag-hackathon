@@ -11,7 +11,7 @@ BİLTAG Hackathon. Alt tema 2 — Her Öğrenciye Kendi Yolu. [Plan](docs/superp
 Axın: brainstorming → writing-plans → using-git-worktrees (`.worktrees/`) → subagent-driven-development + TDD → verification → PR. `finishing-a-development-branch`-də həmişə "push + PR" seç.
 
 ## Dizayn
-UI işində `design-taste-frontend` skill-i məcburidir (`npx skills add Leonxlnx/taste-skill`). Tema və tokenlər spec-də bir dəfə təyin olunur.
+UI işində `design-taste-frontend` skill-i məcburidir (`npx skills add Leonxlnx/taste-skill`). Bütün interfeys T3 Code-dan ilhamlanır. [Vizual istinad və tokenlər](docs/superpowers/specs/2026-12-19-esit-design.md).
 
 ## Komanda
 - Rəvan bütün dizayn, UI/UX və Mac demosuna, Qasım server və alət məntiqinə cavabdehdir. MrDanteGrey Omarchy Linux-da işləyir.
