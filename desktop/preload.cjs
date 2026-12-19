@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 let generationId = 0;
 contextBridge.exposeInMainWorld("learning", {
+  suggest: (model, id) => ipcRenderer.invoke("suggest", model, id),
   feedback: (model, data) => ipcRenderer.invoke("feedback", model, data),
   ask: (model, data) => ipcRenderer.invoke("ask", model, data),
   readiness: () => ipcRenderer.invoke("readiness"),
