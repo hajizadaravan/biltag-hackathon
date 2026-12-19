@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { Api, Attempt, Input, Pair, SchoolRow, Skill, Snapshot, State } from '../shared/contracts'
 import { Icon, Roadmap, Status, formats, skills, stages, states, titles } from './Map'
 import w from './Workspace.module.css'
@@ -8,6 +9,10 @@ import s from './Classroom.module.css'
 
 /* Lower comes first. Format-dependent results and step-by-step practice need the teacher. */
 const rank: Record<State, number> = { mixed: 0, practice: 1, retry: 2, new: 3, mastered: 3 }
+const legend: State[] = ['new', 'retry', 'mixed', 'practice', 'mastered']
+const phoneWidth = 760
+const focusable =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]'
 const needsAttention = (row: SchoolRow) =>
   skills.some((skill) => ['mixed', 'practice'].includes(row.progress[skill].state))
 
@@ -84,6 +89,12 @@ export function Classroom({ api, onExit }: { api: Api; onExit?: () => void }) {
   const cells = useRef(new Map<string, HTMLButtonElement>())
   const opener = useRef<HTMLButtonElement | null>(null)
   const closer = useRef<HTMLButtonElement>(null)
+  const [phone, setPhone] = useState(() => window.innerWidth < phoneWidth)
+  useEffect(() => {
+    const resize = () => setPhone(window.innerWidth < phoneWidth)
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -115,13 +126,16 @@ export function Classroom({ api, onExit }: { api: Api; onExit?: () => void }) {
     row.profile.alias +
     (twin(row) ? ' ' + suffix(row.profile.id) : row.profile.sample ? ' (Örnek)' : '')
   const row = rows?.find((r) => r.profile.id === picked?.id)
+  /* On phones the evidence is a modal sheet: the page behind it is inert. */
+  const modal = phone && !!row && !!picked
 
   useEffect(() => {
     if (picked) closer.current?.focus()
   }, [picked])
 
   function close() {
-    setPicked(undefined)
+    // Commit first so the page behind the sheet is no longer inert when focus returns.
+    flushSync(() => setPicked(undefined))
     const target = opener.current?.isConnected ? opener.current : null
     target?.focus()
   }
@@ -159,7 +173,7 @@ export function Classroom({ api, onExit }: { api: Api; onExit?: () => void }) {
 
   return (
     <div className={s.shell}>
-      <header className={w.top + ' ' + s.top}>
+      <header className={w.top + ' ' + s.top} inert={modal || undefined}>
         <strong className={w.brand + ' ' + s.brand}>
           <Icon name="mark" size={17} />
           EŞİT
@@ -180,7 +194,7 @@ export function Classroom({ api, onExit }: { api: Api; onExit?: () => void }) {
         )}
       </header>
       <div className={s.body} data-open={!!row}>
-        <main className={s.main}>
+        <main className={s.main} inert={modal || undefined}>
           {failed ? (
             <div className={s.empty} role="alert">
               <p>Sınıf yüklenemedi.</p>
@@ -302,6 +316,13 @@ export function Classroom({ api, onExit }: { api: Api; onExit?: () => void }) {
               ) : (
                 <p className={s.none}>Şu an dikkat isteyen öğrenci yok.</p>
               )}
+              <ul className={s.states} aria-label="Durumlar">
+                {legend.map((state) => (
+                  <li key={state}>
+                    <Status state={state} />
+                  </li>
+                ))}
+              </ul>
               <ul className={s.key} aria-label="Deneme işaretleri">
                 <li data-mark="right">Doğru</li>
                 <li data-mark="wrong">Yanlış</li>
@@ -322,6 +343,7 @@ export function Classroom({ api, onExit }: { api: Api; onExit?: () => void }) {
               api={api}
               closeRef={closer}
               close={close}
+              modal={modal}
               onSkill={(skill) => setPicked({ id: row.profile.id, skill })}
             />
           </>
@@ -350,9 +372,27 @@ type EvidenceProps = {
   api: Api
   closeRef: React.RefObject<HTMLButtonElement | null>
   close: () => void
+  modal: boolean
   onSkill: (skill: Skill) => void
 }
-function Evidence({ row, skill, name, api, closeRef, close, onSkill }: EvidenceProps) {
+function trap(event: React.KeyboardEvent<HTMLElement>) {
+  if (event.key !== 'Tab') return
+  const nodes = [...event.currentTarget.querySelectorAll<HTMLElement>(focusable)].filter(
+    (node) => node.tabIndex >= 0,
+  )
+  if (!nodes.length) return
+  const first = nodes[0]
+  const last = nodes[nodes.length - 1]
+  const active = document.activeElement
+  if (event.shiftKey && (active === first || !event.currentTarget.contains(active))) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && active === last) {
+    event.preventDefault()
+    first.focus()
+  }
+}
+function Evidence({ row, skill, name, api, closeRef, close, modal, onSkill }: EvidenceProps) {
   const { profile, history, progress } = row
   const attempts = history.filter((a) => a.question.skill === skill)
   const { state, next, format } = progress[skill]
@@ -370,7 +410,13 @@ function Evidence({ row, skill, name, api, closeRef, close, onSkill }: EvidenceP
     },
   }
   return (
-    <aside className={s.evidence} role="dialog" aria-labelledby="evidence-title">
+    <aside
+      className={s.evidence}
+      role="dialog"
+      aria-modal={modal || undefined}
+      aria-labelledby="evidence-title"
+      onKeyDown={modal ? trap : undefined}
+    >
       <div className={s.head}>
         <span className={w.label}>Kanıtlar</span>
         <button

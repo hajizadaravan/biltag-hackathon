@@ -115,3 +115,47 @@ it('formats every input kind', () => {
     '%25 · 180 TL / %40 · 180 TL',
   )
 })
+
+it('traps focus in the phone sheet and gives it back on close', async () => {
+  const width = window.innerWidth
+  window.innerWidth = 390
+  try {
+    mount([row('1', 'Efe', 'mixed', [attempt('q1', 'text', false)]), row('2', 'Can')])
+    const cell = await screen.findByRole('button', { name: /Efe · Yüzdeler/ })
+    fireEvent.click(cell)
+    const sheet = screen.getByRole('dialog')
+    expect(sheet.getAttribute('aria-modal')).toBe('true')
+    const close = within(sheet).getByRole('button', { name: 'Kanıtları kapat' })
+    expect(document.activeElement).toBe(close)
+    const focusable = within(sheet).getAllByRole('button').filter((b) => b.tabIndex >= 0)
+    const last = focusable.at(-1)!
+    expect(last).not.toBe(close)
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(last)
+    fireEvent.keyDown(last, { key: 'Tab' })
+    expect(document.activeElement).toBe(close)
+    expect(screen.getByRole('grid', { hidden: true }).closest('[inert]')).toBeTruthy()
+    fireEvent.click(close)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(cell)
+    expect(document.querySelector('[inert]')).toBeNull()
+  } finally {
+    window.innerWidth = width
+  }
+})
+
+it('keeps the wide evidence panel non-modal', async () => {
+  mount([row('1', 'Efe', 'mixed')])
+  fireEvent.click(await screen.findByRole('button', { name: /Efe · Yüzdeler/ }))
+  expect(screen.getByRole('dialog').getAttribute('aria-modal')).toBeNull()
+  expect(document.querySelector('[inert]')).toBeNull()
+})
+
+it('marks every state in the legend', async () => {
+  mount([row('1', 'Efe', 'retry'), row('2', 'Can', 'practice')])
+  const legend = await screen.findByLabelText('Durumlar')
+  const marks = [...legend.querySelectorAll('[data-state]')].map((el) => el.getAttribute('data-state'))
+  expect(marks).toEqual(['new', 'retry', 'mixed', 'practice', 'mastered'])
+  expect(legend.textContent).toContain('Tekrar dene')
+  expect(legend.textContent).toContain('Birlikte çalışalım')
+})

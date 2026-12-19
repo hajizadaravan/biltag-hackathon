@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import type { Pair, Question, Snapshot } from '../shared/contracts'
-import { Icon } from './Map'
+import type { Pair, Question } from '../shared/contracts'
 import l from './Lesson.module.css'
 
 /* Small typesetting helpers. Variables are italic, numbers and operators upright. */
@@ -257,66 +256,6 @@ export function Lesson({ question }: { question: Question }) {
       ) : (
         <Circuit />
       )}
-    </div>
-  )
-}
-
-/* Mentor status bar. Model, effort and voice are local choices until the service is connected. */
-const models = ['gpt-6.1-sol', 'gpt-6.1-mini', 'yerel model']
-const efforts = ['max', 'orta', 'hızlı']
-const bars = Array.from({ length: 72 }, (_, i) => {
-  const quiet = (i > 5 && i < 12) || (i > 30 && i < 41) || i > 62
-  return quiet ? 0 : 2 + ((i * 7 + (i % 5) * 3) % 9)
-})
-export function MentorBar({ snapshot }: { snapshot: Snapshot }) {
-  const [listening, setListening] = useState(true)
-  const [model, setModel] = useState(models[0])
-  const [effort, setEffort] = useState(efforts[0])
-  const attempts = snapshot.history.length
-  const tokens = 6.2 + attempts * 1.9 + (effort === 'max' ? 2.4 : effort === 'orta' ? 1.1 : 0)
-  const cost = (tokens * 1000 * (model === 'yerel model' ? 0 : 2.05)) / 1_000_000
-  return (
-    <div className={l.bar}>
-      <span className={l.meter} title="Mentor bağlamı · kullanılan / sınır · tahmini maliyet">
-        <span className={l.sr}>Mentor bağlamı </span>
-        {tokens.toFixed(1)}k / 1M · ${cost.toFixed(4)}
-      </span>
-      <button
-        type="button"
-        className={l.stop}
-        data-on={listening}
-        aria-pressed={listening}
-        onClick={() => setListening(!listening)}
-      >
-        <Icon name="mic" size={14} />
-        {listening ? 'Durdur' : 'Dinle'}
-      </button>
-      <span className={l.wave} data-on={listening} aria-hidden="true">
-        <b />
-        {bars.map((h, i) => (
-          <i
-            key={i}
-            data-quiet={h === 0 || undefined}
-            style={{ '--h': h, '--d': (i % 7) * 90 + 'ms' } as React.CSSProperties}
-          />
-        ))}
-      </span>
-      <label className={l.pill}>
-        <span className={l.sr}>Mentor modeli</span>
-        <select value={model} onChange={(e) => setModel(e.target.value)}>
-          {models.map((m) => (
-            <option key={m}>{m}</option>
-          ))}
-        </select>
-      </label>
-      <label className={l.pill}>
-        <span className={l.sr}>Düşünme düzeyi</span>
-        <select value={effort} onChange={(e) => setEffort(e.target.value)}>
-          {efforts.map((m) => (
-            <option key={m}>{m}</option>
-          ))}
-        </select>
-      </label>
     </div>
   )
 }
