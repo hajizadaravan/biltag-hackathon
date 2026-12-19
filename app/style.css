@@ -223,3 +223,9 @@ label select {
 .aid {
   margin: 8px 0 8px 12px;
 }
+.recalled {
+  background: #247c82;
+}
+form h2 {
+  white-space: pre-line;
+}

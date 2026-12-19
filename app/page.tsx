@@ -10,7 +10,11 @@ const demos = [
     nodes: analysisLesson,
   },
 ];
-type Topic = (typeof lesson)[number] & { status: string; priorGoal?: string };
+type Topic = (typeof lesson)[number] & {
+  status: string;
+  recall?: boolean;
+  priorGoal?: string;
+};
 type Attempt = {
   id: string;
   phase: string;
@@ -61,6 +65,7 @@ const labels: Record<string, string> = {
 };
 const states: Record<string, string> = {
   gray: "Bekliyor",
+  recalled: "Hatırlandı",
   blue: "Öğreniliyor",
   yellow: "Tekrar gerekli",
   green: "Uygulandı",
@@ -145,9 +150,9 @@ export default function Home() {
             if (s) act(() => save({ ...s, model: v }));
           }}
         >
-          {["Yerel", "Codex", "Claude", "Ollama"].map((x) => (
-            <option disabled={x === "Codex"} key={x}>
-              {x}
+          {["Yerel", "Codex", "Claude", "Ollama", "Apple"].map((x) => (
+            <option disabled={x === "Codex"} key={x} value={x}>
+              {x === "Apple" ? "Apple Intelligence" : x}
             </option>
           ))}
         </select>
@@ -206,6 +211,7 @@ export default function Home() {
                   onChange={(e) => G(e.target.value)}
                 />
               )}
+              {model === "Apple" && <small>{goal.length}/200 karakter</small>}
             </label>
             <label>
               Kaynak metin
@@ -215,29 +221,38 @@ export default function Home() {
                 readOnly={local}
                 onChange={(e) => S(e.target.value)}
               />
+              {model === "Apple" && (
+                <small>{source.length}/4000 karakter</small>
+              )}
             </label>
             <p>
               {local
                 ? "Bu hazır ders çevrimdışı çalışır. Kendi metnin için üstten bir model seç."
-                : model === "Ollama"
-                  ? "Hedef ve metin bu Mac’te Ollama’ya iletilir."
-                  : "Başlattığında hedef ve metin " +
-                    model +
-                    " hizmetine gönderilir. Hesap kotan kullanılabilir."}
+                : model === "Apple"
+                  ? "Apple Intelligence metni bu Mac’te işler. İki bölümden boşluk doldurma çalışması hazırlar."
+                  : model === "Ollama"
+                    ? "Hedef ve metin bu Mac’te Ollama’ya iletilir."
+                    : "Başlattığında hedef ve metin " +
+                      model +
+                      " hizmetine gönderilir. Hesap kotan kullanılabilir."}
             </p>
             {!local && (
               <div role="status">
                 {ready === null
                   ? "Bağlantı kontrol ediliyor…"
                   : ready[model]
-                    ? model === "Claude"
-                      ? "Claude oturumu açık"
-                      : "Yerel model bulundu"
-                    : model === "Claude"
-                      ? "Claude oturumu bulunamadı. Terminalde claude auth login komutuyla giriş yap."
-                      : model === "Codex"
-                        ? "Bu Codex sürümünde araçlar kapatılamıyor."
-                        : "Ollama’yı aç ve yerel bir model yükle."}
+                    ? model === "Apple"
+                      ? "Apple Intelligence bu Mac'te kullanılabilir."
+                      : model === "Claude"
+                        ? "Claude oturumu açık"
+                        : "Yerel model bulundu"
+                    : model === "Apple"
+                      ? "Apple Intelligence bu Mac'te kullanılamıyor."
+                      : model === "Claude"
+                        ? "Claude oturumu bulunamadı. Terminalde claude auth login komutuyla giriş yap."
+                        : model === "Codex"
+                          ? "Bu Codex sürümünde araçlar kapatılamıyor."
+                          : "Ollama’yı aç ve yerel bir model yükle."}
                 <button disabled={busy || !ready} onClick={refresh}>
                   Yeniden kontrol et
                 </button>
@@ -247,7 +262,12 @@ export default function Home() {
               className="primary"
               disabled={
                 busy ||
-                (!local && (!ready?.[model] || !goal.trim() || !source.trim()))
+                (!local &&
+                  (!ready?.[model] ||
+                    !goal.trim() ||
+                    !source.trim() ||
+                    (model === "Apple" &&
+                      (goal.length > 200 || source.length > 4000))))
               }
               onClick={() =>
                 act(async () => {
@@ -274,7 +294,7 @@ export default function Home() {
         n && (
           <main>
             <aside>
-              <small>ÖĞRENME YOLU</small>
+              <small>{n.recall ? "METİN HATIRLAMA" : "ÖĞRENME YOLU"}</small>
               <h2>{s.goal}</h2>
               {s.nodes.map((x, i) => (
                 <button
@@ -364,7 +384,10 @@ export default function Home() {
               ) : (
                 <>
                   <small>
-                    {labels[phase]}　 /　{1 + s.index} · {s.nodes.length}
+                    {n.recall && phase === "practice"
+                      ? "Hatırlama çalışması"
+                      : labels[phase]}
+                    　 /　{1 + s.index} · {s.nodes.length}
                   </small>
                   {question ? (
                     <form

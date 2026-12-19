@@ -6,7 +6,13 @@ const store = require("./store.cjs").createStore(
   process.env.LEARNING_ROOT ||
     path.join(app.getPath("documents"), "Learning", "Mac"),
 );
-ipcMain.handle("readiness", () => require("./readiness.cjs").readiness());
+ipcMain.handle("readiness", async () => {
+  const [providers, Apple] = await Promise.all([
+    require("./readiness.cjs").readiness(),
+    require("./apple.cjs").available(),
+  ]);
+  return { ...providers, Apple };
+});
 ipcMain.handle("load", () => store.load());
 ipcMain.handle("save", (_, s) => store.save(s));
 ipcMain.handle("generate", (_, model, goal, source) =>

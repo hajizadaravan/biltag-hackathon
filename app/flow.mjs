@@ -65,6 +65,8 @@ export function start(goal, source, nodes, model, old) {
           course.goal !== goal &&
           course.nodes.some(
             (x) =>
+              !x.recall &&
+              !n.recall &&
               x.title === n.title &&
               x.quote === n.quote &&
               x.measure !== n.measure &&
@@ -113,7 +115,9 @@ export function submit(prev, answer, confidence, reason) {
   const key = { measure: n.measureKey, teach: n.key, practice: n.practiceKey }[
     phase
   ];
-  const correct = key ? answer.trim() === key.trim() : null;
+  const normalize = (value) =>
+    n.recall ? value.trim().toLocaleLowerCase("tr") : value.trim();
+  const correct = key ? normalize(answer) === normalize(key) : null;
   s.attempts.push({
     id: n.id,
     phase,
@@ -131,7 +135,7 @@ export function submit(prev, answer, confidence, reason) {
     return s;
   }
   if (phase === "measure") {
-    n.status = correct ? "green" : "yellow";
+    n.status = correct ? (n.recall ? "recalled" : "green") : "yellow";
     if (++s.index < nodes.length) return s;
   } else if (!correct) {
     s.support =
@@ -142,7 +146,11 @@ export function submit(prev, answer, confidence, reason) {
     n.status = "yellow";
     return s;
   } else {
-    n.status = phase === "practice" && !s.help ? "purple" : "green";
+    n.status = n.recall
+      ? "recalled"
+      : phase === "practice" && !s.help
+        ? "purple"
+        : "green";
     delete s.support;
     s.help = false;
   }
