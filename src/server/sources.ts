@@ -1,0 +1,164 @@
+import { spawn } from 'node:child_process'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { ModelSource, SourceId } from '../shared/contracts'
+
+type Cli = Exclude<SourceId, 'api'>
+class SourceError extends Error {}
+const quota = 'Kullanım limiti doldu.'
+const login = 'Giriş yapılmadı.'
+const timeout = 'Yanıt süresi doldu.'
+const unavailable = 'Model yanıt vermedi.'
+const limit = 64 * 1024
+
+export function reasonFor(error: unknown): string {
+  if (error instanceof SourceError) return error.message
+  if (error instanceof Error && ['AbortError', 'TimeoutError'].includes(error.name)) return timeout
+  return unavailable
+}
+
+async function command(id: Cli, args: string[], signal: AbortSignal, input = '') {
+  const cwd = await mkdtemp(join(tmpdir(), 'mentor-'))
+  try {
+    signal.throwIfAborted()
+    return await new Promise<{out:string; err:string; ok:boolean}>((resolve, reject) => {
+      const { HOME, PATH, CODEX_HOME, TMPDIR, NODE_ENV } = process.env
+      const child = spawn(id, args, {
+        cwd, env: { HOME, PATH, CODEX_HOME, TMPDIR, NODE_ENV }, shell: false, detached: true,
+      })
+      let out = ''
+      let err = ''
+      let consumed = 0
+      function stop() {
+        if (child.pid) {
+          try { process.kill(-child.pid, 'SIGKILL') } catch { child.kill('SIGKILL') }
+        }
+      }
+      signal.addEventListener('abort', stop, { once: true })
+      child.on('error', (error: NodeJS.ErrnoException) => {
+        reject(new SourceError(error.code === 'ENOENT' ? 'Program bulunamadı.' : unavailable))
+      })
+      child.stdout.setEncoding('utf8').on('data', chunk => {
+        out += chunk
+        if (out.length > limit) return stop()
+        if (id !== 'codex' || args[0] !== 'exec') return
+        // A completed turn can precede process exit by several seconds.
+        let end: number
+        while ((end = out.indexOf('\n', consumed)) !== -1) {
+          const line = out.slice(consumed, end)
+          consumed = end + 1
+          try {
+            if (JSON.parse(line).type === 'turn.completed') {
+              resolve({ out: out.slice(0, consumed), err, ok: true })
+              return stop()
+            }
+          } catch {
+            return stop()
+          }
+        }
+      })
+      child.stderr.setEncoding('utf8').on('data', chunk => {
+        err += chunk
+        if (err.length > limit) stop()
+      })
+      child.on('close', code => {
+        signal.removeEventListener('abort', stop)
+        if (signal.aborted) reject(new SourceError(timeout))
+        else if (out.length > limit || err.length > limit) reject(new SourceError(unavailable))
+        else resolve({out, err, ok: code === 0})
+      })
+      child.stdin.on('error', () => {}) // The CLI may exit before reading stdin.
+      child.stdin.end(input)
+    })
+  } finally {
+    await rm(cwd, { recursive: true, force: true })
+  }
+}
+
+function apiConfig() {
+  const { MODEL_URL, MODEL_KEY, MODEL_NAME } = process.env
+  if (!MODEL_KEY?.trim() || !MODEL_NAME?.trim() || !MODEL_URL || !URL.canParse(MODEL_URL) ||
+      new URL(MODEL_URL).protocol !== 'https:') throw new SourceError('API ayarları eksik veya geçersiz.')
+  return { url: MODEL_URL, key: MODEL_KEY, model: MODEL_NAME }
+}
+
+async function checkLogin(id: Cli, signal: AbortSignal) {
+  const args = id === 'claude' ? ['auth', 'status', '--json'] : ['login', 'status']
+  const { ok, out, err } = await command(id, args, signal)
+  if (!ok) throw new SourceError(login)
+  if (id === 'claude') {
+    const account = JSON.parse(out)
+    if (!account.loggedIn || account.authMethod === 'api_key') throw new SourceError(login)
+  } else if (!/logged in using ChatGPT/i.test(out + err)) throw new SourceError(login)
+}
+
+export function listSources(): Promise<ModelSource[]> {
+  return Promise.all((['api', 'claude', 'codex'] as const).map(async id => {
+    try {
+      if (id === 'api') apiConfig()
+      else await checkLogin(id, AbortSignal.timeout(5000))
+      return { id, ready: true }
+    } catch (error) {
+      return { id, ready: false, reason: reasonFor(error) }
+    }
+  }))
+}
+
+async function requestApi(prompt: string, signal: AbortSignal) {
+  const { url, key, model } = apiConfig()
+  const response = await fetch(url, {
+    method: 'POST', signal, redirect: 'error',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+    body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }] }),
+  })
+  if (!response.ok || !response.body) {
+    await response.body?.cancel()
+    throw new SourceError(response.status === 429 ? quota : unavailable)
+  }
+  let data = ''
+  const decoder = new TextDecoder()
+  const reader = response.body.getReader()
+  while (true) {
+    const { value, done } = await reader.read()
+    if (done) break
+    data += decoder.decode(value, { stream: true })
+    if (data.length > limit) {
+      await reader.cancel()
+      throw new SourceError(unavailable)
+    }
+  }
+  return JSON.parse(data + decoder.decode()).choices[0].message.content
+}
+
+async function requestCli(id: Cli, prompt: string, signal: AbortSignal) {
+  await checkLogin(id, signal)
+  const args = id === 'claude'
+    ? ['-p', '--output-format', 'json', '--tools', '', '--no-session-persistence',
+        '--strict-mcp-config', '--setting-sources', '']
+    : ['exec', '--json', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config',
+        '--sandbox', 'read-only', '--disable', 'shell_tool', '--disable', 'apps', '--disable', 'plugins',
+        '-c', 'project_doc_max_bytes=0', '-c', 'model_reasoning_effort="low"', '-m', 'gpt-6-luna', '-']
+  const { ok, out, err } = await command(id, args, signal, prompt)
+  if (/rate.limit|usage.limit|quota|too many requests|HTTP 429/i.test(err + out)) throw new SourceError(quota)
+  if (!ok) throw new SourceError(unavailable)
+  if (id === 'claude') {
+    const response = JSON.parse(out)
+    if (response.is_error) throw new SourceError(unavailable)
+    return response.result
+  }
+  const events = out.trim().split('\n').map(line => JSON.parse(line))
+  return events.findLast(event => event.type === 'item.completed' && event.item?.type === 'agent_message')?.item.text
+}
+
+export async function runSource(id: SourceId, prompt: string, signal: AbortSignal): Promise<string> {
+  try {
+    if (id !== 'api' && id !== 'claude' && id !== 'codex') throw new SourceError(unavailable)
+    const deadline = AbortSignal.any([signal, AbortSignal.timeout(5000)])
+    const text = id === 'api' ? await requestApi(prompt, deadline) : await requestCli(id, prompt, deadline)
+    if (typeof text !== 'string' || !text.trim()) throw new SourceError(unavailable)
+    return text
+  } catch (error) {
+    throw new SourceError(reasonFor(error))
+  }
+}

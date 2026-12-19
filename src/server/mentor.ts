@@ -1,0 +1,87 @@
+import type { Attempt, Hint, MentorInput, Skill, SourceId } from '../shared/contracts'
+import { reasonFor, runSource } from './sources'
+
+const questions = {
+  base: 'İndirim hangi fiyat üzerinden yapıldı?',
+  remaining: 'Ödenen tutar ilk fiyatın yüzde kaçına karşılık geliyor?',
+  diagram: 'Şemada bütünün hangi kısmı ödenen tutarı gösteriyor?',
+}
+
+function choices(input: MentorInput) {
+  const options: Record<string, string> = { base: questions.base, remaining: questions.remaining }
+  if (input.format === 'visual') options.diagram = questions.diagram
+  return options
+}
+
+async function choose(source: SourceId, context: object, options: Record<string, string>, signal: AbortSignal) {
+  signal.throwIfAborted()
+  const prompt = 'Choose the best option for the context. Return only JSON {"id":"<option key>"}. No tools.\n' +
+    JSON.stringify({ context, options })
+  const raw = await runSource(source, prompt, signal)
+  const result = JSON.parse(raw)
+  if (!result || typeof result.id !== 'string' || Object.keys(result).length !== 1 ||
+      !Object.hasOwn(options, result.id)) throw new Error('Invalid selection')
+  return result.id as string
+}
+
+export function ask(input: MentorInput, signal: AbortSignal, source: SourceId = 'api'): Promise<string> {
+  const { skill, format, error } = input
+  return choose(source, { skill, format, error }, choices(input), signal)
+}
+
+async function timed<T>(run: (signal: AbortSignal) => Promise<T>) {
+  const controller = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort()
+      reject(controller.signal.reason)
+    }, 5000)
+  })
+  try {
+    return await Promise.race([run(controller.signal), deadline])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export async function hintFor(source: SourceId, input: MentorInput, questionId: string): Promise<Hint> {
+  try {
+    const key = await timed(signal => ask(input, signal, source))
+    return { questionId, source: 'model', text: choices(input)[key] }
+  } catch (error) {
+    const text = input.error === 'added' ? questions.base : questions.remaining
+    return { questionId, source: 'ready', text, reason: reasonFor(error) }
+  }
+}
+
+export async function suggestFor(source: SourceId, tags: Skill[]): Promise<Skill[]> {
+  const allowed = [...new Set(tags)]
+  const options = Object.fromEntries(allowed.map(tag => [tag, tag]))
+  try {
+    const id = await timed(signal => choose(source, { task: 'goal', tags: allowed }, options, signal))
+    return allowed.filter(tag => tag === id)
+  } catch {
+    return allowed
+  }
+}
+
+export async function explainFor(source: SourceId, skill: Skill, history: Attempt[]) {
+  const attempts = history.filter(a => a.question.skill === skill)
+  if (!attempts.length) return 'Henüz denenmedi.'
+  const events = attempts.slice(-5).map(({ question, correct, assisted, independent }) =>
+    ({ format: question.format, stage: question.stage, correct, assisted, independent }))
+  const last = events.at(-1)!
+  const result = last.correct ? 'doğru' : 'yanlış'
+  const detail = last.assisted ? 'İpucu kullanıldı.' : last.independent ? 'Yardımsız yanıtlandı.' : 'Alıştırma yapıldı.'
+  const options = {
+    last: 'Son yanıt ' + result + '. ' + detail,
+    summary: attempts.length + ' denemede ' + attempts.filter(a => a.correct).length + ' doğru yanıt var. Son yanıt ' + result + '.',
+  }
+  try {
+    const id = await timed(signal => choose(source, { task: 'explain', skill, events }, options, signal))
+    return options[id as keyof typeof options]
+  } catch {
+    return options.last
+  }
+}

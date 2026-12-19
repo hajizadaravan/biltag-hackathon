@@ -130,6 +130,7 @@ function Login({ api, enter, teach }: LoginProps) {
   )
 }
 function Goal({
+  profileId,
   available,
   api,
   select,
@@ -137,6 +138,7 @@ function Goal({
 }: {
   api: Api
   select: (skill: Skill) => void
+  profileId: string
   available: Skill[]
   onPath: () => void
 }) {
@@ -153,7 +155,7 @@ function Goal({
     }
     setBusy(true)
     try {
-      const result = (await api.suggest(tags)).filter((t) => tags.includes(t))
+      const result = (await api.suggest(tags, profileId)).filter((t) => tags.includes(t))
       setSuggestions(result.length ? result : tags)
       setMessage('Önerilen yol')
     } catch {
@@ -682,6 +684,7 @@ function Student({ api, initial, fresh, exit, teach }: StudentProps) {
                   intro={intro}
                 >
                   <Goal
+                    profileId={profile.id}
                     available={available}
                     api={api}
                     select={select}

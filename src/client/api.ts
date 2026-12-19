@@ -21,7 +21,9 @@ export const api: Api = {
     : call('select', id, skill, pair),
   submit: (id, question, attempt, answer) => call('submit', id, question, attempt, answer),
   hint: (id, question) => call('hint', id, question),
-  suggest: tags => call('suggest', tags),
+  sources: () => call('sources'),
+  useSource: (id, source) => call('useSource', id, source),
+  suggest: (tags, id) => id === undefined ? call('suggest', tags) : call('suggest', tags, id),
   classroom: () => call('classroom'),
   explain: (id, skill) => call('explain', id, skill),
 }
