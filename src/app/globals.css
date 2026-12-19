@@ -11,8 +11,15 @@
   --success: #6fdbad;
   --caution: #ecc66e;
   --error: #ff948f;
-  --mixed: #c6a3ff;
-  --code: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --secondary: 12px;
+  --heading: 18px;
+  --sidebar-width: 248px;
+  --inspector-width: 272px;
+  --content-width: 680px;
+  --topbar: 40px;
+  --field-border: #505050;
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --code: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
 }
 
 *,
@@ -25,17 +32,24 @@ body {
   margin: 0;
   color: var(--text);
   background: var(--bg);
-  font: 400 15px/1.53 system-ui, sans-serif;
+  font:
+    400 13px/1.45 system-ui,
+    sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
-button, input, select, textarea {
+button,
+input,
+select,
+textarea {
   font: inherit;
   color: inherit;
   accent-color: var(--focus);
 }
 
-button:enabled, select:enabled, summary {
+button:enabled,
+select:enabled,
+summary {
   cursor: pointer;
 }
 
@@ -43,18 +57,27 @@ button:disabled {
   cursor: not-allowed;
 }
 
-code, pre, kbd {
+code,
+pre,
+kbd {
   font-family: var(--code);
 }
 
 :focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: 3px;
+  outline-offset: 2px;
+}
+
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0s !important;
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
     transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }

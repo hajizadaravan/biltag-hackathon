@@ -382,7 +382,7 @@
   color: var(--error);
 }
 .status[data-state='mixed'] {
-  color: var(--mixed);
+  color: var(--caution);
 }
 .status[data-state='mastered'],
 .attempt [data-result='true'] {
