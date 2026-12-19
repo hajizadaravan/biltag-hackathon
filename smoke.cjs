@@ -127,6 +127,30 @@ async function answer(t) {
   await launch();
   await p.getByText(/Bir gün 57/).waitFor();
   assert.equal(await p.getByLabel("Yanıt", { exact: true }).inputValue(), "28");
+  await click("+ Yeni hedef");
+  await p.getByLabel("Model").selectOption("Formula");
+  await p
+    .locator("section textarea")
+    .fill("Kâr = Gelir - gider\nGelir = fiyat × adet");
+  await click("Derse başla →");
+  await p.getByText(/Gelir kaçtır/).waitFor();
+  const formulaState = () => JSON.parse(fs.readFileSync(root + "/state.json"));
+  const [income, profit] = formulaState().nodes;
+  assert.equal(income.title, "Gelir");
+  await answer(income.measureKey);
+  await answer(profit.measureKey);
+  await click("Yeni sorularla çalış →");
+  await answer(income.practiceKey);
+  const prompt = await p.locator("form h2").innerText();
+  const numbers = Object.fromEntries(
+    [...prompt.matchAll(/(\p{L}+) = (\d+)/gu)].map(([, k, v]) => [
+      k,
+      Number(v),
+    ]),
+  );
+  await answer(String(numbers.fiyat * numbers.adet - numbers.gider));
+  await p.locator("h2").filter({ hasText: "Oturum özeti" }).waitFor();
+  assert.equal(formulaState().nodes[1].status, "purple");
   console.log("PASS", root);
 })()
   .catch(async (e) => {

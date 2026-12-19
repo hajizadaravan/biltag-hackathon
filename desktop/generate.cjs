@@ -267,7 +267,7 @@ async function generateWithOllama(input) {
 }
 
 async function generate(model, goal, source) {
-  if (!["Codex", "Claude", "Ollama", "Apple"].includes(model))
+  if (!["Codex", "Claude", "Ollama", "Apple", "Formula"].includes(model))
     throw new Error("Unsupported model");
   if (
     typeof goal !== "string" ||
@@ -278,6 +278,7 @@ async function generate(model, goal, source) {
     throw new Error("Goal and source must be non-empty strings");
   }
 
+  if (model === "Formula") return require("./formulas.cjs").formulas(source);
   if (model === "Apple")
     return validate(
       await require("./apple.cjs").apple(goal, source),
