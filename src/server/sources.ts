@@ -11,6 +11,17 @@ const login = 'Giriş yapılmadı.'
 const timeout = 'Yanıt süresi doldu.'
 const unavailable = 'Model yanıt vermedi.'
 const limit = 64 * 1024
+// USER and LOGNAME let Claude Code find its keychain login on macOS. API keys stay out.
+const passed = ['HOME', 'PATH', 'USER', 'LOGNAME', 'TMPDIR', 'NODE_ENV', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR']
+
+function childEnv(): NodeJS.ProcessEnv {
+  const env: Record<string, string> = {}
+  for (const key of passed) {
+    const value = process.env[key]
+    if (value !== undefined) env[key] = value
+  }
+  return env as NodeJS.ProcessEnv
+}
 
 export function reasonFor(error: unknown): string {
   if (error instanceof SourceError) return error.message
@@ -23,9 +34,8 @@ async function command(id: Cli, args: string[], signal: AbortSignal, input = '')
   try {
     signal.throwIfAborted()
     return await new Promise<{out:string; err:string; ok:boolean}>((resolve, reject) => {
-      const { HOME, PATH, CODEX_HOME, TMPDIR, NODE_ENV } = process.env
       const child = spawn(id, args, {
-        cwd, env: { HOME, PATH, CODEX_HOME, TMPDIR, NODE_ENV }, shell: false, detached: true,
+        cwd, env: childEnv(), shell: false, detached: true,
       })
       let out = ''
       let err = ''

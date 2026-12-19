@@ -2,13 +2,20 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { listSources, reasonFor, runSource } from '../src/server/sources'
+
+type Sources = typeof import('../src/server/sources')
+let listSources: Sources['listSources']
+let reasonFor: Sources['reasonFor']
+let runSource: Sources['runSource']
 
 let bin: string
 function fake(name: string, code: string) {
   writeFileSync(join(bin, name), '#!' + process.execPath + '\n' + code, { mode: 0o700 })
 }
-beforeEach(() => {
+beforeEach(async () => {
+  // A fresh module per test keeps the cached login checks of one fake CLI out of the next.
+  vi.resetModules()
+  ;({ listSources, reasonFor, runSource } = await import('../src/server/sources'))
   bin = mkdtempSync(join(tmpdir(), 'fake-cli-'))
   vi.stubEnv('PATH', bin)
   vi.stubEnv('MODEL_KEY', 'secret')
@@ -16,6 +23,7 @@ beforeEach(() => {
   vi.stubEnv('MODEL_NAME', 'test')
 })
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
   rmSync(bin, { recursive: true, force: true })
@@ -82,4 +90,29 @@ it('accepts a completed Codex turn without waiting for slow CLI shutdown', async
     }
   `)
   expect(await runSource('codex', 'pick', AbortSignal.timeout(1200))).toBe('ok')
+})
+
+it('passes the login identity to subscription CLIs but keeps API secrets out', async () => {
+  vi.stubEnv('USER', 'learner')
+  vi.stubEnv('LOGNAME', 'learner')
+  vi.stubEnv('CLAUDE_CONFIG_DIR', '/tmp/claude-config')
+  vi.stubEnv('ANTHROPIC_API_KEY', 'sk-secret')
+  // Claude Code finds its keychain entry through the login user.
+  fake('claude', `
+    const { USER, LOGNAME, CLAUDE_CONFIG_DIR, ANTHROPIC_API_KEY, MODEL_KEY } = process.env
+    if (process.argv[2] === 'auth') console.log(JSON.stringify({ loggedIn: Boolean(USER && LOGNAME) }))
+    else console.log(JSON.stringify({ result: JSON.stringify({ USER, LOGNAME, CLAUDE_CONFIG_DIR, ANTHROPIC_API_KEY, MODEL_KEY }) }))
+  `)
+  expect((await listSources()).find(s => s.id === 'claude')?.ready).toBe(true)
+  expect(JSON.parse(await runSource('claude', 'pick', AbortSignal.timeout(2000))))
+    .toEqual({ USER: 'learner', LOGNAME: 'learner', CLAUDE_CONFIG_DIR: '/tmp/claude-config' })
+})
+
+it('leaves an unset config directory out of the child environment', async () => {
+  vi.stubEnv('CLAUDE_CONFIG_DIR', undefined)
+  fake('claude', `
+    if (process.argv[2] === 'auth') console.log('{"loggedIn":true}')
+    else console.log(JSON.stringify({ result: String('CLAUDE_CONFIG_DIR' in process.env) }))
+  `)
+  expect(await runSource('claude', 'pick', AbortSignal.timeout(2000))).toBe('false')
 })
