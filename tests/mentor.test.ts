@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { openStore } from '../src/server/store'
+import { mentorSource, openStore } from '../src/server/store'
 import { makeApi } from '../src/server/session'
 import { ask } from '../src/server/mentor'
 import { listSources, prepareSource, runSource } from '../src/server/sources'
@@ -100,6 +100,9 @@ it('persists the chosen source per profile and rejects unknown or unavailable so
   await expect(api.useSource(id, 'claude')).rejects.toMatchObject({ status: 400 })
   await expect(api.useSource(id, 'shell' as 'api')).rejects.toMatchObject({ status: 400 })
   await api.useSource(id, 'codex')
+  expect(mentorSource(db, id)).toBe('codex')
+  expect(mentorSource(db, other.profile.id)).toBeNull()
+  expect(db.prepare("SELECT name FROM sqlite_master WHERE name = 'mentor_sources'").get()).toBeUndefined()
   const reopened = makeApi(db)
   expect((await reopened.open(id)).sourceId).toBe('codex')
   expect((await reopened.open(other.profile.id)).sourceId).toBe('api')
