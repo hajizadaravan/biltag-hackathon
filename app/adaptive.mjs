@@ -91,11 +91,34 @@ export function beginPractice(prev) {
   return present(s, "practice", LOOKUP, fresh(s, LOOKUP));
 }
 
-function interpret(reason) {
+// Forward questions contain [i]. Reverse questions ask for the index itself.
+function ordinalConflict(text, q) {
+  const index = q.prompt.match(/\[(\d+)\]/)?.[1] ?? q.key;
+  const positions = ["birinci", "ikinci", "üçüncü", "dördüncü"];
+  const claims = text.matchAll(
+    /(birinci|ikinci|üçüncü|dördüncü)|\b([1-4])\s*[-.’']?\s*(?:n?ci|n?cü|sira|yer|eleman|öğe)/gu,
+  );
+  for (const [, word, digit] of claims) {
+    const position = word ? positions.indexOf(word) + 1 : Number(digit);
+    if (position !== Number(index) + 1) return true;
+  }
+  return false;
+}
+
+function interpret(reason, q, correct) {
   const text = reason
     .toLocaleLowerCase("tr")
     .replaceAll("ı", "i")
-    .replaceAll("ə", "e");
+    .replaceAll("ə", "e")
+    .replace(
+      /(?:birinci|ikinci|üçüncü|dördüncü)(?:\s+(?:öğe|eleman|sira|yer))?\s+(?:değil|deyil)/gu,
+      "",
+    );
+  if (
+    correct &&
+    (ordinalConflict(text, q) || /birden baş|1['’ ]?den baş/.test(text))
+  )
+    return "conflict";
   if (
     /tahmin|emin değil|bilmiyor|bilmi[rə]|belki|galiba|sanirim|rastgele|anlamadim/.test(
       text,
@@ -109,7 +132,7 @@ function interpret(reason) {
   )
     return "second";
   if (
-    /sifir|\b0(?:\D|$)|üçüncü|\b3\.\s*(?:eleman|öğe|sira)|iki adim|indeks.*değer|indeks.*ilk|ilk.*indeks/.test(
+    /sifir|\b0(?:\D|$)|birinci|üçüncü|dördüncü|\b3\.\s*(?:eleman|öğe|sira)|iki adim|indeks.*değer|indeks.*ilk|ilk.*indeks/.test(
       text,
     )
   )
@@ -120,7 +143,7 @@ function interpret(reason) {
 function choicesFor(s, attempt) {
   const q = s.adaptive.question;
   const { correct, confidence, reason, help, id } = attempt;
-  const interpretation = interpret(reason);
+  const interpretation = interpret(reason, q, correct);
   const option = (step, skill, why) => ({ step, skill, reason: why });
   let nextSkill = LOOKUP;
   if (s.phase === "practice") {
@@ -165,17 +188,13 @@ function choicesFor(s, attempt) {
     ];
   if (q.kind === "review") return [correct ? back : assist];
   if (correct) {
-    if (help || q.kind === "check") return [advance];
+    if (help) return [advance];
+    if (interpretation === "conflict")
+      return [q.kind === "check" ? assist : check];
+    if (q.kind === "check") return [advance];
     if (confidence <= 35 || !reason.trim() || interpretation === "unsure")
       return [check];
     if (interpretation === "unclear") return [check, advance];
-    if (
-      interpretation === "second" &&
-      [s.nodes[1].question, s.nodes[1].practice, s.nodes[0].measure].includes(
-        q.prompt,
-      )
-    )
-      return [check];
     return [advance];
   }
   if (help || q.kind === "check") return [assist];

@@ -277,3 +277,24 @@ test("an explicit guess cannot be upgraded by a suggestion", async () => {
   );
   assert.equal(q(resolveAnswer(s, q(s).id)).kind, "zero");
 });
+test("correct sales value with the wrong ordinal must be checked before mastery", () => {
+  const s = practice(take(target(), "36", "Üçüncü öğe"));
+  const checked = take(s, "32", "Üçüncü öğeyi aldım", 95);
+  assert.equal(checked.phase, "practice");
+  assert.equal(q(checked).kind, "check");
+  assert.equal(checked.attempts.at(-1).mastered, false);
+  assert.equal(state(checked).state, "recheck");
+  assert.equal(take(s, "32", "Dördüncü öğeyi aldım").phase, "done");
+  const coached = take(checked, "16", "İkinci öğe");
+  assert.equal(coached.help, true);
+  assert.equal(coached.attempts.at(-1).mastered, false);
+});
+test("negated ordinals and reverse index questions use the actual position", () => {
+  const ready = take(target(), "36", "İkinci değil, üçüncü öğe");
+  assert.equal(ready.phase, "ready");
+  const afterHint = take(requestHelp(practice(ready)), "32");
+  const reverse = take(requestHelp(afterHint), "16");
+  assert.equal(q(reverse).key, "1");
+  assert.equal(take(reverse, "1", "İkinci öğe").phase, "done");
+  assert.equal(q(take(reverse, "1", "Üçüncü öğe")).kind, "check");
+});
