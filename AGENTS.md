@@ -43,6 +43,14 @@ Layihə Superpowers skill-ləri ilə qurulur. Hər feature bu yolu keçir:
 6. **requesting-code-review** — PR-dan əvvəl özünə review.
 7. **finishing-a-development-branch** — həmişə 2-ci variantı seç: push et və PR aç. Lokal olaraq `main`-ə merge etmə (1-ci variant), onsuz da push qəbul olunmayacaq.
 
+## Dizayn
+
+Frontend, UI və ya dizayn işi görəndə (səhifə, komponent, tema, landing, dashboard, təqdimat) **design-taste-frontend** skill-ini oxu və ona əməl et.
+
+- Skill yoxdursa əvvəl qur: `npx skills add Leonxlnx/taste-skill`.
+- Dizayn qərarları (rəng palitrası, şrift, boşluqlar, künclər) spec-ə yazılır və bütün ekranlarda eyni qalır. Hər kəs öz ekranı üçün ayrıca stil uydurmur.
+- Ortaq tema və dizayn tokenləri ortaq fayl sayılır, aşağıdakı qayda onlara da aiddir.
+
 ## Toqquşmamaq üçün
 
 Üç nəfər eyni vaxtda işləyirik, ona görə:
