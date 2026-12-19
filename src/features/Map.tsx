@@ -189,13 +189,15 @@ export function Roadmap({
   intro = false,
   label,
 }: RoadmapProps) {
+  const available = snapshot.availableSkills ?? skills
+  const visible = steps.filter(step => !step.skill || available.includes(step.skill))
   const phase = phases(snapshot)
   const current = focusStep(snapshot, snapshot.current.skill)
   const [cursor, setCursor] = React.useState(current)
   const nodes = React.useRef<Array<HTMLButtonElement | null>>([])
   function move(event: React.KeyboardEvent, index: number) {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
-    const jump = { Home: 0, End: steps.length - 1 }[event.key]
+    const jump = { Home: 0, End: visible.length - 1 }[event.key]
     if (step === undefined && jump === undefined) return
     event.preventDefault()
     nodes.current[jump ?? index + (step ?? 0)]?.focus()
@@ -209,9 +211,10 @@ export function Roadmap({
       aria-label={label ?? 'Öğrenme yolu'}
     >
       <svg viewBox="0 0 300 400" className={r.edges} aria-hidden="true" preserveAspectRatio="none">
-        {steps.flatMap((to) =>
+        {visible.flatMap((to) =>
           to.after.map((id) => {
             const from = byId[id]
+            if (!visible.includes(from)) return null
             const later = phase[to.id] === 'later'
             const cross = from.skill !== to.skill
             return (
@@ -227,7 +230,7 @@ export function Roadmap({
           }),
         )}
       </svg>
-      {steps.map((step, index) => {
+      {visible.map((step, index) => {
         const skillState = step.skill && snapshot.progress[step.skill].state
         const name =
           step.label +

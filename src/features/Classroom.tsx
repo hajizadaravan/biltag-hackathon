@@ -103,6 +103,7 @@ export function Classroom({ api, onExit }: { api: Api; onExit?: () => void }) {
 
   const sorted = useMemo(() => order(rows ?? []), [rows])
   const visible = only ? sorted.filter(needsAttention) : sorted
+  const columns = rows?.find((r) => r.availableSkills)?.availableSkills ?? skills
   const aliases = useMemo(() => {
     const seen = new Map<string, number>()
     for (const row of rows ?? []) seen.set(row.profile.alias, (seen.get(row.profile.alias) ?? 0) + 1)
@@ -138,12 +139,12 @@ export function Classroom({ api, onExit }: { api: Api; onExit?: () => void }) {
   function move(event: React.KeyboardEvent, r: number, c: number) {
     const last = visible.length - 1
     const next: Record<string, [number, number]> = {
-      ArrowRight: [r, Math.min(c + 1, skills.length - 1)],
+      ArrowRight: [r, Math.min(c + 1, columns.length - 1)],
       ArrowLeft: [r, Math.max(c - 1, 0)],
       ArrowDown: [Math.min(r + 1, last), c],
       ArrowUp: [Math.max(r - 1, 0), c],
       Home: event.ctrlKey ? [0, 0] : [r, 0],
-      End: event.ctrlKey ? [last, skills.length - 1] : [r, skills.length - 1],
+      End: event.ctrlKey ? [last, columns.length - 1] : [r, columns.length - 1],
     }
     const to = next[event.key]
     if (!to) return
@@ -226,7 +227,7 @@ export function Classroom({ api, onExit }: { api: Api; onExit?: () => void }) {
                   <thead>
                     <tr>
                       <th scope="col">Öğrenci</th>
-                      {skills.map((skill) => (
+                      {columns.map((skill) => (
                         <th scope="col" key={skill}>
                           <span>
                             <Icon name={skill} size={13} />
@@ -253,7 +254,7 @@ export function Classroom({ api, onExit }: { api: Api; onExit?: () => void }) {
                               {lastSkill && ' · son: ' + titles[lastSkill]}
                             </span>
                           </th>
-                          {skills.map((skill, c) => {
+                          {columns.map((skill, c) => {
                             const own = history.filter((a) => a.question.skill === skill)
                             const { state } = progress[skill]
                             const isPicked = picked?.id === profile.id && picked.skill === skill
@@ -356,6 +357,7 @@ function Evidence({ row, skill, name, api, closeRef, close, onSkill }: EvidenceP
   const attempts = history.filter((a) => a.question.skill === skill)
   const { state, next, format } = progress[skill]
   const snapshot: Snapshot = {
+    availableSkills: row.availableSkills,
     profile,
     history,
     progress,

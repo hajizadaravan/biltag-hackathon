@@ -55,6 +55,7 @@ it('keeps a failed answer, retries once with the same ID and clears the next inp
 it('confirms a suggested path, sends only tags, then reopens on conflict', async () => {
   const progress = { state: 'new', next: 'probe', format: 'text' } as const
   const snap: Snapshot = {
+    availableSkills: ['discount'],
     profile: { id: '1', alias: 'Ada', sample: false },
     history: [],
     progress: { discount: progress, python: progress, circuit: progress },
@@ -86,7 +87,9 @@ it('confirms a suggested path, sends only tags, then reopens on conflict', async
   fireEvent.change(screen.getByLabelText('Takma ad'), { target: { value: 'Ada' } })
   fireEvent.click(screen.getByText('Profil oluştur'))
   const goalInput = await screen.findByRole('textbox', { name: 'Hedefin' })
-  fireEvent.change(goalInput, { target: { value: 'Ada için LGS matematik' } })
+  expect(screen.queryByText('Akım yolu')).toBeNull()
+  expect(screen.queryByText('Değişken ve işlem')).toBeNull()
+  fireEvent.change(goalInput, { target: { value: 'Ada için LGS matematik ve Python' } })
   fireEvent.click(screen.getByText('Yol öner'))
   fireEvent.click(await screen.findByText('Başla'))
   expect(suggest).toHaveBeenCalledWith(['discount'])
