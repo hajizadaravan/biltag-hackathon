@@ -24,6 +24,7 @@ type Topic = (typeof lesson)[number] & {
   status: string;
   recall?: boolean;
   priorGoal?: string;
+  repeatedMeasure?: boolean;
 };
 type Attempt = {
   id: string;
@@ -790,7 +791,14 @@ export default function Home() {
                     });
                   }}
                 >
+                  {phase === "predict" && n.repeatedMeasure && (
+                    <p>
+                      Bu soruyu daha önce gördün. Şimdi konuyu uygulayarak
+                      kontrol edelim.
+                    </p>
+                  )}
                   {phase === "predict" &&
+                    !n.repeatedMeasure &&
                     s.attempts.some(
                       (a) =>
                         a.id === n.id && a.phase === "measure" && a.correct,
