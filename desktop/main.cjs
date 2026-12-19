@@ -109,6 +109,9 @@ app.whenReady().then(() => {
   w.loadFile(path.join(__dirname, "../out/index.html"));
 });
 app.on("window-all-closed", () => app.quit());
+ipcMain.handle("suggest", (_, model, id) =>
+  require("./adaptive.cjs").suggest(model, store.load(), id),
+);
 ipcMain.handle("feedback", (_, model, data) =>
   require("./feedback.cjs").feedback(model, data),
 );

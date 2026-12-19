@@ -1,3 +1,5 @@
+import { beginAdaptive, beginPractice } from "./adaptive.mjs";
+export { recordAnswer, resolveAnswer } from "./adaptive.mjs";
 export const lesson = [
   {
     id: "py.index",
@@ -127,7 +129,7 @@ function prepareDiagnostic(node, goal, history) {
   topic.priorGoal = prior;
   return topic;
 }
-export function start(goal, source, nodes, model, old) {
+export function start(goal, source, nodes, model, old, options = undefined) {
   if (
     !goal.trim() ||
     !source.trim() ||
@@ -136,7 +138,7 @@ export function start(goal, source, nodes, model, old) {
   )
     throw Error("Yeterli kaynak yok. İlgili metni ekle.");
   const history = old ? archive(old) : [];
-  return {
+  const session = {
     ordinal: history.length,
     goal,
     source,
@@ -148,8 +150,12 @@ export function start(goal, source, nodes, model, old) {
     attempts: [],
     help: false,
   };
+  return options?.adaptive && nodes === lesson
+    ? beginAdaptive(session)
+    : session;
 }
 export function canRetry(s, index) {
+  if (s.adaptive) return false;
   const n = s.nodes[index];
   if (s.phase !== "done" || !n || n.recall || !n.alternatives?.length)
     return false;
@@ -173,11 +179,12 @@ export function retry(prev, index) {
   return { ...s, index, phase: "practice", help: false, singlePractice: true };
 }
 export function openEvidence(prev) {
-  if (prev.phase !== "practice" || prev.help) return prev;
+  if (prev.adaptive?.pending || prev.phase !== "practice" || prev.help)
+    return prev;
   return { ...prev, help: true, support: "source" };
 }
 export function requestHelp(prev) {
-  if (prev.phase !== "practice") return prev;
+  if (prev.adaptive?.pending || prev.phase !== "practice") return prev;
   return {
     ...prev,
     help: true,
@@ -196,6 +203,7 @@ function practiceSupport(previousHelp, confidence, reason) {
 }
 
 export function reviewPrerequisite(prev, id) {
+  if (prev.adaptive) return prev;
   const node = prev.nodes[prev.index];
   const index = prev.nodes.findIndex((x) => x.id === id);
   if (
@@ -225,6 +233,7 @@ export function returnToQuestion(state) {
 }
 
 export function submit(prev, answer, confidence, reason) {
+  if (prev.adaptive) return prev.phase === "ready" ? beginPractice(prev) : prev;
   const s = structuredClone(prev),
     { phase, index, nodes } = s,
     n = nodes[index];

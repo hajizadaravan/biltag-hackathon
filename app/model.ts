@@ -6,7 +6,55 @@ export type Topic = (typeof lesson)[number] & {
   priorGoal?: string;
   repeatedMeasure?: boolean;
 };
+export type AdaptiveSkill = "py.index" | "py.lookup";
+export type AdaptiveDecision = {
+  step: "advance" | "check" | "assist" | "zero" | "review" | "return" | "value";
+  skill: AdaptiveSkill | null;
+  reason: string;
+};
+export type AdaptiveSuggestion = AdaptiveDecision & {
+  id: string;
+  sessionId: string;
+  phase: string;
+  correct: boolean;
+};
+export type AdaptiveQuestion = {
+  id: string;
+  skill: AdaptiveSkill;
+  prompt: string;
+  key: string;
+  kind: "task" | "check" | "zero" | "review" | "value";
+};
+export type AdaptiveState = {
+  sessionId: string;
+  message: string;
+  question?: AdaptiveQuestion;
+  pending?: string;
+  original?: {
+    phase: string;
+    question: AdaptiveQuestion;
+    draft: { answer: string; reason: string; confidence: number };
+  };
+  evidence: Record<
+    AdaptiveSkill,
+    {
+      state: "untested" | "helped" | "independent" | "recheck";
+      helped: number;
+      independent: number;
+      needsCheck: boolean;
+      usedHelp: boolean;
+    }
+  >;
+};
 export type Attempt = {
+  sessionId?: string;
+  questionId?: string;
+  kind?: AdaptiveQuestion["kind"];
+  evaluation?: string;
+  next?: AdaptiveDecision;
+  decisionSource?: "model" | "local";
+  mastered?: boolean;
+
   id: string;
   phase: string;
   prompt?: string;
@@ -20,6 +68,7 @@ export type Attempt = {
   time: number;
 };
 export type Course = {
+  adaptive?: AdaptiveState;
   ordinal?: number;
   phase?: string;
   index?: number;
@@ -54,6 +103,7 @@ export type SimilarityMatch = {
 declare global {
   interface Window {
     learning: {
+      suggest(model: string, id: string): Promise<AdaptiveSuggestion>;
       feedback(model: string, data: Record<string, string>): Promise<string>;
       ask(model: string, data: Record<string, string>): Promise<string>;
       readiness(): Promise<Record<string, boolean>>;
