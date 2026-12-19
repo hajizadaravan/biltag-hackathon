@@ -497,34 +497,18 @@ aside > p:last-child {
   gap: 3px;
 }
 
-.network {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(4px, 0.8vw, 11px);
-  margin-bottom: 20px;
-  padding: clamp(9px, 1.6vw, 21px);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background:
-    radial-gradient(#ccbecd 0.75px, transparent 0.75px) 0 0 / 12px 12px,
-    #f5eff4;
-  text-align: center;
+.topic-links {
+  margin: 0 0 18px;
+  border-top: 0;
+  padding: 0;
 }
-
-.network > strong {
-  padding: 12px 7px;
-  border-radius: 6px;
-  background: var(--accent);
-  color: #fff;
-  line-height: 1.35;
+.topic-links .relations {
+  margin-top: 10px;
 }
-
-.network > span {
-  color: var(--accent);
-  font-size: 16px;
+.map .selected-topic {
+  font-size: 27px;
+  margin-bottom: 4px;
 }
-
 .relations {
   display: grid;
   gap: 5px;
@@ -663,20 +647,6 @@ input::file-selector-button {
   }
 
   .intro h1 br {
-    display: none;
-  }
-}
-
-@media (max-width: 420px) {
-  .network {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .network > span {
-    transform: rotate(90deg);
-  }
-
-  .network > span:empty {
     display: none;
   }
 }
