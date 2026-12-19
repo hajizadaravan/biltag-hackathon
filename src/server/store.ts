@@ -46,12 +46,34 @@ export function openStore(path = process.env.ESIT_DB_PATH ?? '.data/esit.sqlite'
         FOREIGN KEY (profile_id, question_id) REFERENCES questions(profile_id, id)
       ) STRICT;
       CREATE INDEX IF NOT EXISTS attempts_history ON attempts(profile_id, seq);
-      COMMIT;
     `)
+    // Existing demo databases predate the per-profile mentor preference.
+    const columns = db.prepare('PRAGMA table_info(profiles)').all()
+    if (!columns.some(column => column.name === 'mentor_source')) {
+      db.exec(`
+        ALTER TABLE profiles ADD COLUMN mentor_source TEXT
+          CHECK (mentor_source IN ('api', 'claude', 'codex'))
+      `)
+    }
+    db.exec('COMMIT')
     return db
   } catch (error) {
     if (db.isTransaction) db.exec('ROLLBACK')
     db.close()
     throw error
   }
+}
+
+export type MentorSource = 'api' | 'claude' | 'codex'
+
+// Null leaves the choice open until Q4 checks availability on this Mac.
+export function mentorSource(db: DatabaseSync, profileId: string): MentorSource | null {
+  const row = db.prepare('SELECT mentor_source FROM profiles WHERE id = ?').get(profileId)
+  if (!row) throw new Error('Profil bulunamadı')
+  return row.mentor_source as MentorSource | null
+}
+
+export function setMentorSource(db: DatabaseSync, profileId: string, source: MentorSource): void {
+  const result = db.prepare('UPDATE profiles SET mentor_source = ? WHERE id = ?').run(source, profileId)
+  if (!result.changes) throw new Error('Profil bulunamadı')
 }

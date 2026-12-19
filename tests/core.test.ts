@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { openStore } from '../src/server/store'
+import { mentorSource, openStore, setMentorSource } from '../src/server/store'
 import { expect, it } from 'vitest'
 import { original } from '../src/domain/discount'
 import { progress } from '../src/domain/progress'
@@ -297,6 +297,63 @@ it('rolls back partial schema creation if initialization fails', () => {
       expect(tables.map(row => row.name)).toEqual(['attempts'])
     } finally {
       db.close()
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+it('keeps mentor selection separate per profile and rejects unknown sources', () => {
+  const db = openStore(':memory:')
+  try {
+    db.exec("INSERT INTO profiles (id, alias) VALUES ('a','Ada'), ('b','Ada')")
+    expect(mentorSource(db, 'a')).toBeNull()
+    setMentorSource(db, 'a', 'api')
+    setMentorSource(db, 'b', 'claude')
+    expect(mentorSource(db, 'a')).toBe('api')
+    setMentorSource(db, 'a', 'codex')
+    expect(mentorSource(db, 'b')).toBe('claude')
+    expect(() => setMentorSource(db, 'missing', 'api')).toThrow()
+    expect(() => db.exec("UPDATE profiles SET mentor_source='unknown' WHERE id='a'")).toThrow(/CHECK/)
+    expect(mentorSource(db, 'a')).toBe('codex')
+  } finally {
+    db.close()
+  }
+})
+
+it('upgrades an existing Q2 database without losing questions, assistance or mentor selection', () => {
+  const root = mkdtempSync(join(tmpdir(), 'esit-'))
+  const path = join(root, 'existing.sqlite')
+  try {
+    const old = openStore(path)
+    try {
+      old.exec(`
+        ALTER TABLE profiles DROP COLUMN mentor_source;
+        INSERT INTO profiles (id, alias) VALUES ('a', 'Ada');
+        INSERT INTO questions (profile_id,id,skill,stage,format,input,assisted)
+        VALUES ('a','one','discount','check','text','{"percent":40,"sale":180}',1);
+        UPDATE profiles SET current_question_id='one' WHERE id='a';
+      `)
+    } finally {
+      old.close()
+    }
+    const upgraded = openStore(path)
+    try {
+      expect(mentorSource(upgraded, 'a')).toBeNull()
+      setMentorSource(upgraded, 'a', 'claude')
+    } finally {
+      upgraded.close()
+    }
+    const reopened = openStore(path)
+    try {
+      expect(mentorSource(reopened, 'a')).toBe('claude')
+      expect(reopened.prepare(`
+        SELECT q.id, q.assisted FROM profiles p JOIN questions q
+          ON p.id=q.profile_id AND p.current_question_id=q.id WHERE p.id='a'
+      `).get()).toMatchObject({ id: 'one', assisted: 1 })
+      expect(reopened.prepare('PRAGMA foreign_key_check').all()).toEqual([])
+    } finally {
+      reopened.close()
     }
   } finally {
     rmSync(root, { recursive: true, force: true })
