@@ -1,6 +1,6 @@
 # AGENTS.md
 
-BİLTAG Hackathon. Alt tema 2 — Her Öğrenciye Kendi Yolu. [Plan](docs/superpowers/plans/2026-12-19-esit.md). Stack: _seçilməyib_, özbaşına seçmə. Bütün kod burada, tədbir zamanı yazılır.
+BİLTAG Hackathon. Alt tema 2 — Her Öğrenciye Kendi Yolu. [Plan](docs/superpowers/plans/2026-12-19-esit.md). Stack: TypeScript, Next.js App Router, Node 24 LTS, npm, `node:sqlite`, Vitest, Playwright, lokal Pyodide. Bütün kod burada, tədbir zamanı yazılır.
 
 ## Git
 - `main` qorunur. Branch `<ad>/<mövzu>`, sonra PR və 1 approve. PR-ı özün merge etmə.

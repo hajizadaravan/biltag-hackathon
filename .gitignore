@@ -9,3 +9,16 @@ build/
 __pycache__/
 .venv/
 .worktrees/
+.data/
+*.sqlite*
+*.db
+*.db-*
+*.tsbuildinfo
+coverage/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+public/pyodide/
+.taste-skill/
+.tools/
