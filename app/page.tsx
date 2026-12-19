@@ -237,6 +237,8 @@ export default function Home() {
   const [s, set] = useState<Session | null>(null),
     [model, M] = useState("Yerel"),
     [demo, D] = useState(0),
+    [formulaGoal, FG] = useState("Satıştan kâr hesaplamak"),
+    [formulaText, FT] = useState("Gelir = fiyat × adet\nKâr = Gelir - gider"),
     [goal, G] = useState("Python listelerini okumak"),
     [source, S] = useState(material),
     [ready, setReady] = useState<Record<string, boolean> | null>(null),
@@ -291,7 +293,8 @@ export default function Home() {
   const n = s?.nodes[s.index],
     phase = s?.phase || "",
     editing = setup || !s,
-    local = model === "Yerel";
+    local = model === "Yerel",
+    formula = model === "Formula";
   const question =
     n &&
     (
@@ -322,11 +325,17 @@ export default function Home() {
               );
           }}
         >
-          {["Yerel", "Codex", "Claude", "Ollama", "Apple"].map((x) => (
-            <option disabled={x === "Codex"} key={x} value={x}>
-              {x === "Apple" ? "Apple Intelligence" : x}
-            </option>
-          ))}
+          {["Yerel", "Formula", "Codex", "Claude", "Ollama", "Apple"].map(
+            (x) => (
+              <option disabled={x === "Codex"} key={x} value={x}>
+                {x === "Formula"
+                  ? "Formül atölyesi"
+                  : x === "Apple"
+                    ? "Apple Intelligence"
+                    : x}
+              </option>
+            ),
+          )}
         </select>
         {s && (
           <button
@@ -378,9 +387,9 @@ export default function Home() {
                 </select>
               ) : (
                 <input
-                  value={goal}
+                  value={formula ? formulaGoal : goal}
                   readOnly={local}
-                  onChange={(e) => G(e.target.value)}
+                  onChange={(e) => (formula ? FG : G)(e.target.value)}
                 />
               )}
               {model === "Apple" && <small>{goal.length}/200 karakter</small>}
@@ -389,9 +398,11 @@ export default function Home() {
               Kaynak metin
               <textarea
                 rows={7}
-                value={local ? demos[demo].text : source}
+                value={
+                  local ? demos[demo].text : formula ? formulaText : source
+                }
                 readOnly={local}
-                onChange={(e) => S(e.target.value)}
+                onChange={(e) => (formula ? FT : S)(e.target.value)}
               />
               {model === "Apple" && (
                 <small>{source.length}/4000 karakter</small>
@@ -400,15 +411,17 @@ export default function Home() {
             <p>
               {local
                 ? "Bu hazır ders çevrimdışı çalışır. Kendi metnin için üstten bir model seç."
-                : model === "Apple"
-                  ? "Apple Intelligence metni bu Mac’te işler. İki bölümden boşluk doldurma çalışması hazırlar."
-                  : model === "Ollama"
-                    ? "Hedef ve metin bu Mac’te Ollama’ya iletilir."
-                    : "Başlattığında hedef ve metin " +
-                      model +
-                      " hizmetine gönderilir. Hesap kotan kullanılabilir."}
+                : formula
+                  ? "Her satıra bir formül yaz. Adlarda yalnızca harf kullan. Toplama (+), çıkarma (−) ve çarpma (×) desteklenir. En fazla 6 formül. İşlemler bu Mac’te yapılır."
+                  : model === "Apple"
+                    ? "Apple Intelligence metni bu Mac’te işler. İki bölümden boşluk doldurma çalışması hazırlar."
+                    : model === "Ollama"
+                      ? "Hedef ve metin bu Mac’te Ollama’ya iletilir."
+                      : "Başlattığında hedef ve metin " +
+                        model +
+                        " hizmetine gönderilir. Hesap kotan kullanılabilir."}
             </p>
-            {!local && (
+            {!local && !formula && (
               <div role="status">
                 {ready === null
                   ? "Bağlantı kontrol ediliyor…"
@@ -434,7 +447,9 @@ export default function Home() {
               className="primary"
               disabled={
                 busy ||
+                (formula && (!formulaGoal.trim() || !formulaText.trim())) ||
                 (!local &&
+                  !formula &&
                   (!ready?.[model] ||
                     !goal.trim() ||
                     !source.trim() ||
@@ -443,8 +458,16 @@ export default function Home() {
               }
               onClick={() =>
                 act(async () => {
-                  const g = local ? demos[demo].name : goal,
-                    t = local ? demos[demo].text : source;
+                  const g = local
+                      ? demos[demo].name
+                      : formula
+                        ? formulaGoal
+                        : goal,
+                    t = local
+                      ? demos[demo].text
+                      : formula
+                        ? formulaText
+                        : source;
                   const nodes = local
                     ? demos[demo].nodes
                     : await window.learning.generate(model, g, t);
