@@ -160,3 +160,18 @@ it('gives a subscription CLI twelve seconds after its login check', async () => 
   await vi.advanceTimersByTimeAsync(1)
   await expect(pending).rejects.toThrow('Yanıt süresi doldu.')
 })
+
+it('lets Codex use its own default model unless CODEX_MODEL is set', async () => {
+  fake('codex', `
+    if (process.argv[2] === 'login') console.error('Logged in using ChatGPT')
+    else console.log(JSON.stringify({type:'item.completed',item:{type:'agent_message',text:JSON.stringify(process.argv.slice(2))}}))
+  `)
+  vi.stubEnv('CODEX_MODEL', '')
+  const args = JSON.parse(await runSource('codex', 'pick', AbortSignal.timeout(2000)))
+  expect(args).not.toContain('-m')
+  expect(args.join(' ')).not.toMatch(/gpt/)
+  vi.stubEnv('CODEX_MODEL', 'gpt-test')
+  const chosen: string[] = JSON.parse(await runSource('codex', 'pick', AbortSignal.timeout(2000)))
+  expect(chosen.slice(chosen.indexOf('-m'), chosen.indexOf('-m') + 2)).toEqual(['-m', 'gpt-test'])
+  expect(chosen.at(-1)).toBe('-')
+})

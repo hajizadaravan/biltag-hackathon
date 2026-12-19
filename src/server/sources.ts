@@ -94,6 +94,8 @@ function apiConfig() {
 }
 
 async function checkLogin(id: Cli, signal: AbortSignal) {
+  // Without CODEX_MODEL, Codex picks the default model for the learner's plan.
+  const model = process.env.CODEX_MODEL?.trim()
   const args = id === 'claude' ? ['auth', 'status', '--json'] : ['login', 'status']
   const { ok, out, err } = await command(id, args, signal)
   if (!ok) throw new SourceError(login)
@@ -162,12 +164,15 @@ async function requestApi(prompt: string, signal: AbortSignal) {
 }
 
 async function requestCli(id: Cli, prompt: string, signal: AbortSignal) {
+  // Without CODEX_MODEL, Codex picks the default model for the learner's plan.
+  const model = process.env.CODEX_MODEL?.trim()
   const args = id === 'claude'
     ? ['-p', '--output-format', 'json', '--tools', '', '--no-session-persistence',
         '--strict-mcp-config', '--setting-sources', '']
     : ['exec', '--json', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config',
         '--sandbox', 'read-only', '--disable', 'shell_tool', '--disable', 'apps', '--disable', 'plugins',
-        '-c', 'project_doc_max_bytes=0', '-c', 'model_reasoning_effort="low"', '-m', 'gpt-6-luna', '-']
+        '-c', 'project_doc_max_bytes=0', '-c', 'model_reasoning_effort="low"',
+        ...(model ? ['-m', model] : []), '-']
   const { ok, out, err } = await command(id, args, signal, prompt)
   if (/rate.limit|usage.limit|quota|too many requests|HTTP 429/i.test(err + out)) throw new SourceError(quota)
   if (!ok) throw new SourceError(unavailable)
