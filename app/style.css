@@ -2634,3 +2634,29 @@ dialog.commands footer span {
     display: none;
   }
 }
+.adaptive-plan h3 {
+  margin: 20px 0 6px;
+  font-size: 17px;
+}
+.adaptive-plan p,
+.model-consent,
+.pending {
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.model-consent input {
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.adaptive-plan .plan-topic {
+  cursor: default;
+}
+.adaptive-plan .plan-topic {
+  display: flex;
+}
+.adaptive-results em {
+  text-transform: none;
+  font: 400 14px/20px var(--read-font);
+  letter-spacing: normal;
+}

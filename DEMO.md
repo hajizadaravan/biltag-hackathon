@@ -8,11 +8,20 @@ Mac-də [Demo.command](Demo.command) faylını aç. Hər açılışda dərslər 
 
 Mənbə kodundan qurursansa, əvvəlcə `npm run demo:build` işlət. Demo faylı tətbiqi `dist/demo-v1/mac-arm64/Learning.app` yolundan açır.
 
-## 3 dəqiqəlik təqdimat
+## Uyğunlaşan Python dərsi
+
+**Yerel → Python listelerini okumak · Uyarlanabilir → Derse başla →** seç. Təmiz sessiyada ilk suala `0`, əsaslandırmaya `İndeks sıfırdan başlar` yaz. Eminliyi 70 seç. `[12, 24, 36, 48][2]` üçün iki fərqli düşüncə yolunu ayrı sessiyalarda göstər.
+
+- `3` və `Sıfırdan sayıram` yaz. Üçüncü elementin dəyəri soruşulanda `36` yaz. Sıra, indeks və dəyərin fərqini göstər.
+- `3` və `İkinci yerdədir` və ya `İkinci sıradaki sayı` yaz. İlk indeks sualına qəsdən `1`, təkrar sualına `8` yaz. Əvvəlki qaralama qayıdır. Cavabı `36` ilə əvəz et.
+
+**Yeni sorularla çalış →** seç. Satış sualına `32`, əsaslandırmaya `Sıfırdan üç adım ilerledim` yaz. İkinci yolda ilk indeks yenidən soruşulanda `0` və `İlk indeks sıfır` yaz. Xülasədə kömək tarixçəsi və sərbəst uğurlar ayrıdır. Təkrar sessiyalarda rəqəmlər dəyişə bilər.
+
+## Klassik dərslə 3 dəqiqəlik təqdimat
 
 ### 1. Tələbə nəyi bilir?
 
-**Python listelerini okumak** seçili qalsın. **Derse başla →** düyməsinə bas. İlk suala `0`, ikinciyə qəsdən `8` yaz. İlk mövzu yaşıl olur. Dərs ikinci mövzudan davam edir.
+Siyahıdan **Python listelerini okumak** seç (sonuncu seçim). **Derse başla →** düyməsinə bas. İlk suala `0`, ikinciyə qəsdən `8` yaz. İlk mövzu yaşıl olur. Dərs ikinci mövzudan davam edir.
 
 ### 2. Tələbə harada çətinlik çəkir?
 

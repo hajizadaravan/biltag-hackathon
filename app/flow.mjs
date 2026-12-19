@@ -1,4 +1,4 @@
-import { beginAdaptive, beginPractice } from "./adaptive.mjs";
+import { beginAdaptive, beginPractice, reviewIndex } from "./adaptive.mjs";
 export { recordAnswer, resolveAnswer } from "./adaptive.mjs";
 export const lesson = [
   {
@@ -203,7 +203,7 @@ function practiceSupport(previousHelp, confidence, reason) {
 }
 
 export function reviewPrerequisite(prev, id) {
-  if (prev.adaptive) return prev;
+  if (prev.adaptive) return reviewIndex(prev, id);
   const node = prev.nodes[prev.index];
   const index = prev.nodes.findIndex((x) => x.id === id);
   if (

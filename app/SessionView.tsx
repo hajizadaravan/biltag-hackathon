@@ -8,6 +8,7 @@ import {
   questionFor,
   states,
   type Attempt,
+  type AdaptiveSkill,
   type Session,
   type Topic,
 } from "./model";
@@ -104,7 +105,8 @@ export type SessionProps = {
   setAnswer: (v: string) => void;
   setReason: (v: string) => void;
   setConfidence: (v: number) => void;
-  submitAnswer: () => void;
+  submitAnswer: (analyze: boolean) => void;
+  resolvePending: (id: string, analyze: boolean) => void;
   returnToQuestion: () => void;
   reviewPrerequisite: (id: string) => void;
   requestHelp: () => void;
@@ -131,6 +133,18 @@ export type SessionProps = {
 export function SessionView(p: SessionProps) {
   const { s, n, question, independent, busy } = p;
   const phase = s.phase;
+  const adaptive = s.adaptive;
+  const probe = adaptive?.question;
+  const pending = adaptive?.pending;
+  const canAnalyze =
+    !!adaptive &&
+    ["Claude", "Codex", "OpenAI", "OpenRouter", "Ollama"].includes(p.model);
+  const disclosure =
+    "Soru, yanıt, gerekçe, eminlik ve değerlendirme bilgileri " +
+    (p.model === "Ollama"
+      ? "bu Mac’te Ollama ile işlenir."
+      : p.model + " hizmetine gönderilir.");
+  const practice = phase === "practice";
   const last = s.attempts.at(-1);
   const flow = useRef<HTMLDivElement>(null);
   const reading = useRef<HTMLDivElement>(null);
@@ -157,7 +171,16 @@ export function SessionView(p: SessionProps) {
   useLayoutEffect(() => {
     const el = flow.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [s.attempts.length, phase, s.index, s.support, s.help, s.ordinal]);
+  }, [
+    probe?.id,
+    pending,
+    s.attempts.length,
+    phase,
+    s.index,
+    s.support,
+    s.help,
+    s.ordinal,
+  ]);
 
   useEffect(() => {
     function hide() {
@@ -224,7 +247,7 @@ export function SessionView(p: SessionProps) {
     p.ask(text);
   }
 
-  const canCite = !!question;
+  const canCite = !!question && !pending && !busy;
   function actions(text: string) {
     return (
       <span className="block-actions">
@@ -255,13 +278,16 @@ export function SessionView(p: SessionProps) {
   }
 
   const topicOf = (a: Attempt) => s.nodes.find((x) => x.id === a.id);
-  const shown = independent
-    ? s.attempts.filter(
-        (a, i) =>
-          a.phase === "practice" &&
-          s.attempts.slice(i).every((b) => b.phase === "practice"),
-      )
-    : s.attempts;
+  const shown =
+    adaptive && independent
+      ? []
+      : independent
+        ? s.attempts.filter(
+            (a, i) =>
+              a.phase === "practice" &&
+              s.attempts.slice(i).every((b) => b.phase === "practice"),
+          )
+        : s.attempts;
   const items: React.ReactNode[] = [];
   let stage = "";
   shown.forEach((a, i) => {
@@ -337,15 +363,18 @@ export function SessionView(p: SessionProps) {
         </div>,
       );
   });
-  const currentStage = stageOf(phase);
+  const currentStage = stageOf(
+    adaptive?.original?.phase ??
+      (adaptive && phase === "ready" ? "teach" : phase),
+  );
   if (currentStage !== stage)
     items.push(
       <Divider
         key="dnow"
-        label={independent ? "Bağımsız çalışma" : currentStage}
+        label={independent && !adaptive ? "Bağımsız çalışma" : currentStage}
       />,
     );
-  if (independent && !shown.length)
+  if (independent && !shown.length && !adaptive)
     items.push(
       <p className="flow-note" key="hidden">
         <Icon name="lock" size={14} />
@@ -374,6 +403,7 @@ export function SessionView(p: SessionProps) {
     </blockquote>
   );
   const feedback =
+    !adaptive &&
     question &&
     s.help &&
     last?.id === n.id &&
@@ -408,7 +438,58 @@ export function SessionView(p: SessionProps) {
       )
     ));
 
-  const current = (
+  const current = adaptive ? (
+    <div className="current" aria-live="polite">
+      {!pending && practice && !adaptive.message && (
+        <p className="flow-note">
+          Önce kendi başına çöz. Gerekçen, bir sonraki soruyu belirlemeye
+          yardımcı olur.
+        </p>
+      )}
+      {adaptive.message && !pending && (
+        <p className="callout">{adaptive.message}</p>
+      )}
+      {probe?.kind === "review" && (
+        <div className="lesson-text">
+          <h3>Ön koşulu çalış · {n.title}</h3>
+          <p>{n.explanation} Doğru yanıtlayınca asıl soruya döneceksin.</p>
+        </div>
+      )}
+      {(probe?.kind !== "value" || s.support !== "reflect") && support}
+      {!probe && (
+        <div className="summary">
+          <h2>{labels[phase]}</h2>
+          {phase === "ready" ? (
+            <p>Şimdi farklı bir listeyi kendi başına oku.</p>
+          ) : (
+            <ul className="results adaptive-results">
+              {s.nodes.map((node) => {
+                const e = adaptive.evidence[node.id as AdaptiveSkill];
+                return (
+                  <li key={node.id}>
+                    <b className={node.status} />
+                    <div>
+                      <strong>{node.title}</strong>
+                      <em>
+                        Bağımsız başarı · {e.independent} ·{" "}
+                        {e.usedHelp ? "Yardım alındı" : "Yardım alınmadı"} ·
+                        Yardımlı başarı · {e.helped}
+                      </em>
+                      <em>
+                        {e.needsCheck
+                          ? "Yeniden kontrol gerekli"
+                          : "Bekleyen kontrol yok"}
+                      </em>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  ) : (
     <div className="current">
       {phase === "review" && s.returnPoint && (
         <div className="callout review block">
@@ -512,13 +593,19 @@ export function SessionView(p: SessionProps) {
   );
 
   const label =
-    s.singlePractice && phase !== "review"
-      ? "Yeni soru"
-      : n.recall && phase === "practice"
-        ? "Hatırlama çalışması"
-        : phase === "practice" && s.help
-          ? "Yardımlı çalışma"
-          : labels[phase];
+    probe?.kind === "zero"
+      ? "İlk konumu kontrol et"
+      : probe?.kind === "value"
+        ? "Değeri bul"
+        : probe?.kind === "check"
+          ? "Yeni örnek"
+          : s.singlePractice && phase !== "review"
+            ? "Yeni soru"
+            : n.recall && phase === "practice"
+              ? "Hatırlama çalışması"
+              : phase === "practice" && s.help
+                ? "Yardımlı çalışma"
+                : labels[phase];
   const split = !!question && question.length <= 150;
   const where = p.model;
 
@@ -613,15 +700,50 @@ export function SessionView(p: SessionProps) {
             </div>
           )}
           <div className="dock" ref={dock}>
-            {question ? (
+            {pending && last ? (
+              <div className="question-card pending" role="status">
+                <strong>
+                  {busy
+                    ? "Yanıtın değerlendiriliyor…"
+                    : "Yanıtın kayıtlı. Değerlendirmeye devam et."}
+                </strong>
+                <p>{last.prompt}</p>
+                <p>
+                  {last.answer} · %{last.confidence} eminlik · {last.reason}
+                </p>
+                {canAnalyze && last.reason.trim() && (
+                  <small>{disclosure}</small>
+                )}
+                <div className="card-foot">
+                  {canAnalyze && last.reason.trim() && (
+                    <button
+                      className="aid"
+                      disabled={busy}
+                      onClick={() => p.resolvePending(pending, true)}
+                    >
+                      Modelle yeniden dene
+                    </button>
+                  )}
+                  <button
+                    className="primary"
+                    disabled={busy}
+                    onClick={() => p.resolvePending(pending, false)}
+                  >
+                    Yerel devam et
+                  </button>
+                </div>
+              </div>
+            ) : question ? (
               <form
+                key={probe?.id}
+                data-question={probe?.id}
                 className="question-card"
                 data-collapsed={collapsed || undefined}
                 data-split={split || undefined}
                 onSubmit={(e) => {
                   e.preventDefault();
                   if (!p.answer.trim() || busy) return;
-                  p.submitAnswer();
+                  p.submitAnswer(new FormData(e.currentTarget).has("analyze"));
                 }}
               >
                 <div className="card-head">
@@ -681,9 +803,16 @@ export function SessionView(p: SessionProps) {
                     />
                   </label>
                 </div>
+                {canAnalyze && p.reason.trim() && (
+                  <label key={p.model} className="model-consent">
+                    <input type="checkbox" name="analyze" disabled={busy} />
+                    Bu yanıtı modelle incele. {disclosure}
+                  </label>
+                )}
                 <div className="card-foot">
                   <div className="aids">
-                    {s.help &&
+                    {probe?.kind !== "value" &&
+                      s.help &&
                       (phase === "teach" || phase === "practice") &&
                       s.nodes
                         .filter((x) => n.requires.includes(x.id) && !x.recall)
@@ -710,7 +839,7 @@ export function SessionView(p: SessionProps) {
                           : "İpucu al"}
                       </button>
                     )}
-                    {independent && (
+                    {practice && independent && (
                       <button
                         type="button"
                         className="aid show-source"
@@ -735,7 +864,7 @@ export function SessionView(p: SessionProps) {
                     kaydedilir.
                   </p>
                 )}
-                {!independent && (
+                {!independent && (!adaptive || s.support === "source") && (
                   <details
                     className="source"
                     open={s.support === "source"}

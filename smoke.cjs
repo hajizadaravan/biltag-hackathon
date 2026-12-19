@@ -35,6 +35,7 @@ async function answer(t) {
     .filter({ hasText: /Claude oturumu/ })
     .waitFor({ timeout: 9000 });
   await p.getByLabel("Model").selectOption("Yerel");
+  await p.getByLabel("Örnek hedef").selectOption("2");
   await click("Derse başla →");
   await answer("0");
   await answer("8");
@@ -133,7 +134,7 @@ async function answer(t) {
   await p.locator("form textarea").fill("İlk gün daha yüksek");
   await p.locator("input[type=range]").press("End");
   await click("+ Yeni hedef");
-  await p.getByLabel("Örnek hedef").selectOption("0");
+  await p.getByLabel("Örnek hedef").selectOption("2");
   await click("Derse başla →");
   await p.getByText("İlk öğenin indeksi kaçtır?").waitFor();
   await app.close();

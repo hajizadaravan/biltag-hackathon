@@ -24,7 +24,11 @@ Source Sans 3, JetBrains Mono və CMU Serif şriftləri tətbiqin içindədir. S
 
 ## Demo
 
-Yerel seçimi hazır türk dilində Python dərsidir. İlk suala 0, ikinciyə 8 yaz. Proqnozdan sonra 12 yaz, nümunə görünəndə tətbiqi bağlayıb aç. Eyni suala 36 cavabını ver. Ayrıca məşqdə 0 və 32 yaz. Başlıqdakı mövzu nöqtəsinə və ya Plan panelindəki mövzuya basıb sitatı və cəhdləri aç.
+**Yerel** rejimində ilk seçim **Python listelerini okumak · Uyarlanabilir** dərsidir. [Demo addımları](DEMO.md) iki fərqli əsaslandırmanı və sərbəst yoxlamanı göstərir. Dərs oflayn işləyir. Əsaslandırma yazıb dəstəklənən modeli seçəndə yalnız həmin cavab üçün “Bu yanıtı modelle incele” seçimini işarələyə bilərsən. Model əlçatan deyilsə saxlanmış cavabı təkrar yoxlat və ya “Yerel devam et” seç. Məşqdə “İpucu al” seçəndən sonra “Ön koşulu çalış · İlk konum” ilə təkrara keçə bilərsən. Düzgün cavabla qaralamana qayıdırsan.
+
+`npm run build` ardınca `node adaptive-smoke.cjs` işlət. Paket üçün `node adaptive-smoke.cjs dist/demo-v1/mac-arm64/Learning.app/Contents/MacOS/Learning` işlət. Şəkillər `dist/adaptive/screenshots` qovluğuna yazılır.
+
+Klassik demo üçün **Python listelerini okumak** seç (sonuncu seçim). İlk suala 0, ikinciyə 8 yaz. Proqnozdan sonra 12 yaz, nümunə görünəndə tətbiqi bağlayıb aç. Eyni suala 36 cavabını ver. Ayrıca məşqdə 0 və 32 yaz. Başlıqdakı mövzu nöqtəsinə və ya Plan panelindəki mövzuya basıb sitatı və cəhdləri aç.
 
 ## Məhdudiyyətlər
 
@@ -69,7 +73,7 @@ Tətbiq ilkin şərtləri müəyyənləşdirir. İlkin yoxlama və dərsdə bir 
 
 ## Köməkdən sonra sərbəst yoxlama
 
-Yeni Python, satış və düstur dərslərində məşqi köməklə bitirəndən sonra “Oturum özeti” ekranında həmin mövzunun yanındakı “Yeni soruyla dene” düyməsini seç. Hər mövzu üçün iki əlavə sual var. Səhv cavab verdikdə cari sual qalır. Yeni sualı köməksiz həll etdikdə mövzu bənövşəyi olur. Xəritədə hər cəhd öz sualı ilə saxlanır.
+Klassik Python, satış və düstur dərslərində məşqi köməklə bitirəndən sonra “Oturum özeti” ekranında həmin mövzunun yanındakı “Yeni soruyla dene” düyməsini seç. Hər mövzu üçün iki əlavə sual var. Səhv cavab verdikdə cari sual qalır. Yeni sualı köməksiz həll etdikdə mövzu bənövşəyi olur. Xəritədə hər cəhd öz sualı ilə saxlanır.
 
 Əlavə sualları olmayan köhnə sessiyalar, Apple yaddaş məşqləri və bulud modelinin yaratdığı dərslər bu seçimi göstərmir.
 
@@ -94,4 +98,4 @@ Dərsdə səhv cavabdan və ya məşqdə kömək aldıqdan sonra “Ön koşulu 
 
 Ollama ilə dərs yaradılarkən hazır olan mövzuların başlıqları qaralama kimi görünür. Dərs yalnız bütün cavab alındıqdan, struktur və sitatlar yoxlandıqdan sonra açılır. Digər modellər hazır cavabı birdəfəlik göstərir.
 
-Python və satış nümunələrində dərs zamanı indekslərə basıb nəticəni dəyişmək və iki satış rəqəmi arasındakı fərqi vurğulamaq olur. Bilik xəritəsində oxlar ilkin mövzudan ondan asılı mövzuya gedir. Rəng həmin anlayışın son cəhdi olan dərsdəki vəziyyətini göstərir. Düyünü seçəndə yanında mənbə və hər dərsin cəhdləri olan kart açılır. Dar pəncərədə kart aşağıda görünür. “Liste” görünüşü anlayışları dərslər üzrə qovluqlarda, ox sayları ilə göstərir. Böyütmə düymələri görünüşü dəyişir. Klaviatura ilə keçid üçün Tab və Enter istifadə et.
+Klassik Python və satış nümunələrində dərs zamanı indekslərə basıb nəticəni dəyişmək və iki satış rəqəmi arasındakı fərqi vurğulamaq olur. Bilik xəritəsində oxlar ilkin mövzudan ondan asılı mövzuya gedir. Rəng həmin anlayışın son cəhdi olan dərsdəki vəziyyətini göstərir. Düyünü seçəndə yanında mənbə və hər dərsin cəhdləri olan kart açılır. Dar pəncərədə kart aşağıda görünür. “Liste” görünüşü anlayışları dərslər üzrə qovluqlarda, ox sayları ilə göstərir. Böyütmə düymələri görünüşü dəyişir. Klaviatura ilə keçid üçün Tab və Enter istifadə et.
