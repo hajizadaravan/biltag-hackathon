@@ -1,0 +1,61 @@
+:root {
+  color-scheme: dark;
+  --bg: #050505;
+  --sidebar: #0a0a0a;
+  --panel: #111;
+  --selected: #222;
+  --border: #292929;
+  --text: #f2f2f2;
+  --muted: #a6a6a6;
+  --focus: #8dbbff;
+  --success: #6fdbad;
+  --caution: #ecc66e;
+  --error: #ff948f;
+  --mixed: #c6a3ff;
+  --code: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--text);
+  background: var(--bg);
+  font: 400 15px/1.53 system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+  accent-color: var(--focus);
+}
+
+button:enabled, select:enabled, summary {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+code, pre, kbd {
+  font-family: var(--code);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
