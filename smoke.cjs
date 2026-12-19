@@ -163,6 +163,17 @@ async function answer(t) {
   await answer(String(numbers.fiyat * numbers.adet - numbers.gider));
   await p.locator("h2").filter({ hasText: "Oturum özeti" }).waitFor();
   assert.equal(formulaState().nodes[1].status, "purple");
+  await click("+ Yeni hedef");
+  await p.getByLabel("Model").selectOption("Yerel");
+  await p.getByLabel("Örnek hedef").selectOption("1");
+  await click("Derse başla →");
+  await p.getByText(/90, 72, 61/).waitFor();
+  await app.close();
+  await launch();
+  await p.getByText(/90, 72, 61/).waitFor();
+  await answer("72");
+  assert.equal(formulaState().nodes[0].status, "green");
+  assert.equal(formulaState().nodes[0].alternatives.length, 1);
   console.log("PASS", root);
 })()
   .catch(async (e) => {

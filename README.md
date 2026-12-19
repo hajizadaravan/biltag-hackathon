@@ -18,7 +18,7 @@ Claude və Ollama üçün yerli quraşdırma tələb olunur. Tətbiq Claude hesa
 
 ## İkinci hədəf
 
-Python məşqini köməksiz bitirdikdən sonra “+ Yeni hedef” → “Yerel” → “Satış verilerini okumak” seç. İlk sual əvvəlki dərsin adını göstərir. 20 yazıb növbəti suala 0 cavabını ver. Plan yalnız satış fərqi mövzusuna qayıdır. İlk mövzuya basanda hər iki dərsin sübutları görünür. Əvvəlki nəticə yalnız eyni başlıq, eyni sitat, fərqli yoxlama sualı və müstəqil düzgün məşq olduqda xatırladılır.
+Python məşqini köməksiz bitirdikdən sonra “+ Yeni hedef” → “Yerel” → “Satış verilerini okumak” seç. İlk sual əvvəlki dərsin adını göstərir. 20 yazıb növbəti suala 0 cavabını ver. Plan yalnız satış fərqi mövzusuna qayıdır. İlk mövzuya basanda hər iki dərsin sübutları görünür. Eyni başlıq və sitat üzrə başqa hədəfdəki sərbəst düzgün məşq yeni sualla yoxlanır. Əvvəl cavablandırılmış sual təkrar düşəndə tətbiq varsa istifadə edilməmiş ehtiyat sualı seçir. Ehtiyat yoxdursa, tanış sualı düzgün cavablandıran tələbə də tətbiq mərhələsinə keçir.
 
 ## Məşqdə kömək
 
