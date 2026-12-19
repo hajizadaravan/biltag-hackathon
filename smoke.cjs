@@ -116,14 +116,15 @@ async function answer(t) {
     await p.locator("article mark").first().innerText(),
     s.nodes[1].quote,
   );
-  await p.locator(".relations button").first().click();
-  assert.equal(await p.locator(".network strong").innerText(), "İlk konum");
+  await p.locator(".topic-links summary").click();
+  await p.locator(".topic-links button").first().click();
+  assert.equal(await p.locator(".selected-topic").innerText(), "İlk konum");
   await p.getByRole("searchbox").fill("satış");
   assert.equal(await p.locator(".map nav button").count(), 2);
   await p.locator(".map nav button").first().click();
-  await p.locator(".relations button").last().click();
+  await p.locator(".topic-links button").last().click();
   assert.equal(
-    await p.locator(".network strong").innerText(),
+    await p.locator(".selected-topic").innerText(),
     "Satış farkını bulma",
   );
   await click("← Oturuma dön");

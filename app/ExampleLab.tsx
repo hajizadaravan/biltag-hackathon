@@ -1,0 +1,151 @@
+"use client";
+
+import { useId, useState } from "react";
+import "./example-lab.css";
+
+const lists = {
+  "py.index": { name: "liste", values: [17, 52, 76] },
+  "py.lookup": { name: "puanlar", values: [56, 84, 67, 93] },
+  "sales.lookup": {
+    name: "satışlar",
+    values: [46, 71, 59, 82],
+    labels: ["Pazartesi", "Salı", "Çarşamba", "Perşembe"],
+  },
+};
+
+function ListExample({ id }: { id: keyof typeof lists }) {
+  const title = useId();
+  const [index, setIndex] = useState(0);
+  const { name, values } = lists[id];
+  const labels = id === "sales.lookup" ? lists[id].labels : undefined;
+  const value = values[index];
+
+  return (
+    <section className="example-lab" aria-labelledby={title}>
+      <h3 id={title}>Listedeki konumu seç</h3>
+      <p>
+        {id === "py.index"
+          ? "Soldan başla. Her kutuda kaç adım ilerlediğine bak."
+          : "Bir kutuya bas ve o konumda hangi değerin okunduğuna bak."}
+      </p>
+      <code className="example-lab-list">
+        {name} = [{values.join(", ")}]
+      </code>
+      <div
+        className="example-lab-choices"
+        role="group"
+        aria-label="Liste konumları"
+      >
+        {values.map((item, i) => (
+          <button
+            type="button"
+            key={i}
+            aria-pressed={index === i}
+            onClick={() => setIndex(i)}
+          >
+            {labels && <span>{labels[i]}</span>}
+            <strong>{item}</strong>
+            <span>İndeks {i}</span>
+          </button>
+        ))}
+      </div>
+      <div className="example-lab-result" role="status">
+        <code>
+          {name}[{index}] → {value}
+        </code>
+        <span>
+          {id === "py.index"
+            ? index === 0
+              ? "İlk kutudasın. Henüz adım atmadın."
+              : `İlk kutudan sağa ${index} adım attın.`
+            : labels
+              ? `${labels[index]} günü ${value} satış yapıldı.`
+              : `Soldan ${index + 1}. kutuda ${value} var.`}
+        </span>
+      </div>
+    </section>
+  );
+}
+
+const days = [
+  { label: "Çarşamba", sales: 35 },
+  { label: "Perşembe", sales: 86 },
+];
+const smaller = days[0].sales;
+const larger = days[1].sales;
+
+function SalesDifference() {
+  const title = useId();
+  const [expanded, setExpanded] = useState(false);
+
+  return (
+    <section className="example-lab" aria-labelledby={title}>
+      <h3 id={title}>Çubuklarla satış farkını gör</h3>
+      <p>
+        Çubuklar aynı yerden başlıyor. Uzun çubuğun nerede devam ettiğine bak.
+      </p>
+      <dl className="example-lab-chart">
+        {days.map(({ label, sales }) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>
+              <span className="example-lab-bar-track" aria-hidden="true">
+                <span
+                  className="example-lab-bar"
+                  style={{ width: `${sales}%` }}
+                >
+                  {expanded && sales === larger && (
+                    <span
+                      className="example-lab-bar-gap"
+                      style={{
+                        width: `${((larger - smaller) / larger) * 100}%`,
+                      }}
+                    />
+                  )}
+                </span>
+              </span>
+              <strong>{sales} satış</strong>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <button
+        type="button"
+        className="example-lab-toggle"
+        aria-pressed={expanded}
+        onClick={() => setExpanded(!expanded)}
+      >
+        Farkı vurgula
+      </button>
+      <div
+        className="example-lab-result example-lab-sales-result"
+        role="status"
+      >
+        {expanded && (
+          <>
+            <code>
+              {larger} − {smaller} = {larger - smaller}
+            </code>
+            <span>
+              Taralı bölüm, Perşembe günü yapılan {larger - smaller} ek satışı
+              gösterir.
+            </span>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export function ExampleLab({ id }: { id: string }) {
+  switch (id) {
+    case "py.index":
+    case "py.lookup":
+    case "sales.lookup":
+      return <ListExample key={id} id={id} />;
+    case "sales.difference":
+      return <SalesDifference />;
+    default:
+      return null;
+  }
+}

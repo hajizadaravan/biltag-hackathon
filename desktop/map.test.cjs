@@ -43,3 +43,18 @@ test("multiple prerequisites, repeated edges and self references", () => {
   a.deepEqual(g[2].incoming, [0, 1]);
   a.deepEqual(g[0].outgoing, [1, 2]);
 });
+test("shared concept uses latest attempted status even if a previous lesson was resumed", () => {
+  const first = { ...lesson[0], status: "purple" };
+  const second = { ...lesson[0], status: "yellow" };
+  const make = (node, time) => ({
+    nodes: [node],
+    attempts: time ? [{ id: node.id, time }] : [],
+  });
+  a.equal(graph([make(first, 3), make(second, 4)])[0].topic.status, "yellow");
+  a.equal(graph([make(first, 5), make(second, 4)])[0].topic.status, "purple");
+  a.equal(
+    graph([make(first, 3), make({ ...second, status: "gray" }, 0)])[0].topic
+      .status,
+    "purple",
+  );
+});

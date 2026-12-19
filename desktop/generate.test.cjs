@@ -240,3 +240,158 @@ test("Claude quota errors are distinct from login failures and do not leak outpu
       !e.message.includes("private"),
   );
 });
+
+function mockStreamingOllama(t, chunks) {
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (url.endsWith("/tags"))
+      return Response.json({
+        models: [{ name: process.env.OLLAMA_MODEL || "test:latest" }],
+      });
+    assert.equal(url, "http://127.0.0.1:11434/api/generate");
+    const body = JSON.parse(options.body);
+    assert.equal(body.stream, true);
+    assert.deepEqual(JSON.parse(body.prompt), { goal, source });
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          for (const chunk of chunks) controller.enqueue(Buffer.from(chunk));
+          controller.close();
+        },
+      }),
+    );
+  });
+}
+
+function ollamaRecords(...records) {
+  return records.map((record) => JSON.stringify(record)).join("\n");
+}
+
+test("streams cumulative titles across record and multibyte chunk boundaries", async (t) => {
+  const expected = [
+    { ...lesson[0], title: 'Küçük "sayı" ]', hint: 'Fake {"title":"No"}' },
+    lesson[1],
+  ];
+  const firstNode = JSON.stringify(expected[0]);
+  const wire = Buffer.from(
+    ollamaRecords(
+      { done: false, response: "[" + firstNode.slice(0, 13) },
+      { done: false, response: firstNode.slice(13) + "," },
+      { done: true, response: JSON.stringify(expected[1]) + "]" },
+    ),
+  );
+  mockStreamingOllama(
+    t,
+    Array.from(wire, (byte) => Uint8Array.of(byte)),
+  );
+  const updates = [];
+  assert.deepEqual(
+    await generate("Ollama", goal, source, (titles) => updates.push(titles)),
+    expected,
+  );
+  assert.deepEqual(updates, [
+    [expected[0].title],
+    expected.map((node) => node.title),
+  ]);
+});
+
+test("rejects malformed, incomplete, remote and oversized streams", async (t) => {
+  const firstRecord = {
+    done: false,
+    response: "[" + JSON.stringify(lesson[0]),
+  };
+  const fixtures = {
+    malformed: ollamaRecords(firstRecord) + "\n{broken",
+    incomplete: ollamaRecords(firstRecord),
+    truncated: ollamaRecords({
+      done: true,
+      response: "",
+      done_reason: "length",
+    }),
+    remote: ollamaRecords({ done: false, response: "", remote_model: "test" }),
+    oversizedOutput: ollamaRecords({
+      done: true,
+      response: "a".repeat(256 * 1024 + 1),
+    }),
+    oversizedRecord: " ".repeat(1024 * 1024 + 1),
+    afterCompletion: ollamaRecords({ done: true, response: "" }, firstRecord),
+  };
+  for (const [name, wire] of Object.entries(fixtures)) {
+    await t.test(name, async (subtest) => {
+      mockStreamingOllama(subtest, [wire]);
+      await assert.rejects(
+        generate("Ollama", goal, source, () => {}),
+        /complete local response/,
+      );
+    });
+  }
+});
+
+test("keeps provisional titles bounded and applies full lesson validation", async (t) => {
+  const nodes = [
+    { ...lesson[0], title: "a".repeat(161) },
+    ...Array.from({ length: 7 }, (_, i) => ({
+      ...lesson[1],
+      title: String(i),
+    })),
+  ];
+  mockStreamingOllama(t, [
+    ollamaRecords({ done: true, response: JSON.stringify(nodes) }),
+  ]);
+  const updates = [];
+  await assert.rejects(
+    generate("Ollama", goal, source, (titles) => updates.push(titles)),
+    /2–6 nodes/,
+  );
+  assert.deepEqual(updates, [["0", "1", "2", "3", "4", "5"]]);
+});
+
+test("rejects a complete streamed lesson with an invalid source quote", async (t) => {
+  const nodes = [{ ...lesson[0], quote: "missing from source" }, lesson[1]];
+  mockStreamingOllama(t, [
+    ollamaRecords({ done: true, response: JSON.stringify(nodes) }),
+  ]);
+  await assert.rejects(
+    generate("Ollama", goal, source, () => {}),
+    /quote is absent from source/,
+  );
+});
+
+test(
+  "emits a provisional title while the response is still open",
+  { timeout: 1000 },
+  async (t) => {
+    const body = new TransformStream();
+    t.mock.method(globalThis, "fetch", async (url) =>
+      url.endsWith("/tags")
+        ? Response.json({
+            models: [{ name: process.env.OLLAMA_MODEL || "test:latest" }],
+          })
+        : new Response(body.readable),
+    );
+    let firstUpdate;
+    const firstProgress = new Promise((resolve) => {
+      firstUpdate = resolve;
+    });
+    const generation = generate("Ollama", goal, source, firstUpdate);
+    const writer = body.writable.getWriter();
+    await writer.write(
+      Buffer.from(
+        ollamaRecords({
+          done: false,
+          response: "[" + JSON.stringify(lesson[0]) + ",",
+        }) + "\n",
+      ),
+    );
+    assert.deepEqual(await firstProgress, [lesson[0].title]);
+    await writer.write(
+      Buffer.from(
+        ollamaRecords({
+          done: true,
+          response: JSON.stringify(lesson[1]) + "]",
+        }),
+      ),
+    );
+    await writer.close();
+    assert.deepEqual(await generation, lesson);
+  },
+);
