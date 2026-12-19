@@ -50,3 +50,13 @@ test("new goals verify prior independent evidence with a fresh question", () => 
     undefined,
   );
 });
+test("an uncertain explanation triggers a worked example regardless of confidence", () => {
+  let s = start("Python", material, lesson, "Yerel");
+  for (const x of ["0", "7", ""]) s = submit(s, x, 90, "");
+  s = submit(s, "1", 90, "Emin değilim");
+  a.equal(s.support, "example");
+  a.equal(s.attempts.at(-1).help, false);
+  s = submit(s, "0", 90, "");
+  a.equal(s.attempts.at(-1).support, "example");
+  a.equal(s.nodes[0].status, "green");
+});
