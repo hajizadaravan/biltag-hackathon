@@ -19,3 +19,9 @@ Claude və Ollama üçün yerli quraşdırma tələb olunur. Tətbiq Claude hesa
 ## İkinci hədəf
 
 Python məşqini köməksiz bitirdikdən sonra “+ Yeni hedef” → “Yerel” → “Satış verilerini okumak” seç. İlk sual əvvəlki dərsin adını göstərir. 20 yazıb növbəti suala 0 cavabını ver. Plan yalnız satış fərqi mövzusuna qayıdır. İlk mövzuya basanda hər iki dərsin sübutları görünür. Əvvəlki nəticə yalnız eyni başlıq, eyni sitat, fərqli yoxlama sualı və müstəqil düzgün məşq olduqda xatırladılır.
+
+## Məşqdə kömək
+
+“İpucu al” əvvəl ipucu, ikinci klikdə həll edilmiş nümunə açır. Kömək istəyi ayrıca cavab sayılmır. Köməkdən sonra düzgün həll yaşıl, sərbəst həll bənövşəyi görünür.
+
+İlk səhvdə əminlik 35% və ya aşağıdırsa, yaxud əsaslandırmada “emin değilim” kimi tərəddüd ifadəsi varsa, nümunə göstərilir. Əminlik ən azı 75% olduqda və əsaslandırma yazıldıqda tələbə öz fikrini mənbə ilə müqayisə edir. Digər hallarda əvvəl ipucu verilir. İkinci səhvdə eyni sual üçün nümunə açılır. Bu hədlər ilkin dizayn seçimidir. Sistem mətnin mənasını qiymətləndirmir.
