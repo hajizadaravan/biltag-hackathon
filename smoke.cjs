@@ -50,6 +50,16 @@ async function answer(t) {
   assert.equal(s.nodes[1].status, "purple");
   assert.equal(s.model, "Ollama");
   assert.equal(s.attempts.length, 7);
+  await click("+ Yeni hedef");
+  await p.getByLabel("Model").selectOption("Yerel");
+  await p.getByLabel("Örnek hedef").selectOption("1");
+  await click("Derse başla →");
+  await p.getByText(/bağımsız çözdün/).waitFor();
+  await answer("20");
+  await answer("0");
+  await p.getByText(/Farkı bulurken/).waitFor();
+  await p.locator(".node").first().click();
+  assert.equal(await p.locator("article").count(), 2);
   console.log("PASS", root);
 })()
   .catch(async (e) => {

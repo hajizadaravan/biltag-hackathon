@@ -59,7 +59,26 @@ export function start(goal, source, nodes, model, old) {
   return {
     goal,
     source,
-    nodes: nodes.map((n) => ({ ...n, status: "gray" })),
+    nodes: nodes.map((n) => {
+      const prior = history.findLast(
+        (course) =>
+          course.goal !== goal &&
+          course.nodes.some(
+            (x) =>
+              x.title === n.title &&
+              x.quote === n.quote &&
+              x.measure !== n.measure &&
+              course.attempts.some(
+                (a) =>
+                  a.id === x.id &&
+                  a.phase === "practice" &&
+                  a.correct &&
+                  !a.help,
+              ),
+          ),
+      );
+      return { ...n, status: "gray", priorGoal: prior?.goal };
+    }),
     model,
     history,
     phase: "measure",

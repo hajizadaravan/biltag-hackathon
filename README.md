@@ -15,3 +15,7 @@ Yerel seçimi hazır türk dilində Python dərsidir. İlk suala 0, ikinciyə 8 
 Şəxsi məlumatlar ~/Documents/Learning/Mac altında açıq JSON formatındadır. Documents buludla sinxronlaşdırıla bilər. Yeni hədəfə keçəndə əvvəlki dərsin sübutları qalır, həmin sessiyaya yenidən daxil olmaq hələ mümkün deyil. Eyni başlıq və eyni sitat olan dərslər birlikdə göstərilir. Semantik uyğunluq yoxlanmır.
 
 Claude və Ollama üçün yerli quraşdırma tələb olunur. Canlı sorğular yoxlanmayıb. Codex bu CLI versiyasında deaktivdir. Model seçimi növbəti dərsin yaradılmasına təsir edir. Cari dərs sabitdir. Cavab açarı ilə dəqiq müqayisə aparılır. Əminlik və əsaslandırma saxlanılır, hələ çətinliyi dəyişmir.
+
+## İkinci hədəf
+
+Python məşqini köməksiz bitirdikdən sonra “+ Yeni hedef” → “Yerel” → “Satış verilerini okumak” seç. İlk sual əvvəlki dərsin adını göstərir. 20 yazıb növbəti suala 0 cavabını ver. Plan yalnız satış fərqi mövzusuna qayıdır. İlk mövzuya basanda hər iki dərsin sübutları görünür. Əvvəlki nəticə yalnız eyni başlıq, eyni sitat, fərqli yoxlama sualı və müstəqil düzgün məşq olduqda xatırladılır.
