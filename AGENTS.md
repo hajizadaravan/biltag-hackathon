@@ -13,6 +13,10 @@ Axın: brainstorming → writing-plans → using-git-worktrees (`.worktrees/`) �
 ## Dizayn
 UI işində `design-taste-frontend` skill-i məcburidir (`npx skills add Leonxlnx/taste-skill`). Tema və tokenlər spec-də bir dəfə təyin olunur.
 
+## Komanda
+- **MrDanteGrey** Gemini-nin pulsuz planındadır, limiti azdır. Ona yüngül və təcrid olunmuş işlər verilir: hazır plandan bir task, tək komponent, mətn və kontent, seed data, kiçik bug fix, mövcud koda test. Arxitektura, DB, auth və çox fayla toxunan iş ona verilmir.
+- Onun agenti brainstorming və subagent addımlarını keçir, hazır planı `executing-plans` ilə icra edir. Lazım olan faylları oxuyur, bütün repoya göz gəzdirmir.
+
 ## Toqquşma
 - 3 nəfər paralel işləyir. Hər feature-un sahibi var. Başqasının spec və planına toxunma.
 - İşə başlayanda draft PR aç.
