@@ -47,6 +47,7 @@ function HintRequest({ api, snapshot, onConflict }: Props) {
             {hint.source === 'ready' ? 'Hazır ipucu' : 'Mentor'}
           </small>
           {hint.text}
+          {hint.source === 'ready' && hint.reason && <small>{hint.reason}</small>}
         </>
       ) : (
         <>

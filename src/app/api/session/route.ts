@@ -5,7 +5,7 @@ import type { Api } from '../../../shared/contracts'
 let session: Api | undefined
 const arities: { [K in keyof Api]: Parameters<Api[K]>['length'][] } = {
   profiles: [0], create: [1], open: [1], select: [2, 3], submit: [4],
-  hint: [2], suggest: [1], classroom: [0], explain: [2],
+  hint: [2], sources: [0], useSource: [2], suggest: [1, 2], classroom: [0], explain: [2],
 }
 
 function failure(status: number) {

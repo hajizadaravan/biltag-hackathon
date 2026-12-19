@@ -71,6 +71,11 @@ export const fixtureApi: Api = {
   async hint(_id, questionId) {
     return { questionId, source: 'ready', text: 'İndirim hangi fiyat üzerinden yapıldı?' }
   },
+  async sources() { return [] },
+  async useSource(id, source) {
+    session(id).sourceId = source
+    return source
+  },
   async suggest(tags) {
     return [...tags]
   },

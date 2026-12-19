@@ -92,7 +92,7 @@ it('confirms a suggested path, sends only tags, then reopens on conflict', async
   fireEvent.change(goalInput, { target: { value: 'Ada için LGS matematik ve Python' } })
   fireEvent.click(screen.getByText('Yol öner'))
   fireEvent.click(await screen.findByText('Başla'))
-  expect(suggest).toHaveBeenCalledWith(['discount'])
+  expect(suggest).toHaveBeenCalledWith(['discount'], '1')
   await screen.findByText(/%25 indirim/)
   await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Yanıtın (TL)')))
   fireEvent.change(screen.getByLabelText('Yanıtın (TL)'), { target: { value: '225' } })

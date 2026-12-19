@@ -4,7 +4,7 @@ import { openStore } from '../src/server/store'
 import { fixture } from '../src/shared/fixture'
 
 const session = vi.hoisted(() => ({
-  profiles: vi.fn(), classroom: vi.fn(), hint: vi.fn(), suggest: vi.fn(), explain: vi.fn(),
+  sources: vi.fn(), useSource: vi.fn(), profiles: vi.fn(), classroom: vi.fn(), hint: vi.fn(), suggest: vi.fn(), explain: vi.fn(),
   select: vi.fn(), submit: vi.fn(), open: vi.fn(), create: vi.fn(),
 }))
 vi.mock('../src/server/session', () => ({ makeApi: () => session }))
@@ -93,4 +93,16 @@ it('round trips the remaining API methods, including a JSON string result', asyn
   expect(session.suggest).toHaveBeenCalledWith(['discount', 'python'])
   await expect(api.classroom()).resolves.toEqual([])
   await expect(api.explain(profile.id, 'discount')).resolves.toBe('Explanation')
+})
+
+it('round trips source readiness and profile choices', async () => {
+  connect()
+  const sources = [{ id: 'codex', ready: true }]
+  session.sources.mockResolvedValue(sources)
+  session.useSource.mockResolvedValue('codex')
+  await expect(api.sources()).resolves.toEqual(sources)
+  await expect(api.useSource('p', 'codex')).resolves.toBe('codex')
+  expect(session.useSource).toHaveBeenCalledWith('p', 'codex')
+  await api.suggest(['discount'], 'p')
+  expect(session.suggest).toHaveBeenCalledWith(['discount'], 'p')
 })
