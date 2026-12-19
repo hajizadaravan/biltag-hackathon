@@ -7,10 +7,13 @@ import type { Study, StudyAction } from '../shared/study'
 import { StudyMap } from './StudyMap'
 import s from './Studio.module.css'
 
-const names = { api: 'API', claude: 'Claude', codex: 'Codex' }
+const names = {
+  api: 'API', claude: 'Claude Code', codex: 'Codex', free: 'OpenRouter · Ücretsiz', starter: 'Hazır ders',
+}
 function defaultSource(list: ModelSource[]) {
   return (
     list.find((a) => a.id === 'codex' && a.ready)?.id ??
+    list.find((a) => a.id === 'free' && a.ready)?.id ??
     list.find((a) => a.ready)?.id
   )
 }
@@ -54,7 +57,9 @@ export function Studio() {
   const [error, setError] = useState('')
   const [draft, setDraft] = useState('')
   const [storageWarning, setStorageWarning] = useState(false)
-  const [drawer, setDrawer] = useState(false)
+  const [confidence, setConfidence] = useState(50)
+  const [note, setNote] = useState('')
+  const [practice, setPractice] = useState(false)
   const lastReply = useRef<HTMLDivElement>(null)
   const path = paths.find((p) => p.id === active)
   const topic = path?.topics[path.current]
@@ -62,14 +67,17 @@ export function Studio() {
   const key = 'esit.studio.' + profile?.id
   const draftKey = key + (path ? '.' + path.id + '.' + path.current : '.goal')
   const ready = sources.some((item) => item.ready && item.id === source)
-  const blocked = Boolean(busy) || !ready || !draft.trim()
+  const blocked = Boolean(busy) || (!lesson?.choices && !ready) || !draft.trim()
 
   function openPath(p: Study | undefined, owner = key) {
     setActive(p?.id ?? '')
     save(owner + '.last', p?.id ?? '')
-    setDraft(read(owner + (p ? '.' + p.id + '.' + p.current : '.goal')))
+    const saved = read(owner + (p ? '.' + p.id + '.' + p.current : '.goal'))
+    setDraft(saved)
     setError('')
-    setDrawer(false)
+    setNote('')
+    setConfidence(50)
+    setPractice(Boolean(saved || p?.topics[p.current].turns.some(t => t.kind === 'submit')))
   }
   async function run(label: string, job: () => Promise<void>) {
     setBusy(label)
@@ -94,7 +102,7 @@ export function Studio() {
     const previous = read(owner + '.source')
     const preferred = previous || items[0]?.source
     setSource((old) =>
-      preferred === 'api' || preferred === 'claude' || preferred === 'codex'
+      preferred === 'free' || preferred === 'api' || preferred === 'claude' || preferred === 'codex'
         ? preferred
         : (defaultSource(available) ?? old),
     )
@@ -128,45 +136,45 @@ export function Studio() {
       current = false
     }
   }, [])
-  function send(kind: 'create' | 'ask' | 'submit' | 'select', index = 0) {
+  function send(kind: 'create' | 'submit' | 'select' | 'starter', index = 0, target = path) {
     if (!profile || busy) return
-    const cached = kind === 'select' && path?.topics[index]?.lesson
-    if (!cached && (!source || !ready)) {
+    const cached = (kind === 'select' && target?.topics[index]?.lesson) ||
+      (kind === 'submit' && lesson?.choices)
+    if (kind !== 'starter' && !cached && (!source || !ready)) {
       setError('Önce kullanılabilir bir model seç.')
       return
     }
-    const selected = source ?? path?.source
-    if (!selected) return
-    const base = { profile: profile.id, source: selected }
-    const existing = {
-      ...base,
-      id: path?.id ?? '',
-      version: path?.version ?? 0,
+    let action: StudyAction
+    if (kind === 'starter') {
+      action = { action: kind, profile: profile.id }
+    } else if (kind === 'create') {
+      if (!source || !draft.trim()) return
+      action = { action: kind, profile: profile.id, source, goal: draft.trim() }
+    } else {
+      if (!target) return
+      const base = {
+        profile: profile.id, id: target.id, version: target.version,
+        source: target.source === 'starter' ? 'starter' as const : source ?? target.source,
+      }
+      action = kind === 'select'
+        ? { ...base, action: kind, index }
+        : { ...base, action: kind, text: draft.trim(), ...(lesson?.choices ? { confidence, note: note.trim() } : {}) }
     }
-    const action: StudyAction =
-      kind === 'create'
-        ? { ...base, action: kind, goal: draft.trim() }
-        : kind === 'select'
-          ? { ...existing, action: kind, index }
-          : { ...existing, action: kind, text: draft.trim() }
-    void run(
-      kind === 'create'
-        ? 'Yol haritan ve ilk ders hazırlanıyor…'
-        : kind === 'select'
-          ? 'Ders açılıyor…'
-          : 'Yanıt hazırlanıyor…',
-      async () => {
-        const updated: Study = await request(action)
-        if (kind !== 'select') save(draftKey, '')
-        setPaths((old) => [updated, ...old.filter((i) => i.id !== updated.id)])
-        openPath(updated)
-        if (kind === 'ask' || kind === 'submit')
-          requestAnimationFrame(() =>
-            lastReply.current?.scrollIntoView({ block: 'center' }),
-          )
+    const label = kind === 'create' ? 'Harita ve ilk ders hazırlanıyor…'
+      : kind === 'submit' ? 'Yanıt kontrol ediliyor…' : 'Ders açılıyor…'
+    void run(label, async () => {
+      const updated: Study = await request(action)
+      if (kind === 'submit' || kind === 'create') save(draftKey, '')
+      setPaths((old) => [updated, ...old.filter((item) => item.id !== updated.id)])
+      openPath(updated)
+      if (kind === 'submit') setPractice(true)
+      requestAnimationFrame(() => {
+        if (kind === 'submit') lastReply.current?.scrollIntoView({ block: 'nearest' })
+        else if (window.matchMedia?.('(max-width: 800px)').matches)
+          document.getElementById('ders')?.scrollIntoView()
         else window.scrollTo({ top: 0 })
-      },
-    )
+      })
+    })
   }
   const message = (
     <>
@@ -226,203 +234,199 @@ export function Studio() {
             </button>
           </form>
           {message}
-          <a href="/practice">Yüzdeler alıştırmaları</a>
         </section>
       </main>
     )
 
+  const last = topic?.turns.findLast((turn) => turn.kind === 'submit')
+  const starter = paths.find((item) => item.topics[0].lesson?.source === 'starter')
+  const next = path?.topics.findIndex((item, index) =>
+    index !== path.current && !item.turns.some((turn) => turn.kind === 'submit' && turn.accepted))
+  function changeDraft(value: string) {
+    setDraft(value)
+    setStorageWarning(!save(draftKey, value))
+  }
   const composer = (
-    <div className={s.compose}>
-      <textarea
-        aria-label={path ? 'Çalışman veya sorun' : 'Öğrenme hedefi'}
-        value={draft}
-        disabled={!!busy}
-        rows={path ? 4 : 3}
-        maxLength={path ? 8000 : 500}
-        placeholder={
-          path
-            ? 'Nasıl yaptığını anlat veya takıldığın yeri sor…'
-            : 'Örneğin, Blender’da ilk ürün görselimi hazırlamak istiyorum.'
-        }
-        onChange={(e) => {
-          setDraft(e.target.value)
-          setStorageWarning(!save(draftKey, e.target.value))
-        }}
-        onKeyDown={(e) => {
-          if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !blocked) {
-            e.preventDefault()
-            send(path ? 'ask' : 'create')
-          }
-        }}
-      />
-      <div>
-        {path && (
-          <button disabled={blocked} onClick={() => send('ask')}>
-            Soru sor
-          </button>
-        )}
-        <button
-          className={s.primary}
-          disabled={blocked}
-          onClick={() => send(path ? 'submit' : 'create')}
-        >
-          {path ? 'Çalışmamı değerlendir' : 'Yolumu oluştur'}
+    <form className={s.compose} onSubmit={(event) => {
+      event.preventDefault()
+      if (!blocked) send(path ? 'submit' : 'create')
+    }}>
+      {lesson?.choices ? (
+        <fieldset disabled={!!busy}>
+          <legend>{lesson.task}</legend>
+          {[...lesson.choices, 'Bilmiyorum'].map((choice) => (
+            <label key={choice} className={draft === choice ? s.chosen : ''}>
+              <input type="radio" name="answer" value={choice} checked={draft === choice}
+                onChange={() => changeDraft(choice)} />
+              {choice}
+            </label>
+          ))}
+        </fieldset>
+      ) : (
+        <>
+          {lesson && <p>{lesson.task}</p>}
+          <textarea aria-label={path ? 'Yanıtın' : 'Öğrenme hedefi'}
+            value={draft} disabled={!!busy} rows={3} maxLength={path ? 8000 : 500}
+            placeholder={path ? 'Yanıtını yaz…' : 'Örneğin, gitarla ilk şarkımı çalmak istiyorum.'}
+            onChange={(event) => changeDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+                event.preventDefault()
+                event.currentTarget.form?.requestSubmit()
+              }
+            }} />
+        </>
+      )}
+      {lesson?.choices && (
+        <>
+          <label className={s.confidence}>
+            Eminlik
+            <input type="range" min={0} max={100} value={confidence} disabled={!!busy}
+              onChange={(event) => setConfidence(Number(event.target.value))} />
+            <span>{confidence}%</span>
+          </label>
+          <textarea aria-label="Çözüm notun" placeholder="Nasıl düşündün? (isteğe bağlı)"
+            rows={2} maxLength={1000} value={note} disabled={!!busy}
+            onChange={(event) => setNote(event.target.value)} />
+        </>
+      )}
+      <div className={s.actions}>
+        <button className={s.primary} disabled={blocked}>
+          {path ? 'Yanıtı kontrol et' : 'Yolumu oluştur'}
         </button>
       </div>
-    </div>
+    </form>
   )
+
   return (
     <div className={s.studio}>
-      <aside className={drawer ? s.open : ''}>
+      <header className={s.top}>
         <b className={s.brand}>EŞİT</b>
-        <button
-          className={s.new}
-          disabled={!!busy}
-          onClick={() => openPath(undefined)}
-        >
-          ＋ Yeni hedef
-        </button>
-        <h2>Çalışmalarım</h2>
-        {paths.map((p) => (
-          <button
-            key={p.id}
-            disabled={!!busy}
-            aria-current={p.id === active ? 'page' : undefined}
-            onClick={() => openPath(p)}
-          >
-            {p.goal}
-            <small>{p.topics[p.current].title}</small>
-          </button>
-        ))}
-        <a href="/practice">Yüzdeler alıştırmaları</a>
-        <button
-          disabled={!!busy}
+        <button disabled={!!busy} onClick={() => openPath(undefined)}>＋ Yeni hedef</button>
+        <details className={s.settings}>
+          <summary>Model bağlantıları</summary>
+          <section>
+            <p>Codex veya Claude Code için bu cihazda kendi hesabınla oturum açıp Yenile’ye bas.</p>
+            <p>Ücretsiz model için sunucuda <code>OPENROUTER_API_KEY</code> ayarlanır. Kullanım kotası ortaktır.</p>
+            <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noreferrer">OpenRouter anahtarı al ↗</a>
+            <p>Hedefin ve ders bağlamın seçtiğin modele gönderilir. Hazır ders bu cihazda çalışır.</p>
+          </section>
+        </details>
+        <select aria-label="Model kaynağı" value={source ?? ''} disabled={!!busy}
+          onChange={(event) => {
+            setSource(event.target.value as SourceId)
+            save(key + '.source', event.target.value)
+            setError('')
+          }}>
+          {!source && <option value="">Model seç</option>}
+          {sources.map((item) => (
+            <option key={item.id} disabled={!item.ready} value={item.id}>
+              {names[item.id]}{!item.ready ? ' · ' + item.reason : ''}
+            </option>
+          ))}
+        </select>
+        <button disabled={!!busy} onClick={() => run('Modeller kontrol ediliyor…', async () => {
+          const list = await api.sources()
+          setSources(list)
+          if (!source || !list.some(item => item.id === source && item.ready)) setSource(defaultSource(list))
+        })}>Yenile</button>
+        <button className={s.profile} title="Profil değiştir" disabled={!!busy}
           onClick={() => {
             save(profileKey, '')
             setProfile(undefined)
+            setSource(defaultSource(sources))
             setPaths([])
             setDraft('')
-            setDrawer(false)
             setError('')
-          }}
-        >
-          {profile.alias} · Profil değiştir
-        </button>
-      </aside>
-      <div className={s.body}>
-        <header>
-          <button
-            className={s.menu}
-            aria-expanded={drawer}
-            onClick={() => setDrawer(!drawer)}
-          >
-            Çalışmalarım
-          </button>
-          <span>{profile.alias}</span>
-          <select
-            aria-label="Model kaynağı"
-            value={source ?? ''}
-            disabled={!!busy}
-            onChange={(e) => {
-              setSource(e.target.value as SourceId)
-              save(key + '.source', e.target.value)
-              setError('')
-            }}
-          >
-            {!source && <option value="">Model seç</option>}
-            {sources.map((a) => (
-              <option key={a.id} disabled={!a.ready} value={a.id}>
-                {names[a.id]}
-                {!a.ready ? ' · ' + a.reason : ''}
-              </option>
-            ))}
-          </select>
-          <button
-            disabled={!!busy}
-            onClick={() =>
-              run('Modeller kontrol ediliyor…', async () => {
-                const list = await api.sources()
-                setSources(list)
-                if (!source) setSource(defaultSource(list))
-              })
-            }
-          >
-            Yenile
-          </button>
-        </header>
-        {!ready && (
-          <p className={s.notice}>
-            Model bağlantısı yok. Claude Code veya Codex oturumu açıp yenile ya
-            da sunucuda API ayarla.
-          </p>
-        )}
-        {path && topic && lesson ? (
-          <div className={s.grid}>
-            <main key={path.id + ':' + path.current}>
-              <div className={s.line}>
-                {path.goal} <a href="#harita">Harita</a>
-              </div>
-              <h1>{topic.title}</h1>
-              <small>Ders · {names[lesson.source]}</small>
-              <p>{lesson.explanation}</p>
-              <h2>Örnek</h2>
-              <p>{lesson.example}</p>
-              <section className={s.task}>
-                <h2>Şimdi sen dene</h2>
-                <p>{lesson.task}</p>
-              </section>
-              {topic.turns.map((t, i) => (
-                <div
-                  key={i}
-                  ref={i === topic.turns.length - 1 ? lastReply : null}
-                  className={s.turn}
-                >
-                  <small>{t.kind === 'ask' ? 'Sorun' : 'Çalışman'}</small>
-                  <p>{t.text}</p>
-                  <strong>
-                    {names[t.source]} ·{' '}
-                    {t.kind === 'ask'
-                      ? 'Yanıt'
-                      : t.accepted
-                        ? 'Metin yeterli'
-                        : 'Geri bildirim'}
-                  </strong>
-                  <p>{t.reply}</p>
-                </div>
-              ))}
-              {composer}
-              {message}
-              <small>
-                Gönderince hedefin, haritan ve bu konudaki son altı konuşman{' '}
-                {source ? names[source] : 'seçtiğin model'} ile paylaşılır. Yeni
-                derste önceki konunun son mesajı da paylaşılır. Model ekranını
-                göremez.
-              </small>
-            </main>
-            <div id="harita" className={s.map}>
-              <StudyMap
-                study={path}
-                disabled={!!busy}
-                onSelect={(i) => send('select', i)}
-              />
-            </div>
+            setAlias('')
+          }}>{profile.alias} · Çıkış</button>
+      </header>
+      {!ready && !lesson?.choices && (
+        <div className={s.notice}>Yeni dersler için bir model bağla. Hazır yüzde dersine ücretsiz başlayabilirsin.</div>
+      )}
+      {path && topic && lesson ? (
+        <div className={s.grid}>
+          <div id="harita" className={s.map}>
+            <StudyMap study={path} paths={paths} disabled={!!busy}
+              onSelect={(index, item) => send('select', index, item)} />
           </div>
-        ) : (
-          <main className={s.home}>
-            <h1>Ne öğrenmek istiyorsun?</h1>
-            <p>
-              Hedefini ve şu an neler yapabildiğini yaz. Konuları haritada gör,
-              istediğin yerden başla.
-            </p>
-            {composer}
+          <main id="ders" className={s.reader} key={path.id + ':' + path.current}>
+            <div className={s.line}>
+              <span>{path.goal}</span>
+              <a href="#harita">Harita</a>
+            </div>
+            <h1>{topic.title}</h1>
+            <div className={s.tabs}>
+              <button aria-pressed={!practice} onClick={() => setPractice(false)}>Öğren</button>
+              <button aria-pressed={practice} onClick={() => setPractice(true)}>Pratik</button>
+              <small>{names[lesson.source]}</small>
+            </div>
             {message}
-            <small>
-              Hedefin seçtiğin modele gönderilir. Çalışmaların bu bilgisayarda
-              saklanır.
-            </small>
+            {!practice ? (
+              <article>
+                <p>{lesson.explanation}</p>
+                <div className={s.example}>
+                  <strong>Örnek</strong>
+                  <p>{lesson.example}</p>
+                </div>
+                <button className={s.primary} onClick={() => setPractice(true)}>Pratiğe geç →</button>
+              </article>
+            ) : (
+              <>
+                {last && (
+                  <div ref={lastReply} role="status" className={last.accepted ? s.correct : s.retry}>
+                    <strong>{last.accepted ? 'Doğru · Konu tamamlandı' : 'Bir örnekle inceleyelim'}</strong>
+                    <p>{last.reply}</p>
+                    {last.example && <p><b>Örnek</b> · {last.example}</p>}
+                    {!last.accepted && <strong>Aynı soruyu tekrar dene</strong>}
+                  </div>
+                )}
+                {last?.accepted ? (
+                  <>
+                    <p>{lesson.task}</p>
+                    <p className={s.answer}>✓ {last.text}</p>
+                    {next !== undefined && next >= 0
+                      ? <button disabled={!!busy} className={s.primary} onClick={() => send('select', next)}>Sonraki konu →</button>
+                      : <p>Bu hedefteki tüm konuları tamamladın.</p>}
+                  </>
+                ) : composer}
+                {topic.turns.length > 0 && (
+                  <details className={s.history}>
+                    <summary>Çalışma geçmişi ({topic.turns.length})</summary>
+                    {topic.turns.map((turn, i) => (
+                      <div key={i}>
+                        <b>{turn.text}</b>
+                        {turn.confidence !== undefined && <small> · Eminlik %{turn.confidence}</small>}
+                        {turn.note && <p>{turn.note}</p>}
+                        <p>{turn.reply}</p>
+                        {turn.example && <p>{turn.example}</p>}
+                      </div>
+                    ))}
+                  </details>
+                )}
+              </>
+            )}
           </main>
-        )}
-      </div>
+        </div>
+      ) : (
+        <main className={s.home}>
+          <h1>Ne öğrenmek istiyorsun?</h1>
+          <p>Hedefini yaz, bilgi haritandan bir konu seç ve öğrendiklerini dene.</p>
+          {composer}
+          {message}
+          {!starter && <button className={s.starter} disabled={!!busy}
+            onClick={() => send('starter')}>
+            <span>Günlük hayatta yüzdeler</span>
+            <small>10 konu · Model gerektirmez →</small>
+          </button>}
+          {paths.length > 0 && <h2>Çalışmalarım</h2>}
+          {paths.map((item) => (
+            <button className={s.person} key={item.id} disabled={!!busy} onClick={() => openPath(item)}>
+              {item.goal} <small>{item.topics[item.current].title}</small>
+            </button>
+          ))}
+        </main>
+      )}
     </div>
   )
 }

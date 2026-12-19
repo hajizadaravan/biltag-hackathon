@@ -1,8 +1,5 @@
-'use client'
+import { redirect } from 'next/navigation'
 
-import { api } from '../../client/api'
-import { Workspace } from '../../features/Workspace'
-
-export default function Page() {
-  return <Workspace api={api} />
+export default function PracticePage() {
+  redirect('/')
 }

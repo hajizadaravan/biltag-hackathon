@@ -8,6 +8,7 @@ export const sourceNames: Record<SourceId, string> = {
   api: 'API',
   claude: 'Claude (aboneliğin)',
   codex: 'Codex (aboneliğin)',
+  free: 'OpenRouter (ücretsiz)',
 }
 const order: SourceId[] = ['api', 'claude', 'codex']
 /* Server limits: the API answers within 5 s, subscription tools within 12 s. */

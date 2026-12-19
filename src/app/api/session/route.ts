@@ -27,6 +27,7 @@ export async function POST(request: Request): Promise<Response> {
   if (typeof action !== 'string' || !Object.hasOwn(arities, action) || !Array.isArray(args)) {
     return failure(400)
   }
+  if (['hint', 'suggest', 'explain', 'useSource'].includes(action)) return failure(410)
   const method = action as keyof Api
   const lengths: number[] = arities[method]
   if (!lengths.includes(args.length)) return failure(400)

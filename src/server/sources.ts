@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ModelSource, SourceId } from '../shared/contracts'
 
-type Cli = Exclude<SourceId, 'api'>
+type Cli = 'claude' | 'codex'
+type Endpoint = Exclude<SourceId, Cli>
 class SourceError extends Error {}
 const quota = 'Kullanım limiti doldu.'
 const login = 'Giriş yapılmadı.'
@@ -91,7 +92,13 @@ async function command(id: Cli, args: string[], signal: AbortSignal, input = '',
   }
 }
 
-function apiConfig() {
+function apiConfig(id: Endpoint) {
+  if (id === 'free') {
+    const key = process.env.OPENROUTER_API_KEY?.trim()
+    if (!key) throw new SourceError('Sunucuda OpenRouter anahtarı eksik.')
+    // Keep free traffic independent of the configurable, potentially paid endpoint.
+    return { url: 'https://openrouter.ai/api/v1/chat/completions', key, model: 'openrouter/free' }
+  }
   const { MODEL_URL, MODEL_KEY, MODEL_NAME } = process.env
   if (!MODEL_KEY?.trim() || !MODEL_NAME?.trim() || !MODEL_URL || !URL.canParse(MODEL_URL) ||
       new URL(MODEL_URL).protocol !== 'https:') throw new SourceError('API ayarları eksik veya geçersiz.')
@@ -99,8 +106,6 @@ function apiConfig() {
 }
 
 async function checkLogin(id: Cli, signal: AbortSignal) {
-  // Without CODEX_MODEL, Codex picks the default model for the learner's plan.
-  const model = process.env.CODEX_MODEL?.trim()
   const args = id === 'claude' ? ['auth', 'status', '--json'] : ['login', 'status']
   const { ok, out, err } = await command(id, args, signal)
   if (!ok) throw new SourceError(login)
@@ -111,18 +116,14 @@ async function checkLogin(id: Cli, signal: AbortSignal) {
 }
 
 // API calls get 5 s. claude -p and codex exec take 5-6 s to answer in practice.
-export const limits: Record<SourceId, number> = { api: 5000, claude: 12_000, codex: 12_000 }
+export const limits: Record<SourceId, number> = { api: 5000, claude: 12_000, codex: 12_000, free: 5000 }
 const loginTtl = 60_000
 const logins = new Map<Cli, { at: number; check: Promise<void> }>()
 
-function known(id: SourceId) {
-  return id === 'api' || id === 'claude' || id === 'codex'
-}
-
 // Checks readiness before the request limit starts. A successful login check is reused for a minute.
 export async function prepareSource(id: SourceId): Promise<void> {
-  if (!known(id)) throw new SourceError(unavailable)
-  if (id === 'api') return void apiConfig()
+  if (id === 'api' || id === 'free') return void apiConfig(id)
+  if (id !== 'claude' && id !== 'codex') throw new SourceError(unavailable)
   const cached = logins.get(id)
   if (cached && Date.now() - cached.at < loginTtl) return cached.check
   const check = checkLogin(id, AbortSignal.timeout(5000))
@@ -132,7 +133,7 @@ export async function prepareSource(id: SourceId): Promise<void> {
 }
 
 export function listSources(): Promise<ModelSource[]> {
-  return Promise.all((['api', 'claude', 'codex'] as const).map(async id => {
+  return Promise.all((['api', 'claude', 'codex', 'free'] as const).map(async id => {
     try {
       await prepareSource(id)
       return { id, ready: true }
@@ -142,12 +143,20 @@ export function listSources(): Promise<ModelSource[]> {
   }))
 }
 
-async function requestApi(prompt: string, signal: AbortSignal) {
-  const { url, key, model } = apiConfig()
+async function requestApi(id: Endpoint, prompt: string, signal: AbortSignal, schema?: object) {
+  const { url, key, model } = apiConfig(id)
+  const messages = [{ role: 'user', content: prompt }]
+  // Generic chat endpoints may reject response_format. The study parser validates both paths.
+  if (schema && id === 'api') {
+    messages.unshift({ role: 'system', content: 'Sadece bu şemaya uyan JSON döndür: ' + JSON.stringify(schema) })
+  }
+  const responseFormat = schema && id === 'free'
+    ? { type: 'json_schema', json_schema: { name: 'study', strict: true, schema } }
+    : undefined
   const response = await fetch(url, {
     method: 'POST', signal, redirect: 'error',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-    body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }] }),
+    body: JSON.stringify({ model, messages, response_format: responseFormat }),
   })
   if (!response.ok || !response.body) {
     await response.body?.cancel()
@@ -165,7 +174,14 @@ async function requestApi(prompt: string, signal: AbortSignal) {
       throw new SourceError(unavailable)
     }
   }
-  return JSON.parse(data + decoder.decode()).choices[0].message.content
+  const choice = JSON.parse(data + decoder.decode()).choices[0]
+  if (choice.finish_reason === 'length' || choice.message.refusal) throw new SourceError(unavailable)
+  const content = choice.message.content
+  if (!Array.isArray(content)) return content
+  if (!content.every(part => part?.type === 'text' && typeof part.text === 'string')) {
+    throw new SourceError(unavailable)
+  }
+  return content.map(part => part.text).join('')
 }
 
 async function requestCli(id: Cli, prompt: string, signal: AbortSignal, schema?: object) {
@@ -173,20 +189,25 @@ async function requestCli(id: Cli, prompt: string, signal: AbortSignal, schema?:
   const model = process.env.CODEX_MODEL?.trim()
   const args = id === 'claude'
     ? ['-p', '--output-format', 'json', '--tools', '', '--no-session-persistence',
-        '--strict-mcp-config', '--setting-sources', '']
+        '--strict-mcp-config', '--setting-sources', '',
+        ...(schema ? ['--json-schema', JSON.stringify(schema)] : [])]
     : ['exec', '--json', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config',
         '--sandbox', 'read-only', '--disable', 'shell_tool', '--disable', 'apps', '--disable', 'plugins',
         '-c', 'project_doc_max_bytes=0', '-c', 'model_reasoning_effort="low"',
         ...(model ? ['-m', model] : []), '-']
   const { ok, out, err } = await command(id, args, signal, prompt, schema)
-  if (/rate.limit|usage.limit|quota|too many requests|HTTP 429/i.test(err + out)) throw new SourceError(quota)
-  if (!ok) throw new SourceError(unavailable)
+  function failed(): never {
+    const limited = /rate.limit|usage.limit|quota|too many requests|HTTP 429/i.test(err + out)
+    throw new SourceError(limited ? quota : unavailable)
+  }
+  if (!ok) failed()
   if (id === 'claude') {
     const response = JSON.parse(out)
-    if (response.is_error) throw new SourceError(unavailable)
-    return response.result
+    if (response.is_error) failed()
+    return schema ? JSON.stringify(response.structured_output) : response.result
   }
   const events = out.trim().split('\n').map(line => JSON.parse(line))
+  if (events.some(event => event.type === 'turn.failed')) failed()
   return events.findLast(event => event.type === 'item.completed' && event.item?.type === 'agent_message')?.item.text
 }
 
@@ -198,7 +219,9 @@ export async function runSource(id: SourceId, prompt: string, signal: AbortSigna
     const limit = new AbortController()
     timer = setTimeout(() => limit.abort(new DOMException('Timed out', 'TimeoutError')), timeoutMs)
     const deadline = AbortSignal.any([signal, limit.signal])
-    const text = id === 'api' ? await requestApi(prompt, deadline) : await requestCli(id, prompt, deadline, schema)
+    const text = id === 'api' || id === 'free'
+      ? await requestApi(id, prompt, deadline, schema)
+      : await requestCli(id, prompt, deadline, schema)
     if (typeof text !== 'string' || !text.trim()) throw new SourceError(unavailable)
     return text
   } catch (error) {

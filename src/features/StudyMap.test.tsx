@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-import React from 'react'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { Study, Turn } from '../shared/study'
 import { StudyMap } from './StudyMap'
@@ -13,29 +12,35 @@ const study: Study = {
   topics: [
     { title: 'Sahne', parent: null, turns: [{ ...work, kind: 'ask' }] },
     { title: 'Taşıma', parent: 0, turns: [work, { ...work, kind: 'ask' }] },
-    { title: 'Işık', parent: 0, turns: [] },
+    { title: 'Işık', parent: 0, turns: [{ ...work, accepted: false }] },
     { title: 'Eksenler', parent: 1, turns: [work, { ...work, accepted: false }] },
   ],
 }
 
-it('groups the branches without changing the original selection indices', () => {
+it('selects the original topic and goal from the graph or a Turkish search', () => {
   const onSelect = vi.fn()
-  render(<StudyMap study={study} onSelect={onSelect} disabled={false} />)
-  const buttons = screen.getAllByRole('button')
-  expect(buttons.map(button => button.textContent)).toEqual([
-    'Sahne', expect.stringContaining('Taşıma'), expect.stringContaining('Eksenler'), 'Işık',
-  ])
-  expect(buttons[1].getAttribute('aria-current')).toBe('step')
-  fireEvent.click(buttons[2])
-  fireEvent.click(buttons[3])
-  expect(onSelect.mock.calls).toEqual([[3], [2]])
+  const other = { ...study, id: 'other', goal: 'Fotoğraf' }
+  render(<StudyMap study={study} paths={[study, other]} onSelect={onSelect} disabled={false} />)
+  const graph = within(screen.getByRole('group', { name: 'Konular' }))
+  expect(graph.getByRole('button', { name: /Blender · Taşıma/ }).getAttribute('aria-current')).toBe('step')
+  fireEvent.click(graph.getByRole('button', { name: /Blender · Eksenler/ }))
+  const search = screen.getByRole('searchbox')
+  fireEvent.change(search, { target: { value: 'ışık' } })
+  const results = within(screen.getByRole('list', { name: 'Arama sonuçları' }))
+  expect(results.getAllByRole('button')).toHaveLength(2)
+  fireEvent.click(results.getByRole('button', { name: /Fotoğraf/ }))
+  expect(onSelect.mock.calls).toEqual([[3, study], [2, other]])
+  expect(screen.queryByRole('list')).toBeNull()
 })
 
-it('labels only the last submitted text, never a question or external skill', () => {
+it('marks a topic green only after a correct submission and keeps that progress on later attempts', () => {
   const onSelect = vi.fn()
-  render(<StudyMap study={study} onSelect={onSelect} disabled />)
-  expect(screen.getByText('Metin uygun bulundu').closest('button')?.textContent).toContain('Taşıma')
-  expect(screen.getByText('Metni gözden geçir').closest('button')?.textContent).toContain('Eksenler')
-  for (const button of screen.getAllByRole('button')) fireEvent.click(button)
+  render(<StudyMap study={study} paths={[study]} onSelect={onSelect} disabled />)
+  expect(screen.getByText('2 / 4')).toBeTruthy()
+  const graph = within(screen.getByRole('group', { name: 'Konular' }))
+  expect(graph.getByRole('button', { name: /Sahne · Başlanmadı/ })).toBeTruthy()
+  expect(graph.getByRole('button', { name: /Işık · Tekrar dene/ })).toBeTruthy()
+  expect(graph.getByRole('button', { name: /Eksenler · Öğrenildi/ })).toBeTruthy()
+  for (const button of graph.getAllByRole('button')) fireEvent.click(button)
   expect(onSelect).not.toHaveBeenCalled()
 })

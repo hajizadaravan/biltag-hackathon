@@ -72,6 +72,7 @@ it('resumes the last topic and preserves drafts separately while changing provid
   fireEvent.change(screen.getByLabelText('Model kaynağı'), {
     target: { value: 'codex' },
   })
+  fireEvent.click(screen.getByRole('button', { name: 'Pratik' }))
   fireEvent.change(screen.getByRole('textbox'), {
     target: { value: 'bir iki üç' },
   })

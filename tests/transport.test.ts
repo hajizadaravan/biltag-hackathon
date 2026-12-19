@@ -76,33 +76,20 @@ it('keeps unexpected server errors private', async () => {
   expect(await response.text()).not.toContain('private')
 })
 
-it('round trips the remaining API methods, including a JSON string result', async () => {
+it('keeps profile access and model discovery available for self-study', async () => {
   connect()
-  const { profile, current } = fixture
-  const hint = { questionId: current.id, text: 'Hint', source: 'ready' }
+  const { profile } = fixture
+  const sources = [{ id: 'free', ready: true }]
   session.profiles.mockResolvedValue([profile])
   session.create.mockResolvedValue(fixture)
-  session.hint.mockResolvedValue(hint)
-  session.suggest.mockResolvedValue(['discount'])
-  session.classroom.mockResolvedValue([])
-  session.explain.mockResolvedValue('Explanation')
+  session.sources.mockResolvedValue(sources)
   await expect(api.profiles()).resolves.toEqual([profile])
   await expect(api.create(profile.alias)).resolves.toEqual(fixture)
-  await expect(api.hint(profile.id, current.id)).resolves.toEqual(hint)
-  await expect(api.suggest(['discount', 'python'])).resolves.toEqual(['discount'])
-  expect(session.suggest).toHaveBeenCalledWith(['discount', 'python'])
-  await expect(api.classroom()).resolves.toEqual([])
-  await expect(api.explain(profile.id, 'discount')).resolves.toBe('Explanation')
+  await expect(api.sources()).resolves.toEqual(sources)
 })
 
-it('round trips source readiness and profile choices', async () => {
-  connect()
-  const sources = [{ id: 'codex', ready: true }]
-  session.sources.mockResolvedValue(sources)
-  session.useSource.mockResolvedValue('codex')
-  await expect(api.sources()).resolves.toEqual(sources)
-  await expect(api.useSource('p', 'codex')).resolves.toBe('codex')
-  expect(session.useSource).toHaveBeenCalledWith('p', 'codex')
-  await api.suggest(['discount'], 'p')
-  expect(session.suggest).toHaveBeenCalledWith(['discount'], 'p')
+it.each(['hint', 'suggest', 'explain', 'useSource'] as const)('retires the mentor operation %s', async action => {
+  const response = await send(JSON.stringify({ action, args: ['p', 'q'] }))
+  expect(response.status).toBe(410)
+  expect(session[action]).not.toHaveBeenCalled()
 })

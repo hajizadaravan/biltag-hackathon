@@ -25,6 +25,7 @@ beforeEach(async () => {
   vi.stubEnv('MODEL_KEY', 'secret')
   vi.stubEnv('MODEL_URL', 'https://example.invalid/chat/completions')
   vi.stubEnv('MODEL_NAME', 'test')
+  vi.stubEnv('OPENROUTER_API_KEY', '')
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -37,8 +38,8 @@ it('distinguishes missing executable, missing subscription and logged in', async
   vi.useFakeTimers({ toFake: ['Date'] })
   fake('codex', "console.error('Logged in using ChatGPT')")
   const result = await listSources()
-  expect(result.map(s => s.id)).toEqual(['api', 'claude', 'codex'])
-  expect(result.map(s => s.ready)).toEqual([true, false, true])
+  expect(result.map(s => s.id)).toEqual(['api', 'claude', 'codex', 'free'])
+  expect(result.map(s => s.ready)).toEqual([true, false, true, false])
   expect(result[1].reason).toMatch(/bulunamadı/)
   fake('claude', "console.log(JSON.stringify({ loggedIn:false, email:'secret' }))")
   fake('codex', "console.error('Logged in using an API key')")
@@ -84,6 +85,71 @@ it('uses the configured chat endpoint and keeps credentials out of the body', as
 
 it('does not treat unexpected source IDs as executable names', async () => {
   await expect(runSource('unknown' as 'codex', 'pick', AbortSignal.timeout(1000))).rejects.toThrow('Model yanıt vermedi.')
+})
+
+const studySchema = {
+  type: 'object',
+  properties: { title: { type: 'string' } },
+  additionalProperties: false,
+  required: ['title'],
+}
+
+it('uses a dedicated key and free-only structured routing without a paid fallback', async () => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ choices: [{ message: { content: '{"title":"Ders"}' } }] }))
+    .mockResolvedValueOnce(new Response('private provider error', { status: 429 }))
+  vi.stubGlobal('fetch', fetch)
+  await expect(runSource('free', 'goal', AbortSignal.timeout(1000))).rejects.toThrow(/OpenRouter/)
+  expect(fetch).not.toHaveBeenCalled()
+  vi.stubEnv('OPENROUTER_API_KEY', 'secret-free-key')
+  expect(await listSources()).toContainEqual({ id: 'free', ready: true })
+  const ask = () => runSource('free', 'goal', AbortSignal.timeout(1000), 1000, studySchema)
+  await expect(ask()).resolves.toBe('{"title":"Ders"}')
+  const [url, request] = fetch.mock.calls[0]
+  expect(url).toBe('https://openrouter.ai/api/v1/chat/completions')
+  expect(request.headers.Authorization).toBe('Bearer secret-free-key')
+  expect(request.body).not.toContain('secret-free-key')
+  expect(JSON.parse(request.body)).toMatchObject({
+    model: 'openrouter/free',
+    response_format: { type: 'json_schema', json_schema: { strict: true, schema: studySchema } },
+  })
+  await expect(ask()).rejects.toThrow(/limit/i)
+  expect(fetch).toHaveBeenCalledTimes(2)
+})
+
+it('sends the shared schema as instructions to generic chat endpoints and joins text blocks', async () => {
+  const content = [{ type: 'text', text: '{"title":' }, { type: 'text', text: '"Test"}' }]
+  const fetch = vi.fn().mockResolvedValue(Response.json({ choices: [{ message: { content } }] }))
+  vi.stubGlobal('fetch', fetch)
+  await expect(runSource('api', 'goal', AbortSignal.timeout(1000), 1000, studySchema))
+    .resolves.toBe('{"title":"Test"}')
+  const request = JSON.parse(fetch.mock.calls[0][1].body)
+  expect(request.messages[0].content).toContain(JSON.stringify(studySchema))
+  expect(request.messages.at(-1).content).toBe('goal')
+})
+
+it('reads the validated Claude payload and rejects missing structured answers', async () => {
+  fake('claude', `
+    if (process.argv[2] === 'auth') console.log('{"loggedIn":true}')
+    else {
+      const pos = process.argv.indexOf('--json-schema')
+      const schema = JSON.parse(process.argv[pos + 1])
+      console.log(JSON.stringify({ result: 'summary', structured_output: schema }))
+    }
+  `)
+  const ask = () => runSource('claude', 'goal', AbortSignal.timeout(3000), 3000, studySchema)
+  expect(JSON.parse(await ask())).toEqual(studySchema)
+  fake('claude', 'console.log(JSON.stringify({ result: "no structured answer" }))')
+  await expect(ask()).rejects.toThrow('Model yanıt vermedi.')
+})
+
+it('allows rate limits as a study topic in a successful response', async () => {
+  fake('claude', `
+    if (process.argv[2] === 'auth') console.log('{"loggedIn":true}')
+    else console.log(JSON.stringify({ is_error: false, structured_output: { title: 'API rate limits' } }))
+  `)
+  const result = await runSource('claude', 'goal', AbortSignal.timeout(3000), 3000, studySchema)
+  expect(JSON.parse(result)).toEqual({ title: 'API rate limits' })
 })
 
 it('accepts a completed Codex turn without waiting for slow CLI shutdown', async () => {
