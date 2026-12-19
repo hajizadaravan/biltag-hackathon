@@ -71,3 +71,17 @@ test("resuming a lesson preserves its number and consumes drafts on submission",
   a.equal(submit(restored, "0", 70, "start").draft, undefined);
   a.equal(restored.draft.answer, "0");
 });
+test("uncertain correct measurements retain evidence but schedule a check", () => {
+  for (const [confidence, reason] of [
+    [20, ""],
+    [90, "Tahmin ettim"],
+  ]) {
+    let s = start("Python", material, lesson, "Yerel");
+    s = submit(s, "0", confidence, reason);
+    s = submit(s, "7", 90, "");
+    a.equal(s.attempts[0].correct, true);
+    a.equal(s.phase, "predict");
+    a.equal(s.index, 0);
+    a.equal(s.nodes[1].status, "green");
+  }
+});

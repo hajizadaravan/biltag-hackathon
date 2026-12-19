@@ -1,6 +1,6 @@
 "use client";
-import { graph, identity } from "./graph.mjs";
-import { useState, useEffect } from "react";
+import { graph, identity, similarityCandidates } from "./graph.mjs";
+import { useState, useEffect, useMemo } from "react";
 import {
   lesson,
   material,
@@ -34,6 +34,7 @@ type Attempt = {
   confidence: number;
   help: boolean;
   support?: string;
+  feedback?: string;
   correct: boolean | null;
   time: number;
 };
@@ -54,19 +55,35 @@ type Session = Course & {
   index: number;
   help: boolean;
   support?: string;
+  feedback?: string;
   history: Course[];
 };
 declare global {
   interface Window {
     learning: {
+      feedback(model: string, data: Record<string, string>): Promise<string>;
       readiness(): Promise<Record<string, boolean>>;
+      setKey(model: string, value: string): Promise<boolean>;
       load(): Promise<Session | null>;
       draft(draft: Course["draft"]): void;
       save(s: Session): Promise<void>;
       generate(m: string, g: string, t: string): Promise<Topic[]>;
+      similarity(
+        items: { title: string; quote: string }[],
+      ): Promise<SimilarityMatch[]>;
     };
   }
 }
+const advice: Record<string, string> = {
+  calculation:
+    "Yöntemin doğru olabilir. Ara sonuçları ayrı ayrı hesaplayıp son adımı kontrol et.",
+  concept:
+    "Gerekçendeki kuralı aşağıdaki alıntıyla karşılaştır. Hangi koşulu farklı yorumladın?",
+  uncertain:
+    "Tahminini bir kenara bırak. Örneğin ilk adımını kendi soruna uygula.",
+  unclear:
+    "Hangi adımın zor geldiğini ayıramadım. Önce verilenleri ve aradığını yaz.",
+};
 const aids: Record<string, string> = {
   hint: "İpucu",
   example: "Çözümlü örnek",
@@ -94,6 +111,10 @@ type Concept = {
   outgoing: number[];
   entries: { topic: Topic; courseIndex: number; attempts: Attempt[] }[];
 };
+type SimilarityMatch = {
+  index: number;
+  method: "nl-sentence" | "nl-word" | "lexical";
+};
 function KnowledgeMap({
   session,
   focus,
@@ -104,11 +125,40 @@ function KnowledgeMap({
   select: (x: Topic | null) => void;
 }) {
   const [query, search] = useState("");
-  const courses = [...session.history, session].sort(
-    (a, b) => (a.ordinal ?? 0) - (b.ordinal ?? 0),
+  const courses = useMemo(
+    () =>
+      [...session.history, session].sort(
+        (a, b) => (a.ordinal ?? 0) - (b.ordinal ?? 0),
+      ),
+    [session],
   );
-  const concepts: Concept[] = graph(courses);
+  const concepts: Concept[] = useMemo(() => graph(courses), [courses]);
   const current = concepts.find((x) => identity(x.topic) === identity(focus))!;
+  const candidates: Topic[] = useMemo(
+    () => similarityCandidates(concepts, current),
+    [concepts, current],
+  );
+  const [suggestions, setSuggestions] = useState<{
+    candidates: Topic[];
+    matches: SimilarityMatch[] | null;
+  }>();
+  useEffect(() => {
+    if (candidates.length < 2 || !window.learning?.similarity) return;
+    let active = true;
+    window.learning
+      .similarity(candidates.map(({ title, quote }) => ({ title, quote })))
+      .then((matches) => {
+        if (active) setSuggestions({ candidates, matches });
+      })
+      .catch(() => {
+        if (active) setSuggestions({ candidates, matches: null });
+      });
+    return () => {
+      active = false;
+    };
+  }, [candidates]);
+  const matches =
+    suggestions?.candidates === candidates ? suggestions.matches : undefined;
   const filtered = concepts.filter((c) =>
     [c.topic.title, ...c.entries.map((e) => courses[e.courseIndex].goal)].some(
       (v) =>
@@ -176,6 +226,26 @@ function KnowledgeMap({
         </div>
         <small>Kaynak alıntısı</small>
         <blockquote>{focus.quote}</blockquote>
+        {matches !== undefined && (
+          <div className="relations" aria-label="Benzer kavram önerileri">
+            <small>Benzer kavram önerileri</small>
+            {matches === null ? (
+              <em>Öneriler yüklenemedi.</em>
+            ) : matches.length ? (
+              matches.map(({ index, method }) => (
+                <button key={index} onClick={() => select(candidates[index])}>
+                  {candidates[index].title}
+                  {" · "}
+                  {method === "lexical"
+                    ? "Sözcük örtüşmesi"
+                    : "Anlam benzerliği"}
+                </button>
+              ))
+            ) : (
+              <em>Benzer kavram bulunamadı.</em>
+            )}
+          </div>
+        )}
         {[...current.entries]
           .reverse()
           .map(({ topic, courseIndex, attempts }) => {
@@ -243,6 +313,7 @@ export default function Home() {
     [demo, D] = useState(0),
     [formulaGoal, FG] = useState("Satıştan kâr hesaplamak"),
     [formulaText, FT] = useState("Gelir = fiyat × adet\nKâr = Gelir - gider"),
+    [secret, Secret] = useState(""),
     [goal, G] = useState("Python listelerini okumak"),
     [source, S] = useState(material),
     [ready, setReady] = useState<Record<string, boolean> | null>(null),
@@ -297,8 +368,18 @@ export default function Home() {
   const n = s?.nodes[s.index],
     phase = s?.phase || "",
     editing = setup || !s,
+    cloud = model === "OpenAI" || model === "OpenRouter",
     local = model === "Yerel",
     formula = model === "Formula";
+  const last = s?.attempts.at(-1);
+  const reference =
+    !local && !formula && !source.trim()
+      ? demos.find(
+          (d) =>
+            d.name.toLocaleLowerCase("tr") ===
+            goal.trim().toLocaleLowerCase("tr"),
+        )?.text
+      : undefined;
   const question =
     n &&
     (
@@ -322,6 +403,7 @@ export default function Home() {
           value={model}
           onChange={(e) => {
             const v = e.target.value;
+            Secret("");
             M(v);
             if (s)
               act(() =>
@@ -329,22 +411,34 @@ export default function Home() {
               );
           }}
         >
-          {["Yerel", "Formula", "Codex", "Claude", "Ollama", "Apple"].map(
-            (x) => (
-              <option disabled={x === "Codex"} key={x} value={x}>
-                {x === "Formula"
-                  ? "Formül atölyesi"
-                  : x === "Apple"
-                    ? "Apple Intelligence"
-                    : x}
-              </option>
-            ),
-          )}
+          {[
+            "Yerel",
+            "Formula",
+            "Codex",
+            "Claude",
+            "Ollama",
+            "Apple",
+            "OpenAI",
+            "OpenRouter",
+          ].map((x) => (
+            <option key={x} value={x}>
+              {x === "OpenRouter"
+                ? "OpenRouter Free"
+                : x === "OpenAI"
+                  ? "OpenAI API"
+                  : x === "Formula"
+                    ? "Formül atölyesi"
+                    : x === "Apple"
+                      ? "Apple Intelligence"
+                      : x}
+            </option>
+          ))}
         </select>
         {s && (
           <button
             disabled={busy}
             onClick={() => {
+              Secret("");
               U(!setup);
               F(null);
               E("");
@@ -408,10 +502,104 @@ export default function Home() {
                 readOnly={local}
                 onChange={(e) => (formula ? FT : S)(e.target.value)}
               />
+              {!local &&
+                !formula &&
+                !source.trim() &&
+                (reference ? (
+                  <details>
+                    <summary>Yerleşik kaynak kullanılacak · {goal}</summary>
+                    {reference}
+                  </details>
+                ) : (
+                  <small>
+                    Bu hedef için kayıtlı kaynak yok. İlgili metni ekle.
+                  </small>
+                ))}
               {model === "Apple" && (
                 <small>{source.length}/4000 karakter</small>
               )}
             </label>
+            {!local && (
+              <div className="file-import">
+                <label>
+                  Metin dosyası aç (.txt, .md)
+                  <input
+                    type="file"
+                    accept=".txt,.md,text/plain,text/markdown"
+                    disabled={busy}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (file)
+                        act(async () => {
+                          if (
+                            file.size > 96000 ||
+                            !/[.](txt|md)$/i.test(file.name)
+                          )
+                            throw Error(
+                              "En çok 96 KB boyutunda TXT veya Markdown dosyası seç.",
+                            );
+                          const text = await file.text();
+                          if (!text.trim() || text.includes("\0"))
+                            throw Error("Okunabilir bir metin seç.");
+                          if (formula) FT(text);
+                          else S(text);
+                        });
+                    }}
+                  />
+                </label>
+              </div>
+            )}
+            {cloud && (
+              <div className="key-panel">
+                <label>
+                  {model} API anahtarı
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    value={secret}
+                    onChange={(e) => Secret(e.target.value)}
+                    placeholder={
+                      ready?.[model]
+                        ? "Anahtar kayıtlı"
+                        : "macOS Anahtar Zinciri"
+                    }
+                  />
+                </label>
+                <button
+                  disabled={busy || !secret.trim()}
+                  onClick={() =>
+                    act(async () => {
+                      await window.learning.setKey(model, secret.trim());
+                      Secret("");
+                      await refresh();
+                    })
+                  }
+                >
+                  Anahtarı kaydet
+                </button>
+                {ready?.[model] && (
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      act(async () => {
+                        if (
+                          !window.confirm(
+                            model + " anahtarı bu Mac’ten silinsin mi?",
+                          )
+                        )
+                          return;
+                        await window.learning.setKey(model, "");
+                        Secret("");
+                        await refresh();
+                      })
+                    }
+                  >
+                    Anahtarı sil
+                  </button>
+                )}
+              </div>
+            )}
             <p>
               {local
                 ? "Bu hazır ders çevrimdışı çalışır. Kendi metnin için üstten bir model seç."
@@ -419,29 +607,39 @@ export default function Home() {
                   ? "Her satıra bir formül yaz. Adlarda yalnızca harf kullan. Toplama (+), çıkarma (−) ve çarpma (×) desteklenir. En fazla 6 formül. İşlemler bu Mac’te yapılır."
                   : model === "Apple"
                     ? "Apple Intelligence metni bu Mac’te işler. İki bölümden boşluk doldurma çalışması hazırlar."
-                    : model === "Ollama"
-                      ? "Hedef ve metin bu Mac’te Ollama’ya iletilir."
-                      : "Başlattığında hedef ve metin " +
-                        model +
-                        " hizmetine gönderilir. Hesap kotan kullanılabilir."}
+                    : cloud
+                      ? model === "OpenAI"
+                        ? "Başlatınca hedef ve kaynak OpenAI API’ye gönderilir. Kullanım ücretli olabilir."
+                        : "Başlatınca hedef ve kaynak OpenRouter ile seçilen ücretsiz model sağlayıcısına gönderilir."
+                      : model === "Ollama"
+                        ? "Hedef ve metin bu Mac’te Ollama’ya iletilir."
+                        : "Başlattığında hedef ve metin " +
+                          model +
+                          " hizmetine gönderilir. Hesap kotan kullanılabilir."}
             </p>
             {!local && !formula && (
               <div role="status">
                 {ready === null
                   ? "Bağlantı kontrol ediliyor…"
-                  : ready[model]
-                    ? model === "Apple"
-                      ? "Apple Intelligence bu Mac'te kullanılabilir."
-                      : model === "Claude"
-                        ? "Claude oturumu açık"
-                        : "Yerel model bulundu"
-                    : model === "Apple"
-                      ? "Apple Intelligence bu Mac'te kullanılamıyor."
-                      : model === "Claude"
-                        ? "Claude oturumu bulunamadı. Terminalde claude auth login komutuyla giriş yap."
-                        : model === "Codex"
-                          ? "Bu Codex sürümünde araçlar kapatılamıyor."
-                          : "Ollama’yı aç ve yerel bir model yükle."}
+                  : cloud
+                    ? ready[model]
+                      ? "Anahtar kayıtlı. Bağlantı ilk istekte sınanır."
+                      : "Başlamak için API anahtarını kaydet."
+                    : model === "Codex"
+                      ? ready.Codex
+                        ? "Codex oturumu açık"
+                        : "Terminalde codex login ile giriş yap."
+                      : ready[model]
+                        ? model === "Apple"
+                          ? "Apple Intelligence bu Mac'te kullanılabilir."
+                          : model === "Claude"
+                            ? "Claude oturumu açık"
+                            : "Yerel model bulundu"
+                        : model === "Apple"
+                          ? "Apple Intelligence bu Mac'te kullanılamıyor."
+                          : model === "Claude"
+                            ? "Claude oturumu bulunamadı. Terminalde claude auth login komutuyla giriş yap."
+                            : "Ollama’yı aç ve yerel bir model yükle."}
                 <button disabled={busy || !ready} onClick={refresh}>
                   Yeniden kontrol et
                 </button>
@@ -456,7 +654,7 @@ export default function Home() {
                   !formula &&
                   (!ready?.[model] ||
                     !goal.trim() ||
-                    !source.trim() ||
+                    (!source.trim() && !reference) ||
                     (model === "Apple" &&
                       (goal.length > 200 || source.length > 4000))))
               }
@@ -471,11 +669,12 @@ export default function Home() {
                       ? demos[demo].text
                       : formula
                         ? formulaText
-                        : source;
+                        : (reference ?? source);
                   const nodes = local
                     ? demos[demo].nodes
                     : await window.learning.generate(model, g, t);
                   await save(start(g, t, nodes, model, current) as Session);
+                  Secret("");
                   U(false);
                   F(null);
                   A("");
@@ -591,6 +790,16 @@ export default function Home() {
                     });
                   }}
                 >
+                  {phase === "predict" &&
+                    s.attempts.some(
+                      (a) =>
+                        a.id === n.id && a.phase === "measure" && a.correct,
+                    ) && (
+                      <p>
+                        İlk yanıtın doğruydu. Emin olmadığın bu adımı yeni bir
+                        soruyla pekiştirelim.
+                      </p>
+                    )}
                   {phase === "teach" && <p>{n.explanation}</p>}
                   {phase === "measure" && n.priorGoal && (
                     <p>
@@ -619,6 +828,63 @@ export default function Home() {
                       )}
                     </blockquote>
                   )}
+                  {s.help &&
+                    last?.id === n.id &&
+                    last.phase === phase &&
+                    last.correct === false &&
+                    last.reason.trim() &&
+                    (last.feedback ? (
+                      <p>
+                        {advice[last.feedback]}{" "}
+                        {last.feedback === "concept" && <q>{n.quote}</q>}
+                      </p>
+                    ) : (
+                      [
+                        "Claude",
+                        "Codex",
+                        "OpenAI",
+                        "OpenRouter",
+                        "Ollama",
+                      ].includes(model) &&
+                      ready?.[model] && (
+                        <div>
+                          <small>
+                            Son yanıt, gerekçe, soru ve alıntı{" "}
+                            {model === "Ollama"
+                              ? "bu Mac’te işlenir"
+                              : model + " hizmetine gönderilir"}
+                            .
+                          </small>
+                          <button
+                            type="button"
+                            className="aid"
+                            disabled={busy}
+                            onClick={() =>
+                              act(async () => {
+                                const feedback = await window.learning.feedback(
+                                  model,
+                                  {
+                                    quote: n.quote,
+                                    question,
+                                    answer: last.answer,
+                                    reason: last.reason,
+                                  },
+                                );
+                                await save({
+                                  ...current!,
+                                  attempts: [
+                                    ...s.attempts.slice(0, -1),
+                                    { ...last, feedback },
+                                  ],
+                                });
+                              })
+                            }
+                          >
+                            Gerekçemi incele
+                          </button>
+                        </div>
+                      )
+                    ))}
                   <input
                     aria-label="Yanıt"
                     placeholder="Kısa yanıtın"

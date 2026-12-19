@@ -57,6 +57,7 @@ test("fails closed for Claude errors and malformed output", async (t) => {
     ['{"loggedIn":true}', new Error()],
   ]) {
     await t.test(`${stdout} ${Boolean(error)}`, async () => {
+      mockOllama([]);
       mockClaude(stdout, error);
       assert.deepEqual(await readiness(), { Claude: false, Ollama: false });
       mock.restoreAll();
