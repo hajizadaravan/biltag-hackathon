@@ -220,3 +220,6 @@ label select {
 [role="status"] button {
   flex-shrink: 0;
 }
+.aid {
+  margin: 8px 0 8px 12px;
+}
