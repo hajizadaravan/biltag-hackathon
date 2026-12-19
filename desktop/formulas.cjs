@@ -130,6 +130,10 @@ function makeTopic(rule, rules) {
     key: teach.answer,
     practice: practice.text,
     practiceKey: practice.answer,
+    alternatives: [problem(true), problem(true)].map(({ text, answer }) => ({
+      text,
+      answer,
+    })),
     hint: requires.length
       ? "Önce eksik ara değerleri bul. Ardından son formülde yerlerine yaz."
       : "Verilen adları formüldeki sıralarıyla eşleştir.",

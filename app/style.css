@@ -353,3 +353,20 @@ form h2 {
 .previous summary {
   padding: 5px 0;
 }
+.results {
+  list-style: none;
+  padding: 0;
+  margin: 24px 0;
+}
+.results li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid #deded5;
+  gap: 12px;
+  padding: 14px 0;
+}
+.results button {
+  background: #e2ede5;
+  color: #174f41;
+}
