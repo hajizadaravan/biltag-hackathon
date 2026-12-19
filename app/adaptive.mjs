@@ -94,11 +94,11 @@ export function beginPractice(prev) {
 function statedPositions(text) {
   const words = ["birinci", "ikinci", "üçüncü", "dördüncü"];
   const claims = text.matchAll(
-    /(birinci|ikinci|üçüncü|dördüncü)|\b([1-4])\s*(?:[-.’']?n?c[iü]|\.?(?=\s*(?:sira|yer|eleman|öğe)))/gu,
+    /(birinci|ikinci|üçüncü|dördüncü)|\b([1-4])\s*(?:(?:[-.’']\s*)?n?c[iü]|\.?(?=\s*(?:sira|yer|eleman|öğe)))/gu,
   );
   // Bind negation only to the adjacent ordinal and its optional position noun.
   const negation =
-    /^\s*(?:(?:öğe|eleman|sira|yer)\p{L}{0,5}\s+)?(?:değil|deyil)/u;
+    /^(?:\s*(?:öğe|eleman|sira|yer)\p{L}{0,5})?\s+(?:değil|deyil)(?![\p{L}\p{M}\p{N}_])/u;
   const positions = [];
   for (const match of claims) {
     const [ordinal, word, digit] = match;
