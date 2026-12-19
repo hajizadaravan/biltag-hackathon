@@ -272,6 +272,29 @@
 .marks i[data-mark='hint'] {
   border: 1px solid var(--caution);
 }
+.states {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 14px 2px 0;
+  padding: 0;
+}
+.states :global(span[data-state]) {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--faint);
+}
+.states :global(span[data-state] b) {
+  color: #bdbdbd;
+}
+.states :global(span[data-state='mixed'] b) {
+  color: var(--caution);
+}
+.states :global(span[data-state='mastered'] b) {
+  color: var(--success);
+}
 .key {
   list-style: none;
   display: flex;

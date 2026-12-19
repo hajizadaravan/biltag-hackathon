@@ -8,6 +8,7 @@ import s from './Classroom.module.css'
 
 /* Lower comes first. Format-dependent results and step-by-step practice need the teacher. */
 const rank: Record<State, number> = { mixed: 0, practice: 1, retry: 2, new: 3, mastered: 3 }
+const legend: State[] = ['new', 'retry', 'mixed', 'practice', 'mastered']
 const needsAttention = (row: SchoolRow) =>
   skills.some((skill) => ['mixed', 'practice'].includes(row.progress[skill].state))
 
@@ -301,6 +302,13 @@ export function Classroom({ api, onExit }: { api: Api; onExit?: () => void }) {
               ) : (
                 <p className={s.none}>Şu an dikkat isteyen öğrenci yok.</p>
               )}
+              <ul className={s.states} aria-label="Durumlar">
+                {legend.map((state) => (
+                  <li key={state}>
+                    <Status state={state} />
+                  </li>
+                ))}
+              </ul>
               <ul className={s.key} aria-label="Deneme işaretleri">
                 <li data-mark="right">Doğru</li>
                 <li data-mark="wrong">Yanlış</li>

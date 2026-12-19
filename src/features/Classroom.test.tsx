@@ -115,3 +115,12 @@ it('formats every input kind', () => {
     '%25 · 180 TL / %40 · 180 TL',
   )
 })
+
+it('marks every state in the legend', async () => {
+  mount([row('1', 'Efe', 'retry'), row('2', 'Can', 'practice')])
+  const legend = await screen.findByLabelText('Durumlar')
+  const marks = [...legend.querySelectorAll('[data-state]')].map((el) => el.getAttribute('data-state'))
+  expect(marks).toEqual(['new', 'retry', 'mixed', 'practice', 'mastered'])
+  expect(legend.textContent).toContain('Tekrar dene')
+  expect(legend.textContent).toContain('Birlikte çalışalım')
+})

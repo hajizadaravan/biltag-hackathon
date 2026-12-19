@@ -251,6 +251,16 @@
 .status[data-state='mixed'] b {
   color: var(--caution);
 }
+/* Retry: half-filled ring. Practice: filled square. Shape tells them apart, not only colour. */
+.status[data-state='retry'] b {
+  border: 1px solid currentColor;
+  background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+}
+.status[data-state='practice'] b {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
 .status[data-state='mastered'] b,
 .attempt [data-result='true'] {
   color: var(--success);
@@ -891,7 +901,6 @@
   text-transform: uppercase;
   color: var(--accent);
 }
-
 .mentor[data-source],
 .mentor[data-waiting] {
   display: grid;
