@@ -341,3 +341,15 @@ form h2 {
     transform: rotate(90deg);
   }
 }
+.previous button {
+  margin: 4px 6px 4px 0;
+}
+.previous .resume {
+  display: block;
+  background: #174f41;
+  color: white;
+  margin-bottom: 12px;
+}
+.previous summary {
+  padding: 5px 0;
+}

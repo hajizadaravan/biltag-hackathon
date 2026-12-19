@@ -37,6 +37,24 @@ export const lesson = [
   },
 ];
 export const material = lesson.map((n) => n.quote).join("\n");
+function archive({ history, model, ...course }) {
+  return [
+    ...history.map((entry, i) => ({ ...entry, ordinal: entry.ordinal ?? i })),
+    { ...course, ordinal: course.ordinal ?? history.length },
+  ].sort((a, b) => a.ordinal - b.ordinal);
+}
+export function resume(s, index) {
+  const selected = Number.isInteger(index) && s.history[index];
+  if (!selected?.phase || !selected.nodes[selected.index])
+    throw Error("Bu kayıtta devam noktası yok.");
+  const ordinal = selected.ordinal ?? index;
+  return {
+    ...selected,
+    ordinal,
+    model: s.model,
+    history: archive(s).filter((h) => h.ordinal !== ordinal),
+  };
+}
 export function start(goal, source, nodes, model, old) {
   if (
     !goal.trim() ||
@@ -45,18 +63,9 @@ export function start(goal, source, nodes, model, old) {
     nodes.some((n) => !n.quote || !source.includes(n.quote))
   )
     throw Error("Yeterli kaynak yok. İlgili metni ekle.");
-  const history = old
-    ? [
-        ...old.history,
-        {
-          goal: old.goal,
-          source: old.source,
-          nodes: old.nodes,
-          attempts: old.attempts,
-        },
-      ]
-    : [];
+  const history = old ? archive(old) : [];
   return {
+    ordinal: history.length,
     goal,
     source,
     nodes: nodes.map((n) => {
@@ -108,6 +117,7 @@ export function submit(prev, answer, confidence, reason) {
   const s = structuredClone(prev),
     { phase, index, nodes } = s,
     n = nodes[index];
+  delete s.draft;
   if (phase === "ready") {
     return { ...s, index: 0, phase: "practice", help: false };
   }
