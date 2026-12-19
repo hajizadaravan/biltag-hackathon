@@ -10,10 +10,10 @@ export type Answer = number | [number, number] | boolean
 export type Attempt = { question: Question; correct: boolean; assisted: boolean; independent: boolean }
 export type Progress = { state: State; next: Stage; format: Format }
 export type Profile = { id: string; alias: string; sample: boolean }
-export type Snapshot = { profile: Profile; history: Attempt[]; current: Question; progress: Record<Skill, Progress> }
+export type Snapshot = { availableSkills?: Skill[]; reason?: string; profile: Profile; history: Attempt[]; current: Question; progress: Record<Skill, Progress> }
 export type Hint = { questionId: string; text: string; source: 'model' | 'ready' }
 export type MentorInput = { skill: Skill; format: Format; error: 'added' | 'other' | 'none' }
-export type SchoolRow = { profile: Profile; history: Attempt[]; progress: Record<Skill, Progress> }
+export type SchoolRow = { availableSkills?: Skill[]; profile: Profile; history: Attempt[]; progress: Record<Skill, Progress> }
 export interface Api {
   profiles(): Promise<Profile[]>
   create(alias: string): Promise<Snapshot>

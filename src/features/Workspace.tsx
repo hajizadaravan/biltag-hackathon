@@ -130,12 +130,14 @@ function Login({ api, enter, teach }: LoginProps) {
   )
 }
 function Goal({
+  available,
   api,
   select,
   onPath,
 }: {
   api: Api
   select: (skill: Skill) => void
+  available: Skill[]
   onPath: () => void
 }) {
   const [text, setText] = useState('')
@@ -143,10 +145,10 @@ function Goal({
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   async function suggest() {
-    const tags = goal(text)
+    const tags = goal(text).filter(skill => available.includes(skill))
     if (!tags.length) {
       setMessage('Bu hedef için henüz bir yol yok. Bir ders seç.')
-      setSuggestions(skills)
+      setSuggestions(available)
       return
     }
     setBusy(true)
@@ -321,7 +323,8 @@ function Student({ api, initial, fresh, exit, teach }: StudentProps) {
   const skill = q.skill
   const state = progress[skill].state
   const kindOf = (k: Skill) => (progress[k].next === 'practice' ? 'practice' : 'lesson')
-  const filter = skills.filter(
+  const available = snap.availableSkills ?? skills
+  const filter = available.filter(
     (k) =>
       (kind === 'all' || kindOf(k) === kind) &&
       (subjects[k] + ' ' + titles[k])
@@ -332,7 +335,7 @@ function Student({ api, initial, fresh, exit, teach }: StudentProps) {
   const phase = phases(snap)
   const queued = steps.filter(
     (step) =>
-      step.skill &&
+      step.skill && available.includes(step.skill) &&
       upcoming.includes(step.id) &&
       step.id !== focusStep(snap, step.skill) &&
       (phase[step.id] === 'open' || phase[step.id] === 'later') &&
@@ -446,13 +449,13 @@ function Student({ api, initial, fresh, exit, teach }: StudentProps) {
     )
   }
   function practice() {
-    const weak = skills.find((k) => ['retry', 'practice', 'mixed'].includes(progress[k].state))
+    const weak = available.find((k) => ['retry', 'practice', 'mixed'].includes(progress[k].state))
     select(weak ?? skill)
   }
   const mentor = (
     <Mentor api={api} snapshot={snap} onConflict={() => void update(() => api.open(profile.id))} />
   )
-  const next = skills[skills.indexOf(skill) + 1]
+  const next = available[available.indexOf(skill) + 1]
   const mobileLeft = left && mobile
   const mobileRight = right && mobile
   const jobs = [
@@ -679,6 +682,7 @@ function Student({ api, initial, fresh, exit, teach }: StudentProps) {
                   intro={intro}
                 >
                   <Goal
+                    available={available}
                     api={api}
                     select={select}
                     onPath={() => {
@@ -705,6 +709,7 @@ function Student({ api, initial, fresh, exit, teach }: StudentProps) {
                     ))}
                   {last && <span className={s.last}>{last}</span>}
                 </div>
+                {snap.reason && state !== 'mastered' && <small>{snap.reason}</small>}
                 <Lesson question={q} />
               </div>
               <div className={s.work} data-work>

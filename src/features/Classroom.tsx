@@ -86,7 +86,7 @@ function RecordView({ row, api }: { row: SchoolRow; api: Api }) {
         {row.profile.alias} {row.profile.sample && <small>Örnek</small>}
       </h2>
       <div className={s.actions}>
-        {skills.map((key) => (
+        {(row.availableSkills ?? skills).map((key) => (
           <button key={key} type="button" aria-pressed={skill === key} onClick={() => setSkill(key)}>
             <Icon name={key} />
             {titles[key]}
