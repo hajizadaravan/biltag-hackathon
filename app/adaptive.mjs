@@ -91,32 +91,35 @@ export function beginPractice(prev) {
   return present(s, "practice", LOOKUP, fresh(s, LOOKUP));
 }
 
-// Forward questions contain [i]. Reverse questions ask for the index itself.
-function ordinalConflict(text, q) {
-  const index = q.prompt.match(/\[(\d+)\]/)?.[1] ?? q.key;
-  const positions = ["birinci", "ikinci", "üçüncü", "dördüncü"];
+function statedPositions(text) {
+  const words = ["birinci", "ikinci", "üçüncü", "dördüncü"];
   const claims = text.matchAll(
-    /(birinci|ikinci|üçüncü|dördüncü)|\b([1-4])\s*[-.’']?\s*(?:n?ci|n?cü|sira|yer|eleman|öğe)/gu,
+    /(birinci|ikinci|üçüncü|dördüncü)|\b([1-4])\s*(?:[-.’']?n?c[iü]|\.?(?=\s*(?:sira|yer|eleman|öğe)))/gu,
   );
-  for (const [, word, digit] of claims) {
-    const position = word ? positions.indexOf(word) + 1 : Number(digit);
-    if (position !== Number(index) + 1) return true;
+  // Bind negation only to the adjacent ordinal and its optional position noun.
+  const negation =
+    /^\s*(?:(?:öğe|eleman|sira|yer)\p{L}{0,5}\s+)?(?:değil|deyil)/u;
+  const positions = [];
+  for (const match of claims) {
+    const [ordinal, word, digit] = match;
+    if (negation.test(text.slice(match.index + ordinal.length))) continue;
+    positions.push(word ? words.indexOf(word) + 1 : Number(digit));
   }
-  return false;
+  return positions;
 }
 
 function interpret(reason, q, correct) {
   const text = reason
     .toLocaleLowerCase("tr")
     .replaceAll("ı", "i")
-    .replaceAll("ə", "e")
-    .replace(
-      /(?:birinci|ikinci|üçüncü|dördüncü)(?:\s+(?:öğe|eleman|sira|yer))?\s+(?:değil|deyil)/gu,
-      "",
-    );
+    .replaceAll("ə", "e");
+  const positions = statedPositions(text);
+  // Forward questions contain [i]. Reverse questions ask for the index itself.
+  const index = Number(q.prompt.match(/\[(\d+)\]/)?.[1] ?? q.key);
+  const oneBased = /birden baş|1['’ ]?den baş/.test(text);
   if (
     correct &&
-    (ordinalConflict(text, q) || /birden baş|1['’ ]?den baş/.test(text))
+    (positions.some((position) => position !== index + 1) || oneBased)
   )
     return "conflict";
   if (
@@ -125,14 +128,10 @@ function interpret(reason, q, correct) {
     )
   )
     return "unsure";
+  if (positions.includes(2) || oneBased) return "second";
   if (
-    /ikinci|\b2\s*[-.’']?\s*(?:n?ci|sira|yer|eleman|öğe)|birden baş|1['’ ]?den baş/.test(
-      text,
-    )
-  )
-    return "second";
-  if (
-    /sifir|\b0(?:\D|$)|birinci|üçüncü|dördüncü|\b3\.\s*(?:eleman|öğe|sira)|iki adim|indeks.*değer|indeks.*ilk|ilk.*indeks/.test(
+    positions.length ||
+    /sifir|\b0(?:\D|$)|iki adim|indeks.*değer|indeks.*ilk|ilk.*indeks/.test(
       text,
     )
   )

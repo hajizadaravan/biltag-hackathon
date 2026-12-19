@@ -298,3 +298,13 @@ test("negated ordinals and reverse index questions use the actual position", () 
   assert.equal(take(reverse, "1", "İkinci öğe").phase, "done");
   assert.equal(q(take(reverse, "1", "Üçüncü öğe")).kind, "check");
 });
+for (const reason of [
+  "Dördüncü sırada değil, üçüncü öğe",
+  "4. öğe değil, üçüncü öğe",
+]) {
+  test("negated position does not contradict the target — " + reason, () => {
+    const s = take(target(), "36", reason);
+    assert.equal(s.phase, "ready");
+    assert.equal(s.attempts.at(-1).mastered, true);
+  });
+}
