@@ -1,57 +1,55 @@
+/* Interactive example: a code-like block inside the lesson. */
 .example-lab {
   display: flex;
   flex-direction: column;
   gap: 12px;
   padding: 16px;
-  border: 1px solid var(--line-soft);
-  border-radius: 12px;
-  background: var(--card);
+  border-radius: var(--radius-sm);
+  background: var(--fill);
 }
 .example-lab h3 {
-  font: 500 11px/16px var(--mono);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
+  color: var(--text);
+  font: 600 14px/20px var(--sans);
 }
 .example-lab > p {
-  margin-top: -6px;
-  font: 400 14px/20px var(--read-font);
+  margin-top: -8px;
   color: var(--muted);
+  font: 400 14px/20px var(--sans);
 }
 .example-lab-list {
   align-self: flex-start;
   max-width: 100%;
   overflow-x: auto;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: var(--bg);
-  font: 500 14px/20px var(--mono);
+  font: 400 14px/20px var(--mono);
   white-space: nowrap;
 }
 .example-lab-choices {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
+  margin: 0 -8px;
 }
 .example-lab-choices button {
   flex-direction: column;
-  gap: 2px;
-  min-width: 76px;
+  align-items: flex-start;
+  gap: 0;
+  min-width: 72px;
   min-height: 0;
-  padding: 8px 12px;
-  border-color: var(--line-soft);
-  background: var(--bg);
+  padding: 6px 8px;
+  border-color: transparent;
+  color: var(--text);
 }
 .example-lab-choices strong {
-  font: 600 20px/24px var(--mono);
+  font: 500 16px/22px var(--mono);
+  font-variant-numeric: tabular-nums;
 }
 .example-lab-choices span {
-  font: 400 11px/14px var(--mono);
   color: var(--muted);
+  font: 400 12px/16px var(--sans);
+  font-variant-numeric: tabular-nums;
 }
 .example-lab-choices button[aria-pressed="true"] {
-  border-color: var(--text);
-  background: var(--hover);
+  background: var(--selected);
 }
 .example-lab-choices button[aria-pressed="true"] span {
   color: var(--text);
@@ -61,22 +59,19 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 12px;
-  min-height: 36px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: var(--bg);
-  font: 400 14px/20px var(--read-font);
+  min-height: 20px;
+  font: 400 14px/20px var(--sans);
 }
 .example-lab-result code {
-  font: 600 14px/20px var(--mono);
+  font: 500 14px/20px var(--mono);
+  font-variant-numeric: tabular-nums;
 }
 .example-lab-result span {
   color: var(--muted);
 }
 .example-lab-sales-result:empty {
   min-height: 0;
-  padding: 0;
-  background: none;
+  margin-top: -12px;
 }
 .example-lab-chart {
   display: flex;
@@ -90,8 +85,8 @@
   gap: 10px;
 }
 .example-lab-chart dt {
-  font: 400 14px/20px var(--read-font);
   color: var(--muted);
+  font: 400 14px/20px var(--sans);
 }
 .example-lab-chart dd {
   display: grid;
@@ -101,37 +96,38 @@
 }
 .example-lab-chart strong {
   min-width: 72px;
-  font: 600 12.5px var(--mono);
+  font: 500 13px/18px var(--mono);
+  font-variant-numeric: tabular-nums;
 }
 .example-lab-bar-track {
   display: block;
   height: 20px;
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--bg);
 }
 .example-lab-bar {
   position: relative;
   display: block;
   height: 100%;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--text) 45%, var(--bg));
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--text) 38%, var(--bg));
 }
+/* The extra sales, hatched: diagonal stripes cut from a solid fill. */
 .example-lab-bar-gap {
   position: absolute;
   inset: 0 0 0 auto;
-  border-radius: 0 4px 4px 0;
-  background: repeating-linear-gradient(
-    -45deg,
-    var(--amber) 0 4px,
-    color-mix(in srgb, var(--amber) 50%, var(--bg)) 4px 8px
-  );
+  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
+  background: var(--st-orange-strong);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M-2 2l4-4M0 8l8-8M6 10l4-4' stroke='%23000' stroke-width='2.6'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M-2 2l4-4M0 8l8-8M6 10l4-4' stroke='%23000' stroke-width='2.6'/%3E%3C/svg%3E");
+  -webkit-mask-size: 8px 8px;
+  mask-size: 8px 8px;
 }
 .example-lab-toggle {
   align-self: flex-start;
-  border-color: var(--line-soft);
 }
 .example-lab-toggle[aria-pressed="true"] {
-  border-color: var(--amber);
-  background: color-mix(in srgb, var(--amber) 12%, transparent);
+  border-color: transparent;
+  background: var(--st-orange);
 }

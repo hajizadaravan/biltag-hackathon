@@ -1,7 +1,51 @@
+import { counted, t } from "./ui-i18n";
 import { useState } from "react";
 import { planOrder, stages } from "./session-map.mjs";
 import type { SessionMapData } from "./SessionMap";
 import { Icon } from "./workspace";
+
+// Learning state colors as used across the app, drawn as Lucide icons.
+const stateIcons: Record<string, [string, string]> = {
+  gray: ["circle", "gray"],
+  blue: ["circle-dot", "blue"],
+  now: ["circle-dot", "blue"],
+  yellow: ["circle-alert", "yellow"],
+  green: ["circle-check", "green"],
+  purple: ["badge-check", "purple"],
+  red: ["circle-x", "red"],
+  recalled: ["history", "blue"],
+};
+export const stateTone = (state: string) =>
+  (stateIcons[state] ?? stateIcons.gray)[1];
+export function StateIcon({
+  state,
+  size = 16,
+}: {
+  state: string;
+  size?: number;
+}) {
+  const [icon, tone] = stateIcons[state] ?? stateIcons.gray;
+  return (
+    <span className="state-icon" data-tone={tone} aria-hidden="true">
+      <Icon name={icon} size={size} />
+    </span>
+  );
+}
+export function StatePill({
+  state,
+  children,
+}: {
+  state: string;
+  children: React.ReactNode;
+}) {
+  const [icon, tone] = stateIcons[state] ?? stateIcons.gray;
+  return (
+    <span className="pill" data-tone={tone}>
+      <Icon name={icon} size={12} />
+      {children}
+    </span>
+  );
+}
 
 export function StagePath({
   stage,
@@ -10,17 +54,18 @@ export function StagePath({
   stage: number;
   open: (name: string) => boolean;
 }) {
-  const [note, setNote] = useState("");
+  const [unavailable, setUnavailable] = useState(false);
   return (
     <>
-      <ol className="lesson-path" aria-label="Ders aşamaları">
-        {stages.map((name: string, i: number) => {
+      <ol className="lesson-path" aria-label={t("Ders aşamaları")}>
+        {stages.map((key: string, i: number) => {
+          const name = t(key);
           const state = i < stage ? "done" : i === stage ? "now" : "next";
           const said =
-            state === "done" ? "tamamlandı" : state === "now" ? "şu an" : "sırada";
+            state === "done" ? t("tamamlandı") : state === "now" ? t("şu an") : t("sırada");
           return (
             <li
-              key={name}
+              key={key}
               data-state={state}
               aria-current={state === "now" ? "step" : undefined}
               className={state === "done" ? "passed" : ""}
@@ -31,32 +76,34 @@ export function StagePath({
                 aria-disabled={state === "next" || undefined}
                 title={
                   state === "done"
-                    ? "Bu bölümü oku"
+                    ? t("Bu bölümü oku")
                     : state === "next"
-                      ? "Bu aşama henüz açılmadı"
+                      ? t("Bu aşama henüz açılmadı")
                       : undefined
                 }
                 onClick={() => {
                   // A later stage never closes the question or moves ahead.
-                  if (state === "next") return setNote("");
+                  if (state === "next") return setUnavailable(false);
                   if (state === "done")
-                    setNote(
-                      open(name)
-                        ? ""
-                        : "Bu bölümde gösterilecek bir yanıt yok ya da bağımsız çalışmada gizli.",
-                    );
+                    setUnavailable(!open(name));
                 }}
               >
-                <span aria-hidden="true">{state === "done" ? "✓" : i + 1}</span>
+                <span className="step-mark" aria-hidden="true">
+                  {state === "done" ? (
+                    <Icon name="circle-check" size={16} />
+                  ) : (
+                    i + 1
+                  )}
+                </span>
                 {name}
               </button>
             </li>
           );
         })}
       </ol>
-      {note && (
+      {unavailable && (
         <p className="plan-note" role="status">
-          {note}
+          {t("Bu bölümde gösterilecek bir yanıt yok ya da bağımsız çalışmada gizli.")}
         </p>
       )}
     </>
@@ -84,37 +131,39 @@ export function SessionPlan({
 }) {
   const reason =
     map?.detour?.reason ??
-    (pending ? "Yanıtın kaydedildi, değerlendirme bekliyor." : null);
+    (pending ? t("Yanıtın kaydedildi, değerlendirme bekliyor.") : null);
   const title = (id: string) => map?.nodes.find((n) => n.id === id)?.title ?? id;
   return (
     <div className={"plan" + (adaptive ? " adaptive-plan" : "")}>
-      <small className="tiny-label">Öğrenme yolu</small>
+      <small className="tiny-label">{t("Öğrenme yolu")}</small>
       <StagePath stage={map?.stage ?? 1} open={openStage} />
       <button
         type="button"
-        className="map-link"
+        className="map-link quiet"
         data-help={guarded || undefined}
         aria-describedby={guarded ? "map-help-note" : undefined}
         onClick={() => openMap()}
       >
-        <Icon name="graph" size={15} />
-        Bilgi haritam ↗
+        <Icon name="graph" />
+        {t("Bilgi haritam")}
+        <Icon name="arrow-up-right" size={14} className="trail" />
       </button>
       {guarded && (
         <p className="plan-note" id="map-help-note">
-          Haritayı şimdi açarsan bu soru yardımlı kaydedilir.
+          <Icon name="circle-alert" size={14} />
+          {t("Haritayı şimdi açarsan bu soru yardımlı kaydedilir.")}
         </p>
       )}
       {children}
       {!children && error && (
         <p className="plan-note" role="alert">
-          Konular yüklenemedi. {error}
+          {t("Konular yüklenemedi.")} {error}
         </p>
       )}
       {!children && map && (
         <>
           {map.nodes.length ? (
-            <ul className="path" aria-label="Oturumdaki konular">
+            <ul className="path" aria-label={t("Oturumdaki konular")}>
               {planOrder(map).map((n) => {
                 const waiting = map.detour && n.target && !n.active;
                 const sub = waiting
@@ -124,7 +173,7 @@ export function SessionPlan({
                     : n.label;
                 const body = (
                   <>
-                    <b className={n.dot} aria-hidden="true" />
+                    <StateIcon state={n.dot} />
                     <span>
                       {n.title}
                       <em>{sub}</em>
@@ -149,7 +198,7 @@ export function SessionPlan({
                         type="button"
                         className={cls}
                         aria-current={n.active ? "step" : undefined}
-                        aria-label={`${n.title} · ${sub}${n.active ? " · şu anki konu" : ""} · haritada aç`}
+                        aria-label={t("{0} · {1}{2} · haritada aç", n.title, sub, n.active ? t(" · şu anki konu") : "")}
                         onClick={() => openMap(n.id)}
                       >
                         {body}
@@ -160,11 +209,11 @@ export function SessionPlan({
               })}
             </ul>
           ) : (
-            <p className="plan-note">Bu oturumda henüz konu yok.</p>
+            <p className="plan-note">{t("Bu oturumda henüz konu yok.")}</p>
           )}
           <p className="plan-count">
-            {map.counts.topics} konu · {map.counts.lessons} ders ·{" "}
-            {map.counts.records} kayıt
+            {counted(map.counts.topics, "konu")} · {counted(map.counts.lessons, "ders")} ·{" "}
+            {counted(map.counts.records, "kayıt")}
           </p>
         </>
       )}

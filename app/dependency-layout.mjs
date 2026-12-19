@@ -1,8 +1,8 @@
 const padding = 24;
-const columnGap = 72;
-const rowGap = 30;
-export const nodeWidth = 176;
-export const nodeHeight = 76;
+const columnGap = 64;
+const rowGap = 20;
+export const nodeWidth = 192;
+export const nodeHeight = 40;
 
 function reachable(start, neighbors, unseen) {
   const group = [start];

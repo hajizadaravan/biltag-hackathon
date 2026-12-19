@@ -1,9 +1,9 @@
 const test = require("node:test"),
   assert = require("node:assert/strict");
-const { generate } = require("./generate.cjs");
+const { apple } = require("./apple.cjs");
 test("Apple enforces input budget before inference", async () => {
-  await assert.rejects(generate("Apple", "a", "x".repeat(4001)), /4000/);
-  await assert.rejects(generate("Apple", "a".repeat(201), "text"), /200/);
+  await assert.rejects(apple("a", "x".repeat(4001)), /4000/);
+  await assert.rejects(apple("a".repeat(201), "text"), /200/);
 });
 const { build } = require("./apple.cjs");
 const { start, submit } = require("../app/flow.mjs");
@@ -51,4 +51,7 @@ test("all recall answers reconstruct the original quote and do not grant mastery
     s = submit(s, answer.toLocaleUpperCase("tr"), 80, "");
   assert.equal(s.phase, "done");
   assert.ok(s.nodes.every((n) => n.status === "recalled"));
+});
+test("Apple accepts a single supported topic", () => {
+  assert.equal(build({...result,topics:result.topics.slice(0,1)},source).length,1);
 });

@@ -1,0 +1,330 @@
+.atlas-canvas {
+  /* Lecture colors alternate warm and cool; red stays reserved for mistakes. */
+  --cl-0: color-mix(in srgb, var(--st-blue-strong) 88%, var(--st-gray-strong));
+  --cl-1: color-mix(in srgb, var(--st-orange-strong) 85%, var(--st-gray-strong));
+  --cl-2: color-mix(in srgb, var(--st-green-strong) 88%, var(--st-gray-strong));
+  --cl-3: color-mix(in srgb, var(--st-pink-strong) 85%, var(--st-gray-strong));
+  --cl-4: color-mix(in srgb, var(--st-purple-strong) 88%, var(--st-gray-strong));
+  --cl-5: var(--st-yellow-strong);
+  --cl-6: var(--st-gray-strong);
+  --cl-7: var(--st-brown-strong);
+  flex: 1;
+  position: relative;
+  min-height: 0;
+  container-type: inline-size;
+  isolation: isolate;
+  background: var(--bg);
+  font-family: var(--sans);
+  user-select: none;
+}
+.atlas-viewport {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  overflow: clip;
+  touch-action: none;
+}
+.atlas-viewport:active {
+  cursor: grabbing;
+}
+.atlas-viewport:focus-visible {
+  outline-offset: -2px;
+}
+.atlas-plane {
+  position: absolute;
+  inset: 0 auto auto 0;
+  transform-origin: 0 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .atlas-plane[data-smooth] {
+    transition: transform 240ms var(--ease-out);
+  }
+}
+
+/* Edges */
+.atlas-edges {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.atlas-edge {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: calc(var(--inverse) * 1px);
+  opacity: 0.55;
+  transition:
+    opacity 120ms ease-out,
+    stroke 120ms ease-out;
+}
+.atlas-edge[data-type="contains"] {
+  opacity: 0.42;
+}
+.atlas-edge:is([data-cross], [data-type="relatedTo"]) {
+  opacity: 0.35;
+}
+.atlas-canvas .atlas-edge[data-near] {
+  stroke: var(--text);
+  stroke-width: calc(var(--inverse) * 1.25px);
+  opacity: 0.7;
+}
+.atlas-canvas .atlas-edge[data-dim] {
+  opacity: 0.1;
+}
+.atlas-canvas[data-road] .atlas-edge {
+  opacity: 1;
+}
+.atlas-canvas[data-road] .atlas-edge[data-route] {
+  stroke: color-mix(in srgb, var(--muted) 80%, var(--bg));
+}
+.atlas-canvas[data-road] .atlas-edge[data-near] {
+  stroke: var(--text);
+  opacity: 1;
+}
+.atlas-canvas[data-road] .atlas-edge[data-dim] {
+  opacity: 0.4;
+}
+/* Additional prerequisites: dashed and out of the way of the tree. They show
+   with either end hovered or selected, or along the highlighted route. */
+.atlas-canvas[data-road] .atlas-edge[data-secondary] {
+  stroke-dasharray: calc(var(--inverse) * 4px) calc(var(--inverse) * 3px);
+  opacity: 0;
+}
+.atlas-canvas[data-road] .atlas-edge[data-secondary]:is([data-near], [data-route]) {
+  opacity: 0.45;
+}
+.atlas-canvas[data-road] .atlas-edge[data-secondary][data-near] {
+  opacity: 0.8;
+}
+
+/* Network nodes. Buttons scale against the camera so sizes stay in screen pixels. */
+.atlas-canvas :is(.atlas-hub, .atlas-node) {
+  position: absolute;
+  min-height: 0;
+  padding: 0;
+  transform: translate(-50%, -50%) scale(var(--inverse));
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  transition:
+    opacity 120ms ease-out,
+    background-color 80ms ease-out,
+    border-color 80ms ease-out;
+}
+.atlas-canvas :is(.atlas-hub, .atlas-node):not(:disabled):hover {
+  background: transparent;
+}
+.atlas-canvas :is(.atlas-hub, .atlas-node)[data-dim] {
+  opacity: 0.2;
+}
+.atlas-canvas :is(.atlas-hub, .atlas-node):is(:hover, :focus-visible) {
+  z-index: 2;
+  opacity: 1;
+}
+.atlas-canvas .atlas-node[aria-pressed="true"] {
+  z-index: 1;
+}
+.atlas-dot {
+  --ring: transparent;
+  display: grid;
+  place-items: center;
+  width: var(--diameter);
+  height: var(--diameter);
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 0 2px var(--bg);
+  color: var(--bg);
+  transition:
+    transform 120ms ease-out,
+    box-shadow 120ms ease-out;
+}
+.atlas-node .atlas-dot {
+  background: color-mix(in srgb, var(--tone) 70%, var(--bg));
+  box-shadow: 0 0 0 1.5px var(--bg);
+}
+/* Learning state: a ring around the concept, offset from its fill. */
+.atlas-node[data-status="active"] {
+  --ring: var(--st-blue-strong);
+}
+.atlas-node[data-status="mastered"] {
+  --ring: var(--st-green-strong);
+}
+.atlas-node[data-status="assisted"] {
+  --ring: var(--st-purple-strong);
+}
+.atlas-node[data-status="review"] {
+  --ring: var(--st-yellow-strong);
+}
+.atlas-node[data-status="misconception"] {
+  --ring: var(--st-red-strong);
+}
+.atlas-node:not([data-status="untested"]) .atlas-dot {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 3.5px var(--ring);
+}
+.atlas-node[aria-pressed="true"] .atlas-dot {
+  background: var(--tone);
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 4px var(--accent);
+}
+.atlas-node:is(:hover, :focus-visible) .atlas-dot {
+  transform: scale(1.3);
+  background: var(--tone);
+}
+.atlas-hub:is(:hover, :focus-visible) .atlas-dot {
+  transform: scale(1.12);
+}
+
+/* Labels carry a page-colored halo so they stay legible over edges. */
+.atlas-label {
+  display: block;
+  position: absolute;
+  text-align: center;
+  font: 400 12px/16px var(--sans);
+  color: var(--text);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 3px var(--bg);
+}
+.atlas-hub .atlas-label {
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 18px;
+  -webkit-text-stroke-width: 4px;
+}
+.atlas-label > * {
+  display: block;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.atlas-label small {
+  color: var(--muted);
+  font: 400 12px/16px var(--sans);
+}
+.atlas-label .atlas-mark {
+  display: inline-flex;
+  margin-right: 4px;
+  vertical-align: -2px;
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+/* Roadmap: page-link pills. */
+.atlas-canvas[data-road] .atlas-node {
+  transform: translate(-50%, -50%);
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: 500 14px/16px var(--sans);
+  text-align: left;
+}
+.atlas-canvas[data-road] .atlas-node:not(:disabled):hover {
+  background: var(--hover);
+}
+.atlas-canvas[data-road] .atlas-node[data-route] {
+  border-color: var(--line-strong);
+}
+.atlas-canvas[data-road] .atlas-node[data-active] {
+  border-color: var(--accent);
+  background: var(--selected);
+}
+.atlas-canvas[data-road] .atlas-node[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.atlas-canvas[data-road] .atlas-node[data-dim] {
+  opacity: 0.4;
+}
+.atlas-road-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.atlas-tooltip {
+  position: absolute;
+  z-index: 5;
+  max-width: min(240px, 90%);
+  pointer-events: none;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  box-shadow: var(--shadow-menu);
+  color: var(--text);
+  font: 500 13px/18px var(--sans);
+  overflow-wrap: anywhere;
+}
+.atlas-tooltip small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  color: var(--muted);
+  font: 400 12px/16px var(--sans);
+}
+
+/* Floating toolbars, one per corner. */
+.atlas-tools {
+  position: absolute;
+  inset: auto 16px 16px;
+  z-index: 4;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+.atlas-tools > .toolbar-float {
+  pointer-events: auto;
+}
+.atlas-tools .toolbar-float > button[aria-pressed="true"] {
+  background: var(--hover);
+}
+.atlas-tools .toolbar-float > button:not(.icon-button) > .icon {
+  color: var(--muted);
+}
+.atlas-tools output {
+  min-width: 44px;
+  text-align: center;
+}
+.atlas-mini {
+  position: absolute;
+  right: 16px;
+  bottom: 56px;
+  z-index: 4;
+  width: 120px;
+  height: 80px;
+  padding: 6px;
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  box-shadow: var(--shadow-menu);
+  cursor: crosshair;
+}
+.atlas-mini-frame {
+  stroke: var(--accent);
+  fill: var(--accent);
+  fill-opacity: 0.08;
+}
+@container (max-width: 425px) {
+  .atlas-tools {
+    inset: auto 8px 8px;
+    flex-wrap: wrap;
+  }
+  .atlas-tools .toolbar-float > button {
+    padding: 0 6px;
+  }
+  .atlas-tools :is([data-tool="collapse"], [data-tool="focus"]) .icon {
+    display: none;
+  }
+}

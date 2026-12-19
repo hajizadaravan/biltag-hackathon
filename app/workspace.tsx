@@ -1,186 +1,239 @@
+import { t } from "./ui-i18n";
 import { useEffect, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  ArrowUpRight,
+  BadgeCheck,
+  BookOpen,
+  CalendarDays,
+  ChartNoAxesColumn,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  ChevronsDownUp,
+  ChevronsLeft,
+  ChevronsRight,
+  ChevronsUpDown,
+  Circle,
+  CircleAlert,
+  CircleCheck,
+  CircleDashed,
+  CircleDot,
+  CircleHelp,
+  CircleX,
+  Cloud,
+  Copy,
+  CornerDownLeft,
+  CornerDownRight,
+  CornerUpLeft,
+  Cpu,
+  Crosshair,
+  Download,
+  Ellipsis,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileText,
+  FileUp,
+  Focus,
+  Folder,
+  GitBranch,
+  Hash,
+  History,
+  House,
+  Info,
+  KeyRound,
+  Keyboard,
+  Laptop,
+  Layers,
+  Lightbulb,
+  Link,
+  List,
+  ListChecks,
+  ListTree,
+  Lock,
+  Maximize,
+  MessageCircleQuestion,
+  Minus,
+  Moon,
+  Network,
+  Palette,
+  PanelLeft,
+  PanelRight,
+  PencilLine,
+  PictureInPicture2,
+  Pin,
+  PinOff,
+  Plus,
+  Quote,
+  RefreshCw,
+  Route,
+  Scan,
+  Search,
+  Settings,
+  SlidersHorizontal,
+  SquarePen,
+  Sun,
+  SunMoon,
+  Table,
+  Target,
+  TextQuote,
+  TriangleAlert,
+  Type,
+  Upload,
+  Waypoints,
+  Wrench,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 
-const paths: Record<string, React.ReactNode> = {
-  sidebar: (
-    <>
-      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
-      <path d="M9.5 4.5v15" />
-    </>
-  ),
-  panel: (
-    <>
-      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
-      <path d="M14.5 4.5v15" />
-    </>
-  ),
-  search: (
-    <>
-      <circle cx="11" cy="11" r="6" />
-      <path d="m20 20-4.6-4.6" />
-    </>
-  ),
-  plus: <path d="M12 5v14M5 12h14" />,
-  minus: <path d="M5 12h14" />,
-  home: (
-    <>
-      <path d="M4.5 10.5 12 4.5l7.5 6" />
-      <path d="M6.5 9v10.5h11V9" />
-    </>
-  ),
-  pencil: (
-    <>
-      <path d="M5 19l1-4L15.5 5.5a2.1 2.1 0 0 1 3 3L9 18z" />
-      <path d="M13.5 7.5l3 3" />
-    </>
-  ),
-  gear: (
-    <>
-      <circle cx="12" cy="12" r="3" />
-      <path d="M12 3.5v2.2M12 18.3v2.2M20.5 12h-2.2M5.7 12H3.5M18 6l-1.6 1.6M7.6 16.4 6 18M18 18l-1.6-1.6M7.6 7.6 6 6" />
-    </>
-  ),
-  sliders: (
-    <>
-      <path d="M5 7h9M18 7h1M5 17h1M10 17h9" />
-      <circle cx="16" cy="7" r="2" />
-      <circle cx="8" cy="17" r="2" />
-    </>
-  ),
-  graph: (
-    <>
-      <circle cx="6" cy="7" r="2.2" />
-      <circle cx="6" cy="17" r="2.2" />
-      <circle cx="18" cy="12" r="2.2" />
-      <path d="M8.1 7.8 15.9 11M8.1 16.2l7.8-3.2" />
-    </>
-  ),
-  list: (
-    <>
-      <path d="M9 6.5h11M9 12h11M9 17.5h11" />
-      <path d="M4.5 6.5h.5M4.5 12h.5M4.5 17.5h.5" />
-    </>
-  ),
-  eye: (
-    <>
-      <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
-      <circle cx="12" cy="12" r="2.8" />
-    </>
-  ),
-  "eye-off": (
-    <>
-      <path d="M4 4l16 16" />
-      <path d="M9.9 6A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.6 3.4M6.4 7.6A15.6 15.6 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4-.9" />
-    </>
-  ),
-  file: (
-    <>
-      <path d="M13.5 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8.5z" />
-      <path d="M13.5 3.5v5h5M12 17v-5M9.5 14.5 12 12l2.5 2.5" />
-    </>
-  ),
-  book: (
-    <>
-      <path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v13H6.5A1.5 1.5 0 0 0 5 18.5z" />
-      <path d="M5 18.5A1.5 1.5 0 0 0 6.5 20H19" />
-    </>
-  ),
-  lock: (
-    <>
-      <rect x="5" y="10.5" width="14" height="9.5" rx="2" />
-      <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
-    </>
-  ),
-  device: (
-    <>
-      <rect x="3.5" y="5" width="17" height="11" rx="1.5" />
-      <path d="M2 19h20" />
-    </>
-  ),
-  cloud: (
-    <path d="M7.5 18.5h9.25a3.75 3.75 0 0 0 .5-7.47A5.5 5.5 0 0 0 6.6 9.6 4.5 4.5 0 0 0 7.5 18.5z" />
-  ),
-  ask: (
-    <>
-      <path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z" />
-      <path d="M10 9.6a2 2 0 1 1 2.6 1.9c-.4.2-.6.5-.6 1v.2M12 14.6v.1" />
-    </>
-  ),
-  quote: (
-    <>
-      <path d="M9.5 7.5H6.5A1.5 1.5 0 0 0 5 9v3h4.5v-3M9.5 12c0 2.5-1.2 4-3.5 4.5" />
-      <path d="M19 7.5h-3A1.5 1.5 0 0 0 14.5 9v3H19V9M19 12c0 2.5-1.2 4-3.5 4.5" />
-    </>
-  ),
-  send: <path d="M12 19V5M6 11l6-6 6 6" />,
-  tools: (
-    <>
-      <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
-      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" />
-      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
-      <path d="M16.75 13.5v6.5M13.5 16.75H20" />
-    </>
-  ),
-  pin: (
-    <>
-      <path d="M9 4.5h6l-1 5 3 3H7l3-3z" />
-      <path d="M12 12.5v7" />
-    </>
-  ),
-  float: (
-    <>
-      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
-      <rect x="12" y="8" width="5.5" height="8" rx="1" />
-    </>
-  ),
-  check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
-  chevron: <path d="m9 6 6 6-6 6" />,
-  down: <path d="m6 9 6 6 6-6" />,
-  up: <path d="m6 15 6-6 6 6" />,
-  back: <path d="M15 6l-6 6 6 6" />,
-  lesson: (
-    <>
-      <path d="M4 6.5h16M4 12h10M4 17.5h7" />
-    </>
-  ),
-  refresh: (
-    <>
-      <path d="M19 12a7 7 0 1 1-2.05-4.95" />
-      <path d="M19 4.5V8h-3.5" />
-    </>
-  ),
-  alert: (
-    <>
-      <path d="M12 4 21 19.5H3z" />
-      <path d="M12 10v4M12 16.8v.2" />
-    </>
-  ),
-  close: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,
+// Short names used across the app, then Lucide's own kebab-case names.
+const icons: Record<string, LucideIcon> = {
+  sidebar: PanelLeft,
+  panel: PanelRight,
+  search: Search,
+  plus: Plus,
+  minus: Minus,
+  home: House,
+  pencil: PencilLine,
+  gear: Settings,
+  sliders: SlidersHorizontal,
+  graph: Waypoints,
+  list: List,
+  eye: Eye,
+  "eye-off": EyeOff,
+  file: FileUp,
+  book: BookOpen,
+  lock: Lock,
+  device: Laptop,
+  cloud: Cloud,
+  ask: MessageCircleQuestion,
+  quote: Quote,
+  send: ArrowUp,
+  tools: Wrench,
+  pin: Pin,
+  float: PictureInPicture2,
+  check: Check,
+  chevron: ChevronRight,
+  down: ChevronDown,
+  up: ChevronUp,
+  back: ChevronLeft,
+  lesson: FileText,
+  refresh: RefreshCw,
+  alert: CircleAlert,
+  close: X,
+
+  "arrow-left": ArrowLeft,
+  "arrow-right": ArrowRight,
+  "arrow-up": ArrowUp,
+  "arrow-up-right": ArrowUpRight,
+  "badge-check": BadgeCheck,
+  "book-open": BookOpen,
+  "calendar-days": CalendarDays,
+  "chart-no-axes-column": ChartNoAxesColumn,
+  "chevron-down": ChevronDown,
+  "chevron-left": ChevronLeft,
+  "chevron-right": ChevronRight,
+  "chevron-up": ChevronUp,
+  "chevrons-down-up": ChevronsDownUp,
+  "chevrons-left": ChevronsLeft,
+  "chevrons-right": ChevronsRight,
+  "chevrons-up-down": ChevronsUpDown,
+  circle: Circle,
+  "circle-alert": CircleAlert,
+  "circle-check": CircleCheck,
+  "circle-dashed": CircleDashed,
+  "circle-dot": CircleDot,
+  "circle-help": CircleHelp,
+  "circle-x": CircleX,
+  copy: Copy,
+  "corner-down-left": CornerDownLeft,
+  "corner-down-right": CornerDownRight,
+  "corner-up-left": CornerUpLeft,
+  cpu: Cpu,
+  crosshair: Crosshair,
+  download: Download,
+  ellipsis: Ellipsis,
+  "external-link": ExternalLink,
+  "file-text": FileText,
+  "file-up": FileUp,
+  focus: Focus,
+  folder: Folder,
+  "git-branch": GitBranch,
+  hash: Hash,
+  history: History,
+  house: House,
+  info: Info,
+  "key-round": KeyRound,
+  keyboard: Keyboard,
+  laptop: Laptop,
+  layers: Layers,
+  lightbulb: Lightbulb,
+  link: Link,
+  "list-checks": ListChecks,
+  "list-tree": ListTree,
+  maximize: Maximize,
+  "message-circle-question": MessageCircleQuestion,
+  moon: Moon,
+  network: Network,
+  palette: Palette,
+  "panel-left": PanelLeft,
+  "panel-right": PanelRight,
+  "pencil-line": PencilLine,
+  "pin-off": PinOff,
+  route: Route,
+  scan: Scan,
+  settings: Settings,
+  "sliders-horizontal": SlidersHorizontal,
+  "square-pen": SquarePen,
+  sun: Sun,
+  "sun-moon": SunMoon,
+  table: Table,
+  target: Target,
+  "text-quote": TextQuote,
+  "triangle-alert": TriangleAlert,
+  type: Type,
+  upload: Upload,
+  waypoints: Waypoints,
+  wrench: Wrench,
+  x: X,
 };
 
 // IPC errors arrive wrapped as "Error invoking remote method 'x': Error: ...".
 export function errorText(error: unknown) {
-  return String(error)
+  const message = String(error)
     .replace(/^Error: /u, "")
     .replace(/^Error invoking remote method '[^']*': (?:\w*Error: )?/u, "");
+  return t(message);
 }
 
-export function Icon({ name, size = 16 }: { name: string; size?: number }) {
+export function Icon({
+  name,
+  size = 16,
+  className,
+}: {
+  name: string;
+  size?: number;
+  className?: string;
+}) {
+  const Glyph = icons[name];
+  const cls = className ? "icon " + className : "icon";
+  if (!Glyph)
+    return (
+      <svg className={cls} width={size} height={size} aria-hidden="true" />
+    );
   return (
-    <svg
-      className="icon"
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+    <Glyph
+      className={cls}
+      size={size}
+      strokeWidth={1.5}
       aria-hidden="true"
       focusable="false"
-    >
-      {paths[name]}
-    </svg>
+    />
   );
 }
 
@@ -194,14 +247,16 @@ export function LessonPath({ phase }: { phase: string }) {
           ? 2
           : 1;
   return (
-    <ol className="lesson-path" aria-label="Ders aşamaları">
-      {["Ön değerlendirme", "Ders", "Alıştırma", "Özet"].map((name, index) => (
+    <ol className="lesson-path" aria-label={t("Ders aşamaları")}>
+      {[t("Ön değerlendirme"), t("Ders"), t("Alıştırma"), t("Özet")].map((name, index) => (
         <li
           key={name}
           aria-current={index === current ? "step" : undefined}
           className={index < current ? "passed" : ""}
         >
-          <span>{index < current ? "✓" : index + 1}</span>
+          <span>
+            {index < current ? <Icon name="check" size={12} /> : index + 1}
+          </span>
           {name}
         </li>
       ))}
@@ -273,7 +328,11 @@ export function useWidth() {
 }
 
 export function useDark() {
-  const [dark, setDark] = useState(true);
+  const [dark, setDark] = useState(
+    () =>
+      typeof window === "undefined" ||
+      matchMedia("(prefers-color-scheme: dark)").matches,
+  );
   useEffect(() => {
     const q = matchMedia("(prefers-color-scheme: dark)");
     const update = () => setDark(q.matches);

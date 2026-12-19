@@ -27,7 +27,25 @@ function createStore(root) {
     }
   }
 
+  const languagesPath = path.join(base, "languages.json");
+  const {valid,systemLanguage}=require("./language.cjs");
   return {
+    languageSettings(locale) {
+      let data;
+      try { data=JSON.parse(fs.readFileSync(languagesPath,"utf8")); }
+      catch(error) {
+        if(error.code!=="ENOENT" && !(error instanceof SyntaxError)) throw error;
+      }
+      return {
+        interfaceLanguage: valid(data?.interfaceLanguage) ? data.interfaceLanguage : systemLanguage(locale),
+        defaultLearningLanguage: valid(data?.defaultLearningLanguage) ? data.defaultLearningLanguage : "auto",
+      };
+    },
+    saveLanguages({interfaceLanguage,defaultLearningLanguage}) {
+      if(!valid(interfaceLanguage) || !(valid(defaultLearningLanguage)||defaultLearningLanguage==="auto"))
+        throw Error("Unsupported learning language");
+      writeJsonAtomic(languagesPath,{interfaceLanguage,defaultLearningLanguage});
+    },
     load() {
       try {
         return JSON.parse(fs.readFileSync(statePath, "utf8"));

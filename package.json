@@ -17,11 +17,14 @@
   "keywords": [],
   "type": "commonjs",
   "devDependencies": {
+    "@dagrejs/dagre": "^3.1.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "d3-force": "^3.0.1",
     "electron": "^39.8.10",
     "electron-builder": "^26.18.0",
+    "lucide-react": "^1.94.0",
     "next": "^16.5.3",
     "playwright": "^1.66.1",
     "prettier": "^3.10.3",
@@ -31,7 +34,7 @@
   },
   "build": {
     "appId": "local.learning.mac",
-    "productName": "Learning",
+    "productName": "Zehin",
     "files": [
       "desktop/*.cjs",
       "app/adaptive.mjs",
@@ -39,10 +42,18 @@
       "out/**/*"
     ],
     "mac": {
+      "icon": "build/Zehin.icon",
       "identity": null,
       "target": "dmg"
     },
+    "dmg": {
+      "icon": "build/Zehin.icns"
+    },
     "extraResources": [
+      {
+        "from": "build/Zehin.icns",
+        "to": "icon.icns"
+      },
       {
         "from": "bin/lesson",
         "to": "lesson"

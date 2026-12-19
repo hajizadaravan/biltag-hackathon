@@ -61,3 +61,55 @@ test("unsupported models and oversized input never reach a model", async () => {
   );
   await assert.rejects(ask("Ollama", { ...data, passage: 3 }, never));
 });
+
+test("side questions preserve the direction of source calculations in the learning language", async () => {
+  for (const [language, expression] of [
+    ["az", "Mənfəət = Gəlir − Xərc"],
+    ["tr", "Kâr = Gelir − Maliyet"],
+    ["en", "Profit = Revenue − Cost"],
+  ]) {
+    const source = "Profit is revenue minus cost.";
+    const reply = await ask(
+      "Ollama",
+      {
+        language,
+        source,
+        passage: source,
+        question: "How is profit calculated?",
+      },
+      async (_, policy, raw) => {
+        assert.ok(policy.includes("operand order"));
+        assert.deepEqual(JSON.parse(raw).sourceFormulas, [expression]);
+        return JSON.stringify({ answer: expression });
+      },
+    );
+    assert.equal(reply, expression);
+  }
+});
+
+test("a provider cannot reverse subtraction in a direct calculation or invent one from a negation", async () => {
+  const wrong = async () => JSON.stringify({ answer: "Kâr = Maliyet − Gelir" });
+  const source = "Profit is revenue minus cost.";
+  const data = {
+    language: "tr",
+    passage: source,
+    source,
+    question: "Kâr nasıl hesaplanır?",
+  };
+  await assert.rejects(ask("Ollama", data, wrong), /mismatch/);
+  for (const passage of [
+    "Profit is not cost minus revenue.",
+    "If profit is cost minus revenue, what happens?",
+    "Profit is cost minus revenue?",
+  ]) {
+    await ask(
+      "Ollama",
+      { ...data, source: passage, passage },
+      async (_, policy, input, format) => {
+        assert.equal(JSON.parse(input).sourceFormulas, undefined);
+        assert.equal(format.properties.answer.enum, undefined);
+        return JSON.stringify({ answer: "Bu örnek doğru değil." });
+      },
+    );
+  }
+});

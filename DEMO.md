@@ -1,4 +1,4 @@
-# Learning · Hakaton demosu
+# Zehin · Hakaton demosu
 
 **Əsas fikir** — tələbə bir dərsdə öyrəndiyini başqa sahədə tətbiq edir. Xəritə nəticəni hansı sualların və cəhdlərin əsaslandırdığını göstərir.
 
@@ -6,7 +6,7 @@
 
 Mac-də [Demo.command](Demo.command) faylını aç. Hər açılışda dərslər üçün ayrıca müvəqqəti qovluq yaranır. Qovluğun yolu Terminalda görünür. Demo faylını yenidən açmaq təmiz sessiya başladır. Mac-dəki əvvəlki Learning dərsləri dəyişmir. Model hesabları və Keychain ortaq qalır. Səhnədə **Yerel** seçimini saxla.
 
-Mənbə kodundan qurursansa, əvvəlcə `npm run demo:build` işlət. Demo faylı tətbiqi `dist/demo-v1/mac-arm64/Learning.app` yolundan açır.
+Mənbə kodundan qurursansa, əvvəlcə `npm run demo:build` işlət. Demo faylı tətbiqi `dist/demo-v1/mac-arm64/Zehin.app` yolundan açır.
 
 ## Uyğunlaşan Python dərsi
 

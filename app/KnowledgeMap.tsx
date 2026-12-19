@@ -1,4 +1,6 @@
+import { displayGoal, counted, t, getUILanguage, percent } from "./ui-i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { label as languageLabel } from "./Languages";
 import { DependencyMap, Legend, type Place } from "./DependencyMap";
 import { graph, identity, similarityCandidates } from "./graph.mjs";
 import {
@@ -15,6 +17,7 @@ import {
   type SimilarityMatch,
   type Topic,
 } from "./model";
+import { StateIcon } from "./Plan";
 import { Icon } from "./workspace";
 
 export function Segmented({
@@ -30,8 +33,8 @@ export function Segmented({
     <div className="segmented" role="group" aria-label={label}>
       {(
         [
-          ["graph", "Graf", "graph"],
-          ["list", "Liste", "list"],
+          ["graph", t("Graf"), "graph"],
+          ["list", t("Liste"), "list"],
         ] as const
       ).map(([id, name, icon]) => (
         <button
@@ -62,7 +65,7 @@ export function RelationList({
   visible?: (c: Concept) => boolean;
 }) {
   return (
-    <div className="relation-list" aria-label="Kavram listesi">
+    <div className="relation-list" aria-label={t("Kavram listesi")}>
       {courses.map((course, ci) => {
         const rows = concepts
           .map((c, i) => ({ c, i }))
@@ -75,58 +78,69 @@ export function RelationList({
         return (
           <details className="folder" key={ci} open>
             <summary>
+              <Icon name="chevron-right" className="folder-chevron" />
               <span className="folder-name">
-                {ci + 1} · {course.goal}
+                {ci + 1} · {displayGoal(course)}
               </span>
-              <em>{rows.length} kavram</em>
+              <em>{counted(rows.length, "kavram")}</em>
             </summary>
             <ul>
               {rows.map(({ c, i }) => (
                 <li key={i} data-current={c === current || undefined}>
                   <details className="relation-row">
                     <summary>
-                      <b className={c.topic.status} />
+                      <StateIcon state={c.topic.status} />
                       <span className="relation-title">{c.topic.title}</span>
                       <span className="relation-marks">
-                        <span title="Ön koşul">← {c.incoming.length}</span>
-                        <span title="Sonraki konu">→ {c.outgoing.length}</span>
+                        <span title={t("Ön koşul")}>
+                          <Icon name="arrow-left" size={12} />
+                          <span className="visually-hidden">{t("Ön koşul")} </span>
+                          {c.incoming.length}
+                        </span>
+                        <span title={t("Sonraki konu")}>
+                          <Icon name="arrow-right" size={12} />
+                          <span className="visually-hidden">{t("Sonraki konu")} </span>
+                          {c.outgoing.length}
+                        </span>
                       </span>
                     </summary>
                     <div className="relation-body">
                       {c.incoming.length > 0 && (
                         <p>
-                          <small>Ön koşullar</small>
+                          <small>{t("Ön koşullar")}</small>
                           {c.incoming.map((j) => (
                             <button
                               key={j}
                               onClick={() => select(concepts[j].topic)}
                             >
-                              ← {concepts[j].topic.title}
+                              <Icon name="arrow-left" size={12} />
+                              {concepts[j].topic.title}
                             </button>
                           ))}
                         </p>
                       )}
                       {c.outgoing.length > 0 && (
                         <p>
-                          <small>Sonraki konular</small>
+                          <small>{t("Sonraki konular")}</small>
                           {c.outgoing.map((j) => (
                             <button
                               key={j}
                               onClick={() => select(concepts[j].topic)}
                             >
-                              → {concepts[j].topic.title}
+                              <Icon name="arrow-right" size={12} />
+                              {concepts[j].topic.title}
                             </button>
                           ))}
                         </p>
                       )}
                       {!c.incoming.length && !c.outgoing.length && (
-                        <p className="empty-note">Bağlantı yok</p>
+                        <p className="empty-note">{t("Bağlantı yok")}</p>
                       )}
                       <button
-                        className="row-open"
+                        className="row-open quiet"
                         onClick={() => select(c.topic)}
                       >
-                        Ayrıntıları göster
+                        {t("Ayrıntıları göster")}
                       </button>
                     </div>
                   </details>
@@ -164,7 +178,7 @@ export function KnowledgeMap({
   const concepts: Concept[] = useMemo(() => graph(courses), [courses]);
   const clusters = useMemo(
     () => clustersOf(concepts, courses),
-    [concepts, courses],
+    [concepts, courses, getUILanguage()],
   );
   const current = concepts.find((x) => identity(x.topic) === identity(focus))!;
   const candidates: Topic[] = useMemo(
@@ -198,7 +212,7 @@ export function KnowledgeMap({
       new Set(
         concepts.flatMap((c, i) => (matches(c, courses, query) ? [] : [i])),
       ),
-    [concepts, courses, query],
+    [concepts, courses, query, getUILanguage()],
   );
   const lessons = new Set(current.entries.map((e) => e.courseIndex)).size;
   const records = current.entries.reduce(
@@ -251,12 +265,12 @@ export function KnowledgeMap({
         {ids.length ? (
           ids.map((i) => (
             <button key={i} onClick={() => select(concepts[i].topic)}>
-              <b className={concepts[i].topic.status} />
+              <StateIcon state={concepts[i].topic.status} size={14} />
               {concepts[i].topic.title}
             </button>
           ))
         ) : (
-          <em>Bağlantı yok</em>
+          <em>{t("Bağlantı yok")}</em>
         )}
       </div>
     );
@@ -267,15 +281,16 @@ export function KnowledgeMap({
       <header className="view-bar">
         {lead}
         <button className="back-button" onClick={() => select(null)}>
-          ← Oturuma dön
+          <Icon name="arrow-left" />
+          {t("Oturuma dön")}
         </button>
         <div className="view-title">
-          <h1>Bilgi haritam</h1>
+          <h1>{t("Bilgi haritam")}</h1>
           <p>
-            {courses.length} ders · {concepts.length} kavram
+            {counted(courses.length, "ders")} · {counted(concepts.length, "kavram")}
           </p>
         </div>
-        <Segmented value={view} set={setView} label="Harita görünümü" />
+        <Segmented value={view} set={setView} label={t("Harita görünümü")} />
       </header>
       <div className="map-body">
         <div className="map-concepts float-card">
@@ -283,34 +298,33 @@ export function KnowledgeMap({
             <Icon name="search" size={14} />
             <input
               type="search"
-              aria-label="Kavram veya hedef ara"
-              placeholder="Kavram veya hedef ara"
+              aria-label={t("Kavram veya hedef ara")}
+              placeholder={t("Kavram veya hedef ara")}
               value={query}
               onChange={(e) => search(e.target.value)}
             />
           </label>
-          <nav aria-label="Kavramlar">
+          <nav aria-label={t("Kavramlar")}>
             {filtered.map((c) => (
               <button
                 key={identity(c.topic)}
                 aria-pressed={c === current}
                 onClick={() => select(c.topic)}
               >
-                <b className={c.topic.status} />
+                <StateIcon state={c.topic.status} />
                 <span>
                   {c.topic.title}
                   <em>
-                    {new Set(c.entries.map((e) => e.courseIndex)).size} ders ·{" "}
-                    {c.entries.reduce((sum, e) => sum + e.attempts.length, 0)}{" "}
-                    kayıt
-                    {c.topic.recall ? " · Hatırlama" : ""}
+                    {counted(new Set(c.entries.map((e) => e.courseIndex)).size, "ders")} ·{" "}
+                    {counted(c.entries.reduce((sum, e) => sum + e.attempts.length, 0), "kayıt")}
+                    {c.topic.recall ? t(" · Hatırlama") : ""}
                   </em>
                 </span>
               </button>
             ))}
           </nav>
           {!filtered.length && (
-            <p className="empty-note">Eşleşen kavram yok.</p>
+            <p className="empty-note">{t("Eşleşen kavram yok.")}</p>
           )}
         </div>
         <div className="map-canvas" ref={canvas} data-view={view}>
@@ -353,47 +367,47 @@ export function KnowledgeMap({
               </h2>
               <p>
                 <span className="evidence-status">
-                  <b className={current.topic.status} />
+                  <StateIcon state={current.topic.status} size={14} />
                   {states[current.topic.status]}
                 </span>
-                {lessons} ders · {records} kayıt
+                {counted(lessons, "ders")} · {counted(records, "kayıt")}
               </p>
             </div>
             {(current.incoming.length > 0 || current.outgoing.length > 0) && (
               <details className="topic-links">
                 <summary>
-                  Doğrudan bağlantılar (
+                  {t("Doğrudan bağlantılar (")}
                   {current.incoming.length + current.outgoing.length})
                 </summary>
-                {neighbors(current.incoming, "Ön koşullar")}
-                {neighbors(current.outgoing, "Sonraki konular")}
+                {neighbors(current.incoming, t("Ön koşullar"))}
+                {neighbors(current.outgoing, t("Sonraki konular"))}
               </details>
             )}
             <div className="inspector-quote">
-              <small>Kaynak alıntısı</small>
+              <small>{t("Kaynak alıntısı")}</small>
               <blockquote>{focus.quote}</blockquote>
             </div>
             {similar !== undefined && (
-              <div className="relations" aria-label="Benzer kavram önerileri">
-                <small>Benzer kavram önerileri</small>
+              <div className="relations" aria-label={t("Benzer kavram önerileri")}>
+                <small>{t("Benzer kavram önerileri")}</small>
                 {similar === null ? (
-                  <em>Öneriler yüklenemedi.</em>
+                  <em>{t("Öneriler yüklenemedi.")}</em>
                 ) : similar.length ? (
                   similar.map(({ index, method }) => (
                     <button
                       key={index}
                       onClick={() => select(candidates[index])}
                     >
-                      <b className={candidates[index].status} />
+                      <StateIcon state={candidates[index].status} size={14} />
                       {candidates[index].title}
                       {" · "}
                       {method === "lexical"
-                        ? "Sözcük örtüşmesi"
-                        : "Anlam benzerliği"}
+                        ? t("Sözcük örtüşmesi")
+                        : t("Anlam benzerliği")}
                     </button>
                   ))
                 ) : (
-                  <em>Benzer kavram bulunamadı.</em>
+                  <em>{t("Benzer kavram bulunamadı.")}</em>
                 )}
               </div>
             )}
@@ -406,16 +420,17 @@ export function KnowledgeMap({
                   <article key={courseIndex + ":" + topic.id}>
                     <header>
                       <h3>
-                        {courseIndex + 1} · {course.goal}
+                        {courseIndex + 1} · {displayGoal(course)}
                       </h3>
                       <div className="evidence-status">
-                        <b className={topic.status} />
+                        <StateIcon state={topic.status} size={14} />
                         {states[topic.status]}
                       </div>
                     </header>
                     <details>
-                      <summary>Kaynağın tamamı</summary>
-                      <div className="source-text">
+                      <summary>{t("Kaynağın tamamı")}</summary>
+                      {course.generatedSource && <p>{languageLabel(getUILanguage(), "generated")}</p>}
+                      <div className="source-text" lang={course.detectedSourceLanguage ?? undefined}>
                         {pos < 0 ? (
                           course.source
                         ) : (
@@ -428,7 +443,7 @@ export function KnowledgeMap({
                       </div>
                     </details>
                     {!attempts.length && (
-                      <p className="empty-note">Henüz yanıt yok.</p>
+                      <p className="empty-note">{t("Henüz yanıt yok.")}</p>
                     )}
                     {attempts.map((a, j) => (
                       <div
@@ -442,9 +457,9 @@ export function KnowledgeMap({
                         <small>
                           {labels[a.phase]} ·{" "}
                           {a.help
-                            ? aids[a.support || ""] || "Yardımlı"
-                            : "Yardımsız"}{" "}
-                          · %{a.confidence}
+                            ? aids[a.support || ""] || t("Yardımlı")
+                            : t("Yardımsız")}{" "}
+                          · {percent(a.confidence)}
                         </small>
                         <p>
                           {a.prompt ??
@@ -453,19 +468,24 @@ export function KnowledgeMap({
                               : questionFor(topic, a.phase))}
                         </p>
                         <div className="evidence-answer">
-                          <strong>{a.answer}</strong>{" "}
-                          <span>
-                            {a.correct === null
-                              ? ""
-                              : a.correct
-                                ? "✓ Doğru"
-                                : "× Yanlış"}
-                          </span>
+                          {a.correct !== null && (
+                            <span
+                              className="pill"
+                              data-tone={a.correct ? "green" : "red"}
+                            >
+                              <Icon
+                                name={a.correct ? "circle-check" : "circle-x"}
+                                size={12}
+                              />
+                              {a.correct ? t("Doğru") : t("Yanlış")}
+                            </span>
+                          )}
+                          <strong>{a.answer}</strong>
                         </div>
                         {a.reason && (
                           <p className="evidence-reason">“{a.reason}”</p>
                         )}
-                        <time>{new Date(a.time).toLocaleString("tr-TR")}</time>
+                        <time>{new Date(a.time).toLocaleString(getUILanguage())}</time>
                       </div>
                     ))}
                   </article>
