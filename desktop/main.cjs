@@ -7,11 +7,27 @@ const store = require("./store.cjs").createStore(
     path.join(app.getPath("documents"), "Learning", "Mac"),
 );
 ipcMain.handle("readiness", async () => {
-  const [providers, Apple] = await Promise.all([
+  const [providers, Apple, Codex, OpenAI, OpenRouter] = await Promise.all([
     require("./readiness.cjs").readiness(),
     require("./apple.cjs").available(),
+    require("./codex.cjs").available(),
+    ...["OpenAI", "OpenRouter"].map((m) =>
+      require("./cloud.cjs")
+        .hasKey(m)
+        .catch(() => false),
+    ),
   ]);
-  return { ...providers, Apple };
+  return { ...providers, Apple, Codex, OpenAI, OpenRouter };
+});
+ipcMain.handle("key", async (_, model, value) => {
+  if (
+    !["OpenAI", "OpenRouter"].includes(model) ||
+    typeof value !== "string" ||
+    value.length > 4096
+  )
+    throw Error("Geçersiz anahtar.");
+  await require("./cloud.cjs").setKey(model, value);
+  return true;
 });
 ipcMain.handle("load", () => store.load());
 let pendingDraft;
@@ -24,6 +40,9 @@ ipcMain.handle("save", (_, s) => {
 });
 ipcMain.handle("generate", (_, model, goal, source) =>
   require("./generate.cjs").generate(model, goal, source),
+);
+ipcMain.handle("similarity", (_, items) =>
+  require("./similarity.cjs").similar(items, 0),
 );
 app.whenReady().then(() => {
   const w = new BrowserWindow({
@@ -60,3 +79,6 @@ app.whenReady().then(() => {
   w.loadFile(path.join(__dirname, "../out/index.html"));
 });
 app.on("window-all-closed", () => app.quit());
+ipcMain.handle("feedback", (_, model, data) =>
+  require("./feedback.cjs").feedback(model, data),
+);

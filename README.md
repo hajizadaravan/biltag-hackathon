@@ -4,7 +4,7 @@ Apple Silicon üçün Electron, Next.js və TypeScript. Learning müvəqqəti ad
 
 ## İşə salma
 
-Hazır tətbiq üçün `open dist/mac-arm64/Learning.app` işlət. Mənbədən başlamaq üçün Node 26 ilə `npm ci`, Electron binary-si quraşdırılmayıbsa `node node_modules/electron/install.js`, sonra `npm run build` və `npm start` işlət. `npm test` məntiqi, `node smoke.cjs` müvəqqəti qovluqda real Electron pəncərəsini yoxlayır.
+Hazır tətbiq üçün `open dist/v1/mac-arm64/Learning.app` işlət. Mənbədən başlamaq üçün Node 26 ilə `npm ci`, Electron binary-si quraşdırılmayıbsa `node node_modules/electron/install.js`, sonra `npm run build` və `npm start` işlət. `npm test` məntiqi, `node smoke.cjs` müvəqqəti qovluqda real Electron pəncərəsini yoxlayır.
 
 ## Demo
 
@@ -12,9 +12,9 @@ Yerel seçimi hazır türk dilində Python dərsidir. İlk suala 0, ikinciyə 8 
 
 ## Məhdudiyyətlər
 
-Şəxsi məlumatlar ~/Documents/Learning/Mac altında açıq JSON formatındadır. Documents buludla sinxronlaşdırıla bilər. Hədəf dəyişəndə cari sual, qaralama, əminlik, əsaslandırma və kömək vəziyyəti saxlanılır. Əvvəlki dərsin adını açıb “Kaldığım yerden devam et” seç. Pəncərəni normal bağlayanda qaralama diskə yazılır. Məcburi bağlanmada son dəyişikliklər itə bilər. Əvvəlki versiyalarda dayanma nöqtəsi saxlanmamış arxivlər yalnız oxunur. Eyni başlıq və eyni sitat olan dərslər birlikdə göstərilir. Semantik uyğunluq yoxlanmır.
+Şəxsi məlumatlar ~/Documents/Learning/Mac altında açıq JSON formatındadır. Documents buludla sinxronlaşdırıla bilər. Hədəf dəyişəndə cari sual, qaralama, əminlik, əsaslandırma və kömək vəziyyəti saxlanılır. Əvvəlki dərsin adını açıb “Kaldığım yerden devam et” seç. Pəncərəni normal bağlayanda qaralama diskə yazılır. Məcburi bağlanmada son dəyişikliklər itə bilər. Əvvəlki versiyalarda dayanma nöqtəsi saxlanmamış arxivlər yalnız oxunur. Eyni başlıq və eyni sitat olan dərslər birlikdə göstərilir. Oxşar anlayışlar üçün Mac-in dil modelindən və ya söz uyğunluğundan istifadə olunur. Təkliflər bilik sübutlarını avtomatik birləşdirmir.
 
-Claude və Ollama üçün yerli quraşdırma tələb olunur. Tətbiq Claude hesabının açıq olub-olmadığını və Ollama-da lokal modelin mövcudluğunu yoxlayır. Hesaba giriş istifadəyə qalan limiti göstərmir. Claude limitə çatanda xidmətin verdiyi yenilənmə saatı göstərilir. Codex bu CLI versiyasında deaktivdir. Model seçimi növbəti dərsin yaradılmasına təsir edir. Cari dərs sabitdir. Cavab açarı ilə dəqiq müqayisə aparılır. Əminlik və əsaslandırma saxlanılır, hələ çətinliyi dəyişmir.
+Claude və Ollama üçün yerli quraşdırma tələb olunur. Tətbiq Claude hesabının açıq olub-olmadığını və Ollama-da lokal modelin mövcudluğunu yoxlayır. Hesaba giriş istifadəyə qalan limiti göstərmir. Claude limitə çatanda xidmətin verdiyi yenilənmə saatı göstərilir. Codex üçün uyğun CLI və aktiv giriş lazımdır. Model seçimi növbəti dərsin yaradılmasına təsir edir. Cari dərs sabitdir. Cavab açarı ilə dəqiq müqayisə aparılır. Aşağı əminlik və ya təxmin bildirilən düzgün cavab da planda təkrar yoxlanır.
 
 ## İkinci hədəf
 
@@ -30,7 +30,7 @@ Python məşqini köməksiz bitirdikdən sonra “+ Yeni hedef” → “Yerel�
 
 Bu Mac-də Apple Intelligence seç, türkcə hədəf və iki ayrı hissəsi olan mətn daxil et. Hədəf 200, mətn 4000 simvolla məhdudlaşır. Model iki sitat seçir. Tətbiq sitatların mətndə olduğunu yoxlayır və üç fərqli sözü çıxararaq suallarla cavab açarlarını qurur. Hər hissədə üç uyğun söz olmalıdır. Uyğunluq, izah və proqnoz sualı modelin mülahizəsidir. “Hatırlandı” statusu sərbəst tətbiq sübutu sayılmır.
 
-Yerli komponenti bu Mac-dəki Swift 6.4.2 və FoundationModels ilə yığmaq üçün paketləmədən əvvəl `npm run build:apple` işlət. Apple Intelligence aktiv olmalıdır. `node apple-smoke.cjs` canlı yerli model sınağıdır. Mətnin emalı cihazda gedir. Adi sessiyalar kimi mətn də Documents altında saxlanır və istifadəçinin bulud sinxronizasiya ayarlarına tabedir.
+Swift və FoundationModels tələb olunur. Apple Intelligence aktiv olmalıdır. `node apple-smoke.cjs` canlı yerli model sınağıdır. Mətnin emalı cihazda gedir. Adi sessiyalar kimi mətn də Documents altında saxlanır və istifadəçinin bulud sinxronizasiya ayarlarına tabedir.
 
 ## Dərslərarası bilik xəritəsi
 
@@ -56,3 +56,14 @@ Tətbiq ilkin şərtləri müəyyənləşdirir. İlkin yoxlama və dərsdə bir 
 Yeni Python, satış və düstur dərslərində məşqi köməklə bitirəndən sonra “Oturum özeti” ekranında həmin mövzunun yanındakı “Yeni soruyla dene” düyməsini seç. Hər mövzu üçün iki əlavə sual var. Səhv cavab verdikdə cari sual qalır. Yeni sualı köməksiz həll etdikdə mövzu bənövşəyi olur. Xəritədə hər cəhd öz sualı ilə saxlanır.
 
 Əlavə sualları olmayan köhnə sessiyalar, Apple yaddaş məşqləri və bulud modelinin yaratdığı dərslər bu seçimi göstərmir.
+
+
+## Mac V1
+
+`npm run build` üç Swift köməkçisini də yığır. `npm run dist` imzasız Apple Silicon paketini və DMG-ni `dist/v1` qovluğuna yazır. `node smoke.cjs "$PWD/dist/v1/mac-arm64/Learning.app/Contents/MacOS/Learning"` paketlənmiş tətbiqi müvəqqəti yaddaşla yoxlayır.
+
+OpenAI API və OpenRouter Free açarları Keychain-də saxlanır. OpenRouter pulsuz modellərlə məhdudlaşır. Buludda dərs yaradanda hədəf və mətn seçilmiş xidmətə gedir. Səhvdən sonra “Gerekçemi incele” ilə ayrıca sorğu göndərilir. Yalnız sual, sitat, cavab və əsaslandırma istifadə edilir. Modelin verdiyi kateqoriya köməyi dəyişir, qiyməti dəyişmir.
+
+Mənbə yazmadan başlamaq üçün Yerel seç. Model rejimində də iki nümunə hədəfin tam adı yazıldıqda boş mənbə sahəsinin altında istifadə olunacaq daxili mətn göstərilir. Başqa hədəflər üçün mətn əlavə et. Proqram sitatın mətndə olduğunu yoxlayır. Modelin verdiyi izah, sual, asılılıq və cavabın düzgünlüyünə zəmanət yoxdur.
+
+Ollama işləyəndə `OLLAMA_MODEL=qwen3:4b node ollama-smoke.cjs` yerli modelə düzbucaqlı haqqında mətn verir. Bu sınaq altı cavabı ayrıca hesablayır, səhvdən sonra əsaslandırmanı, yenidən açmağı, model dəyişməyi, sərbəst məşqi və qrafı yoxlayır. Model və versiyadan asılı olaraq nəticə dəyişə bilər.
