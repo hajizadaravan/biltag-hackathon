@@ -1,13 +1,13 @@
 .atlas-canvas {
-  /* Lecture colors alternate warm and cool; red stays reserved for mistakes. */
-  --cl-0: color-mix(in srgb, var(--st-blue-strong) 88%, var(--st-gray-strong));
-  --cl-1: color-mix(in srgb, var(--st-orange-strong) 85%, var(--st-gray-strong));
-  --cl-2: color-mix(in srgb, var(--st-green-strong) 88%, var(--st-gray-strong));
-  --cl-3: color-mix(in srgb, var(--st-pink-strong) 85%, var(--st-gray-strong));
-  --cl-4: color-mix(in srgb, var(--st-purple-strong) 88%, var(--st-gray-strong));
-  --cl-5: var(--st-yellow-strong);
-  --cl-6: var(--st-gray-strong);
-  --cl-7: var(--st-brown-strong);
+  /* Lecture groups use neutral tints; color on a concept is its learning state. */
+  --cl-0: var(--cluster-0);
+  --cl-1: var(--cluster-1);
+  --cl-2: var(--cluster-2);
+  --cl-3: var(--cluster-3);
+  --cl-4: var(--cluster-4);
+  --cl-5: var(--cluster-5);
+  --cl-6: var(--cluster-6);
+  --cl-7: var(--cluster-7);
   flex: 1;
   position: relative;
   min-height: 0;
@@ -141,18 +141,18 @@
     box-shadow 120ms ease-out;
 }
 .atlas-node .atlas-dot {
-  background: color-mix(in srgb, var(--tone) 70%, var(--bg));
+  background: color-mix(in srgb, var(--tone) 55%, var(--bg));
   box-shadow: 0 0 0 1.5px var(--bg);
 }
-/* Learning state: a ring around the concept, offset from its fill. */
+/* Learning state: the concept takes the state color as fill and ring, at every zoom. */
 .atlas-node[data-status="active"] {
   --ring: var(--st-blue-strong);
 }
 .atlas-node[data-status="mastered"] {
-  --ring: var(--st-green-strong);
+  --ring: var(--st-purple-strong);
 }
 .atlas-node[data-status="assisted"] {
-  --ring: var(--st-purple-strong);
+  --ring: var(--st-green-strong);
 }
 .atlas-node[data-status="review"] {
   --ring: var(--st-yellow-strong);
@@ -161,19 +161,22 @@
   --ring: var(--st-red-strong);
 }
 .atlas-node:not([data-status="untested"]) .atlas-dot {
+  background: var(--ring);
   box-shadow:
-    0 0 0 2px var(--bg),
-    0 0 0 3.5px var(--ring);
+    0 0 0 1.5px var(--bg),
+    0 0 0 3px var(--ring);
 }
 .atlas-node[aria-pressed="true"] .atlas-dot {
-  background: var(--tone);
   box-shadow:
     0 0 0 2px var(--bg),
     0 0 0 4px var(--accent);
 }
+.atlas-node[data-status="untested"][aria-pressed="true"] .atlas-dot,
+.atlas-node[data-status="untested"]:is(:hover, :focus-visible) .atlas-dot {
+  background: var(--tone);
+}
 .atlas-node:is(:hover, :focus-visible) .atlas-dot {
   transform: scale(1.3);
-  background: var(--tone);
 }
 .atlas-hub:is(:hover, :focus-visible) .atlas-dot {
   transform: scale(1.12);
@@ -294,10 +297,6 @@
 .atlas-tools .toolbar-float > button:not(.icon-button) > .icon {
   color: var(--muted);
 }
-.atlas-tools output {
-  min-width: 44px;
-  text-align: center;
-}
 .atlas-mini {
   position: absolute;
   right: 16px;
@@ -326,5 +325,25 @@
   }
   .atlas-tools :is([data-tool="collapse"], [data-tool="focus"]) .icon {
     display: none;
+  }
+}
+
+/* State key, pinned to the top left of the canvas. */
+.atlas-legend {
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  z-index: 4;
+  max-width: calc(100% - 32px);
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  pointer-events: none;
+}
+@container (max-width: 560px) {
+  .atlas-legend {
+    left: 8px;
+    max-width: calc(100% - 16px);
   }
 }

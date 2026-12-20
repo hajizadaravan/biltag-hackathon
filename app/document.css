@@ -218,22 +218,7 @@
   border-radius: var(--radius-md);
 }
 .document-confidence {
-  display: flex;
-  align-items: center;
-  gap: 12px;
   margin-top: 16px;
-}
-.document-confidence label {
-  color: var(--muted);
-  font: 400 14px/20px var(--sans);
-}
-.document-confidence .range {
-  flex: 0 1 240px;
-}
-.document-confidence output {
-  min-width: 4ch;
-  color: var(--text);
-  font: 500 14px/20px var(--sans);
 }
 .document-controls {
   display: flex;

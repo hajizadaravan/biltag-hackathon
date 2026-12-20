@@ -222,6 +222,8 @@ export function Icon({
 }) {
   const Glyph = icons[name];
   const cls = className ? "icon " + className : "icon";
+  // Icons never go below 16 px.
+  size = Math.max(16, size);
   if (!Glyph)
     return (
       <svg className={cls} width={size} height={size} aria-hidden="true" />
@@ -255,7 +257,7 @@ export function LessonPath({ phase }: { phase: string }) {
           className={index < current ? "passed" : ""}
         >
           <span>
-            {index < current ? <Icon name="check" size={12} /> : index + 1}
+            {index < current ? <Icon name="check" /> : index + 1}
           </span>
           {name}
         </li>

@@ -275,10 +275,13 @@ button.switch.pref-row:focus-visible {
 }
 
 /* Theme file */
+.theme-file {
+  margin-top: 12px;
+}
 .theme-json {
   width: 100%;
   max-height: 200px;
-  margin-top: 16px;
+  margin-top: 8px;
   font: 400 13px/20px var(--mono);
 }
 .pref-buttons {
@@ -313,7 +316,7 @@ button.switch.pref-row:focus-visible {
   color: var(--muted);
 }
 .pref-note[role="alert"] {
-  color: var(--st-red-strong);
+  color: var(--st-red-text);
 }
 
 /* Reading */
@@ -488,7 +491,7 @@ button.switch.pref-row:focus-visible {
 }
 .pref-footer > p[role="alert"] {
   flex-basis: 100%;
-  color: var(--st-red-strong);
+  color: var(--st-red-text);
 }
 .pref-footer .pref-buttons {
   margin: 0 0 0 auto;

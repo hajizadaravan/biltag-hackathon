@@ -308,10 +308,15 @@ dialog.atlas[open],
   white-space: normal;
   text-align: left;
 }
-.atlas-actions {
+/* Actions stay in view at the foot of the peek while the body scrolls. */
+.atlas-actions.peek-footer {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  padding: 12px 32px;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
 }
 
 /* Topic tree: an outline with indent guides. */
@@ -330,6 +335,9 @@ dialog.atlas[open],
   min-height: 28px;
   margin: 0 0 8px -8px;
   padding: 0 8px;
+}
+.atlas-outline > .atlas-tree-legend {
+  margin: 0 0 12px;
 }
 .atlas-outline ul ul {
   margin-left: 11px;
@@ -384,14 +392,17 @@ dialog.atlas[open],
 .atlas-row small,
 .atlas-branch small {
   flex: none;
-  color: var(--faint);
+  color: var(--muted);
   font: 400 12px/16px var(--sans);
   font-variant-numeric: tabular-nums;
 }
 
 /* Seven-day plan as a table view. */
+.atlas-days {
+  container-type: inline-size;
+}
 .atlas-days .table {
-  min-width: 860px;
+  min-width: 760px;
 }
 .atlas-days .table td {
   vertical-align: top;
@@ -423,8 +434,14 @@ dialog.atlas[open],
   max-width: 180px;
   font-variant-numeric: tabular-nums;
 }
-.atlas-days .num {
+.atlas-days td.num {
   white-space: normal;
+}
+/* Counts and status never break inside a number. */
+.atlas-day-progress .num,
+.atlas-day-toggle {
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 .atlas-day-toggle {
   min-height: 26px;
@@ -459,6 +476,25 @@ dialog.atlas[open],
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 0 12px;
+}
+/* Narrow windows: drop the page column first, then the lecture list, so the
+   table fits without sideways scrolling. */
+@container (max-width: 900px) {
+  .atlas-days .table {
+    min-width: 0;
+  }
+  .atlas-days .table tr:not(.atlas-day-concepts) > :is(th, td):nth-child(3) {
+    display: none;
+  }
+  .atlas-day-name {
+    min-width: 180px;
+    width: auto;
+  }
+}
+@container (max-width: 640px) {
+  .atlas-days .table tr:not(.atlas-day-concepts) > :is(th, td):nth-child(2) {
+    display: none;
+  }
 }
 
 @media (max-width: 1060px) {
@@ -509,6 +545,9 @@ dialog.atlas[open],
   }
   .atlas-detail .peek-body {
     padding: 4px 18px 18px;
+  }
+  .atlas-actions.peek-footer {
+    padding: 10px 18px;
   }
   .atlas-outline ul ul {
     margin-left: 9px;
