@@ -2,6 +2,7 @@ import { displayGoal, t, searchKey } from "./ui-i18n";
 import { useState } from "react";
 import { labels, type Course, type Session, type Topic } from "./model";
 import { Icon } from "./workspace";
+import { ZMark } from "./Wordmark";
 
 type Group = "Devam eden" | "Tamamlanan" | "Eski kayıtlar";
 const order: Group[] = ["Devam eden", "Tamamlanan", "Eski kayıtlar"];
@@ -76,8 +77,8 @@ export function Sidebar({
       <div className="sidebar-top" />
       <div className="sidebar-head">
         <span className="workspace">
-          <span className="workspace-mark" aria-hidden="true">
-            Z
+          <span className="workspace-mark">
+            <ZMark />
           </span>
           Zehin
         </span>

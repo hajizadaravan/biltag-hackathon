@@ -1415,8 +1415,18 @@ main.view {
   height: 22px;
   border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--text) 8%, var(--card));
-  color: var(--text);
-  font: 600 14px/1 var(--sans);
+  color: var(--title);
+}
+.workspace-mark svg {
+  width: 16px;
+  height: auto;
+}
+/* At this size the icon's own line is a hairline; a thin outline brings it to icon weight. */
+.workspace-mark path {
+  stroke: currentColor;
+  stroke-width: 0.75px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
 }
 .sidebar-collapse {
   opacity: 0;
@@ -1743,6 +1753,15 @@ main.view {
   flex-direction: column;
   gap: 8px;
   margin-bottom: 32px;
+}
+/* The handwritten wordmark sits where a page icon would, on the title's left edge. */
+.home-mark {
+  align-self: flex-start;
+  width: auto;
+  height: 48px;
+  max-width: 100%;
+  margin-bottom: 8px;
+  color: var(--title);
 }
 .home-lead {
   color: var(--muted);
