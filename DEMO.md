@@ -4,9 +4,12 @@
 
 ## Başlamazdan əvvəl
 
-Mac-də [Demo.command](Demo.command) faylını aç. Hər açılışda dərslər üçün ayrıca müvəqqəti qovluq yaranır. Qovluğun yolu Terminalda görünür. Demo faylını yenidən açmaq təmiz sessiya başladır. Mac-dəki əvvəlki Learning dərsləri dəyişmir. Model hesabları və Keychain ortaq qalır. Səhnədə **Yerel** seçimini saxla.
+Əvvəlcə `npm run demo:build` işlət. Demo faylları yalnız `dist/demo-v1/mac-arm64/Zehin.app` tətbiqini açır, Terminalda tətbiqin yolu və qurulma vaxtı görünür.
 
-Mənbə kodundan qurursansa, əvvəlcə `npm run demo:build` işlət. Demo faylı tətbiqi `dist/demo-v1/mac-arm64/Zehin.app` yolundan açır.
+- [Demo.command](Demo.command) təmiz sessiya açır.
+- [Demo-Seeded.command](Demo-Seeded.command) (və ya `Demo.command --seeded`) tətbiqi açmazdan əvvəl Python dərsini tətbiqin özündə sonadək keçir və satış dərsinə başlayır. Mənbə açılıb verilən cavab köməkli (yaşıl), köməksiz cavab bənövşəyi qeyd olunur. Sol paneldə **Açık** və **Tamamlanan** dolu görünür. Canlı uyğunlaşan dərs üçün təmiz sessiyanı işlət.
+
+İnterfeys türkcə, tədris dili **Otomatik** açılır. Hər açılışda ayrıca müvəqqəti qovluq yaranır, yolu Terminalda görünür. Mac-dəki adi Zehin dərsləri və dil seçimi dəyişmir. Model hesabları və Keychain ortaq qalır. Səhnədə **Yerel** seçimini saxla.
 
 ## Uyğunlaşan Python dərsi
 
@@ -37,6 +40,6 @@ Proqnoza `son`, tətbiq sualına `12` yaz. Başqa nümunə göstərilir, sual ey
 
 ### 4. Bilik başqa sahəyə keçirmi?
 
-**+ Yeni hedef** → **Satış verilerini okumak** → **Derse başla →** seç. Tətbiq əvvəlki dərsi xatırladır. Yeni sualda `[35, 20, 44][1]` üçün `20`, satış fərqinə qəsdən `0` yaz. Plan yalnız satış fərqinə qayıdır. Başlıqdakı birinci mövzu nöqtəsinə (**Değeri bulma**) bas. Hər iki dərsin cəhdlərini və **Kaynağın tamamı** bölməsində sitatı göstər.
+Sol paneldə **Yeni hedef** (və ya üst sətirdəki **+**) → **Satış verilerini okumak** → **Derse başla →** seç. Tətbiq əvvəlki dərsi xatırladır. Yeni sualda `[35, 20, 44][1]` üçün `20`, satış fərqinə qəsdən `0` yaz. Plan yalnız satış fərqinə qayıdır. Başlıqdakı birinci mövzu nöqtəsinə (**Değeri bulma**) bas. Hər iki dərsin cəhdlərini və **Kaynağın tamamı** bölməsində sitatı göstər. 13 düymlük ekranda üçüncü düyün görünmürsə, **Sığdır** bas.
 
 **Təqdimatda dəqiq ifadə et** — bu iki dərs əvvəlcədən hazırlanıb və oflayn işləyir. Canlı modelin sənəddən dərs yaratması ayrıca funksiyadır.
