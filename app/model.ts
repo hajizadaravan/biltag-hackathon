@@ -192,12 +192,12 @@ export const labels: Record<string, string> = {
   get done() { return t("Oturum özeti"); },
 };
 export const states: Record<string, string> = {
-  get gray() { return t("Bekliyor"); },
+  get gray() { return t("Kontrol edilmedi"); },
   get recalled() { return t("Hatırlandı"); },
   get blue() { return t("Öğreniliyor"); },
   get yellow() { return t("Tekrar gerekli"); },
   get green() { return t("Uygulandı"); },
-  get purple() { return t("Bağımsız çözüldü"); },
+  get purple() { return t("Bağımsız"); },
 };
 
 export function sortedCourses(session: Session): Course[] {

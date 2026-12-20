@@ -20,8 +20,8 @@ export const statusInfo = {
   review: { dot: "yellow", get label() { return t("Tekrar gerekli"); }, mark: "!" },
   check: { dot: "yellow", get label() { return t("Kontrol bekliyor"); }, mark: "?" },
   applied: { dot: "green", get label() { return t("Uygulandı"); }, mark: "✓" },
-  helped: { dot: "green", get label() { return t("Yardımla çözüldü"); }, mark: "✓" },
-  independent: { dot: "purple", get label() { return t("Bağımsız çözüldü"); }, mark: "★" },
+  helped: { dot: "green", get label() { return t("Yardımla"); }, mark: "✓" },
+  independent: { dot: "purple", get label() { return t("Bağımsız"); }, mark: "★" },
   recalled: { dot: "recalled", get label() { return t("Hatırlandı"); }, mark: "↺" },
 };
 // Shown in the map header. Applied and helped share a colour, so one entry.
