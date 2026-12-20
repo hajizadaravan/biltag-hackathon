@@ -60,13 +60,17 @@ function trackTitles(onProgress, language) {
   };
 }
 
-async function readOllamaStream(body, maxOutput, onProgress, language) {
+async function readOllamaStream(
+  body,
+  maxOutput,
+  { onProgress, language, onChunk } = {},
+) {
   const invalid = () =>
     new Error("Ollama did not return a complete local response");
   if (!body) throw invalid();
 
   const decoder = new TextDecoder("utf-8", { fatal: true });
-  const updateTitles = trackTitles(onProgress, language);
+  const updateTitles = onProgress && trackTitles(onProgress, language);
   let wireBytes = 0;
   let outputBytes = 0;
   let pending = "";
@@ -100,10 +104,11 @@ async function readOllamaStream(body, maxOutput, onProgress, language) {
     if (outputBytes > maxOutput) throw invalid();
     output += result.response;
     done = result.done;
-    updateTitles(output);
+    updateTitles?.(output);
   }
 
   for await (const chunk of body) {
+    if (chunk.byteLength) onChunk?.();
     wireBytes += chunk.byteLength;
     if (wireBytes > maxWireBytes) throw invalid();
     try {

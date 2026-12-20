@@ -1,6 +1,5 @@
 "use strict";
 const { withLanguage, assertLanguage } = require("./ai-language.cjs");
-const { chunks } = require("./chunks.cjs");
 const { key } = require("./concepts.cjs");
 const { createHash } = require("node:crypto");
 const string = { type: "string" },
@@ -14,10 +13,11 @@ const schema = (properties) => ({
     properties,
   },
 });
+const titleFormat = { type: "string", maxLength: 160 };
 const conceptFormat = (ids) =>
   schema({
-    title: string,
-    learningTitle: string,
+    title: titleFormat,
+    learningTitle: titleFormat,
     evidenceId: { type: "string", enum: ids },
     description: string,
     learningObjectives: { ...strings, minItems: 1 },
@@ -44,6 +44,12 @@ Each object must have {title,learningTitle,evidenceId,description,learningObject
 title is the exact short term copied from the cited passage, unchanged. learningTitle is its natural label in the learning language. Keep identifiers, formulas, names and acronyms unchanged. evidenceId must be a sentence ID from source (e.g. "s1").
 Base the explanation in description only on the cited evidence, explaining in the learning language even when the source language differs.
 learningObjectives lists measurable objectives. misconceptions lists supported confusions, or [].`;
+const localExtractPrompt =
+  extractPrompt +
+  `
+Keep output concise. Group sentences by teachable concept. Skip fragments that support no objective.
+Use a short term for each title, one brief sentence per description and objective, and [] for unsupported misconceptions.
+Return [] if the batch contains only references, links or image credits.`;
 const edgePrompt =
   instructions +
   `Identify learning relationships across and within lectures. Return {from,to,type,reason} per edge.
@@ -60,6 +66,28 @@ function parse(output) {
   throw Error("Geçersiz belge analizi yanıtı.");
 }
 
+function* evidenceBatches(sentences, model) {
+  const limit = model === "Ollama" ? 2200 : 4000;
+  // Slides can pack dozens of short formulas into a single prompt.
+  const maxSentences = model === "Ollama" ? 16 : Infinity;
+  let batch = [];
+  let size = 0;
+  for (const sentence of sentences) {
+    if (!/[\p{L}\p{N}]/u.test(sentence.text)) continue;
+    if (
+      batch.length === maxSentences ||
+      (batch.length && size + sentence.text.length > limit)
+    ) {
+      yield batch;
+      batch = [];
+      size = 0;
+    }
+    batch.push(sentence);
+    size += sentence.text.length + 1;
+  }
+  if (batch.length) yield batch;
+}
+
 async function extract({
   doc,
   lecture,
@@ -67,39 +95,24 @@ async function extract({
   goal,
   stage,
   language,
-  complete = require("./generate.cjs").complete,
+  complete = require("./generate.cjs").completeDocument,
   progress,
 }) {
   const found = [];
   const sections = doc.sections.filter((s) => s.lectureId === lecture.id);
   let index = 0;
   for (const section of sections) {
-    let offset = section.start;
-    for (const source of chunks(
-      doc.source.slice(section.start, section.end),
-      model === "Ollama" ? 2200 : 4000,
-    )) {
-      const start = offset;
-      offset += source.length;
-      if (!source.trim()) continue;
+    for (const batch of evidenceBatches(section.sentences, model)) {
       progress("2/5 · " + lecture.title + " · " + ++index);
       const candidates = await stage(
-        "02-" + lecture.id + "-part-" + index,
+        "02-" + lecture.id + "-sentences-" + index,
         async () => {
           const evidence = {};
-          let count = 0;
-          for (const sentence of section.sentences) {
-            const left = Math.max(start, sentence.offset);
-            const right = Math.min(
+          for (const [i, { offset, text }] of batch.entries())
+            evidence["s" + (i + 1)] = doc.source.slice(
               offset,
-              sentence.offset + sentence.text.length,
+              offset + text.length,
             );
-            if (left >= right) continue;
-            const text = doc.source.slice(left, right).trim();
-            if (text && /\p{L}|\p{N}/u.test(text))
-              evidence["s" + ++count] = text;
-          }
-          if (!count) return [];
           const ids = Object.keys(evidence);
           const input = JSON.stringify({
             goal,
@@ -109,7 +122,10 @@ async function extract({
           });
           const output = await complete(
             model,
-            withLanguage(extractPrompt, language),
+            withLanguage(
+              model === "Ollama" ? localExtractPrompt : extractPrompt,
+              language,
+            ),
             input,
             conceptFormat(ids),
             language,
@@ -123,24 +139,22 @@ async function extract({
               learningObjectives,
               misconceptions,
             } = item ?? {};
-            const sourceQuote = ids.includes(evidenceId)
-              ? evidence[evidenceId]
-              : null;
+            const sentenceIndex = ids.indexOf(evidenceId);
+            const sourceQuote = sentenceIndex < 0 ? null : evidence[evidenceId];
             if (
               ![title, description, sourceQuote].every(valid) ||
-              title.length > 160 ||
+              title.length > titleFormat.maxLength ||
               description.length > 2000 ||
               ![learningObjectives, misconceptions].every(
                 (list) => Array.isArray(list) && list.every(valid),
               ) ||
-              !learningObjectives.length ||
-              !source.includes(sourceQuote) ||
-              !/\p{L}|\p{N}/u.test(sourceQuote)
+              !learningObjectives.length
             )
               throw Error("Kavram veya alıntı kaynakla doğrulanamadı.");
             if (
               learningTitle !== undefined &&
-              (!valid(learningTitle) || learningTitle.length > 160)
+              (!valid(learningTitle) ||
+                learningTitle.length > titleFormat.maxLength)
             )
               throw Error("Invalid lesson title");
             assertLanguage(
@@ -150,14 +164,7 @@ async function extract({
               misconceptions,
               learningTitle === title ? undefined : learningTitle,
             );
-            const quote = sourceQuote.trim();
-            const position = start + source.indexOf(quote);
-            const sourcePages = doc.pageStarts.flatMap((p, i) =>
-              p < position + quote.length &&
-              (doc.pageStarts[i + 1] ?? Infinity) > position
-                ? [i + 1]
-                : [],
-            );
+            const { offset, sourcePages } = batch[sentenceIndex];
             return {
               ...(language && {
                 aiLanguage: language,
@@ -165,11 +172,11 @@ async function extract({
               }),
               title: title.trim(),
               description,
-              sourceQuote: quote,
+              sourceQuote,
               learningObjectives,
               misconceptions,
               sourcePages,
-              offset: position,
+              offset,
               parentId: section.id,
               score: 90,
             };
@@ -190,7 +197,7 @@ async function connect({
   goal,
   stage,
   language,
-  complete = require("./generate.cjs").complete,
+  complete = require("./generate.cjs").completeDocument,
   progress,
 }) {
   const { nodes, edges } = graph;
@@ -310,7 +317,7 @@ async function connect({
 async function translateDocument(
   session,
   language,
-  complete = require("./generate.cjs").complete,
+  complete = require("./generate.cjs").completeDocument,
 ) {
   require("./ai-language.cjs").languageName(language);
   const {
