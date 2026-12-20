@@ -116,17 +116,68 @@ test("an interrupted model run resumes only completed work, validates output and
   assert.deepEqual(await run(),graph);
 });
 
-test("untrusted model attempts cannot poison checkpoints or invent cyclic and unknown IDs",async t=>{
+test("invalid connections and prerequisite cycles are skipped without losing valid edges",async t=>{
   const root=await temporary(t);
-  const run=mock=>analyzeText(sample,goal,root,()=>{},"Ollama",mock);
-  await assert.rejects(run(()=>JSON.stringify([{title:"X",sourceQuote:"fictitious",description:"X",learningObjectives:["X"],misconceptions:[]}])),/doğrulanamadı/);
-  await assert.rejects(run((m,p,json)=>JSON.parse(json).targets?'[{"from":"x","to":"y","type":"requires","reason":"x"}]':'[]'),/bağlantısı/);
-  await assert.rejects(run((m,p,json)=>{
-    const {targets}=JSON.parse(json);if(!targets)return "[]";
-    return JSON.stringify([{from:targets[2].id,to:targets[0].id,type:"requires",reason:"cycle"}]);
-  }),/döngüsel/);
-  const graph=await run(()=>"[]");
-  assert.equal(graph.nodes.length,4);
+  const run=mock=>analyzeText(sample,goal,root,()=>{},"Ollama",mock,"en");
+  const graph=await run((m,p,json)=>{
+    const {targets}=JSON.parse(json);
+    if(!targets)return "[]";
+    const [hue,tone,imaging,lens]=targets.map(n=>n.id);
+    const edge={from:imaging,to:lens,type:"requires",reason:"Use the imaging setup."};
+    return JSON.stringify([
+      null,{...edge,from:"unknown"},{...edge,to:imaging},{...edge,type:"contains"},
+      {...edge,to:tone,reason:" "},{...edge,to:tone,reason:"Bu dərs Azərbaycan dilindədir."},
+      {...edge,to:hue},edge,edge,{...edge,from:lens,to:hue},
+      {...edge,from:lens,to:tone,type:"relatedTo"},
+      {...edge,from:lens,to:tone},
+    ]);
+  });
+  const [hue,tone,imaging,lens]=graph.nodes;
+  assert.deepEqual(validateDocument(graph),[hue.id,imaging.id,lens.id,tone.id]);
+  assert.deepEqual(lens.relatedTo,[tone.id]);
+  assert.deepEqual(tone.requires,[lens.id]);
+  assert.deepEqual(graph.edges.filter(e=>e.aiLanguage).map(e=>e.type),["requires","relatedTo","requires"]);
+  const folder=path.join(root,"analysis",(await fs.readdir(path.join(root,"analysis")))[0]);
+  await fs.unlink(path.join(folder,"03-connections.json"));
+  assert.deepEqual(await run(()=>assert.fail("expected cached batches")),graph);
+});
+
+test("connections respect batch focus and prerequisites from earlier batches",async()=>{
+  const raw=Array.from({length:12},(_,i)=>"Term"+i+" is "+"x".repeat(300)+".").join(" ");
+  let first,second;
+  const graph=await analyzeText(raw,goal,null,()=>{},"Ollama",(m,p,json)=>{
+    const {targets,context}=JSON.parse(json);
+    if(!targets)return "[]";
+    if(!first){
+      first=targets[0].id;
+      second=context[0].id;
+      return JSON.stringify([
+        {from:second,to:context[1].id,type:"applies",reason:"Outside focus"},
+        {from:first,to:second,type:"requires",reason:"First step"},
+      ]);
+    }
+    if(!targets.some(n=>n.id===second))return "[]";
+    return JSON.stringify([
+      {from:second,to:first,type:"requires",reason:"Reverse"},
+      {from:second,to:first,type:"applies",reason:"Application"},
+    ]);
+  });
+  const order=validateDocument(graph);
+  assert.ok(order.indexOf(first)<order.indexOf(second));
+  assert.deepEqual(graph.edges.filter(e=>e.type!=="contains").map(e=>e.reason),["First step","Application"]);
+});
+
+test("extraction discards invalid items and keeps grounded concepts",async()=>{
+  const raw="Hue is the measured color.";
+  const valid={title:"Hue",description:"A color property.",evidenceId:"s1",learningObjectives:["Identify hue."],misconceptions:[]};
+  const graph=await analyzeText(raw,goal,null,()=>{},"Ollama",(m,p,json)=>{
+    if(JSON.parse(json).targets)return "[]";
+    return JSON.stringify([null,{...valid,title:"Fake",evidenceId:"s2"},valid,
+      {...valid,title:"Other",learningTitle:" "},{...valid,title:"Empty",learningObjectives:[]}]);
+  });
+  assert.deepEqual(graph.nodes.map(n=>n.title),["Hue"]);
+  assert.equal(graph.nodes[0].description,valid.description);
+  assert.equal(graph.nodes[0].sourceQuote,raw);
 });
 test("optional PDF integration verifies whole-document coverage and grounding", {skip:!process.env.LEARNING_TEST_PDF},async t=>{
   const root=await temporary(t);

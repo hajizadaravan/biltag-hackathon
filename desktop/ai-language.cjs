@@ -26,8 +26,8 @@ ${policy}`;
 
 // Analyze generated prose only, never evidence, identifiers, code or answer keys.
 // Check individual sentences so a long correct passage cannot mask a language switch.
-function assertLanguage(language, ...values) {
-  if (language === undefined) return;
+function matchesLanguage(language, ...values) {
+  if (language === undefined) return true;
   languageName(language);
   const { detectLanguage } = require("./language.cjs");
   for (const value of values.flat()) {
@@ -48,9 +48,15 @@ function assertLanguage(language, ...values) {
         !detected.uncertain &&
         detected.language !== language
       )
-        throw Error("Model response language mismatch");
+        return false;
     }
   }
+  return true;
+}
+
+function assertLanguage(language, ...values) {
+  if (!matchesLanguage(language, ...values))
+    throw Error("Model response language mismatch");
 }
 
 // Source terms may serve as titles. Apple's cloze questions and example
@@ -91,6 +97,7 @@ function checkedTranslation(language, original, item) {
 
 module.exports = {
   languageName,
+  matchesLanguage,
   withLanguage,
   assertLanguage,
   assertLessonLanguage,

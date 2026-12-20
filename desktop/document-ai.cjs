@@ -1,5 +1,5 @@
 "use strict";
-const { withLanguage, assertLanguage } = require("./ai-language.cjs");
+const { withLanguage, matchesLanguage } = require("./ai-language.cjs");
 const { key } = require("./concepts.cjs");
 const { createHash } = require("node:crypto");
 const string = { type: "string" },
@@ -130,7 +130,7 @@ async function extract({
             conceptFormat(ids),
             language,
           );
-          return parse(output).map((item) => {
+          return parse(output).flatMap((item) => {
             const {
               title,
               learningTitle,
@@ -148,22 +148,19 @@ async function extract({
               ![learningObjectives, misconceptions].every(
                 (list) => Array.isArray(list) && list.every(valid),
               ) ||
-              !learningObjectives.length
+              !learningObjectives.length ||
+              (learningTitle !== undefined &&
+                (!valid(learningTitle) ||
+                  learningTitle.length > titleFormat.maxLength)) ||
+              !matchesLanguage(
+                language,
+                description,
+                learningObjectives,
+                misconceptions,
+                learningTitle === title ? undefined : learningTitle,
+              )
             )
-              throw Error("Kavram veya alıntı kaynakla doğrulanamadı.");
-            if (
-              learningTitle !== undefined &&
-              (!valid(learningTitle) ||
-                learningTitle.length > titleFormat.maxLength)
-            )
-              throw Error("Invalid lesson title");
-            assertLanguage(
-              language,
-              description,
-              learningObjectives,
-              misconceptions,
-              learningTitle === title ? undefined : learningTitle,
-            );
+              return [];
             const { offset, sourcePages } = batch[sentenceIndex];
             return {
               ...(language && {
@@ -187,6 +184,15 @@ async function extract({
     }
   }
   return found;
+}
+
+function wouldCycle(byId, from, to) {
+  const seen = new Set([from]);
+  for (const id of seen) {
+    if (id === to) return true;
+    for (const parent of byId.get(id).requires) seen.add(parent);
+  }
+  return false;
 }
 
 // Use bounded batches of target cards and the most relevant titles from
@@ -270,8 +276,6 @@ async function connect({
         ),
       );
       const results = [];
-      // Test proposed edges against all accepted prerequisites before checkpointing.
-      const requires = new Map(nodes.map((n) => [n.id, [...n.requires]]));
       for (const edge of raw) {
         const { from, to, type, reason } = edge ?? {};
         if (
@@ -280,18 +284,10 @@ async function connect({
           from === to ||
           (!focus.has(from) && !focus.has(to)) ||
           !edgeTypes.includes(type) ||
-          !valid(reason)
+          !valid(reason) ||
+          !matchesLanguage(language, reason)
         )
-          throw Error("Geçersiz kavram bağlantısı.");
-        if (type === "requires") {
-          const seen = new Set([from]);
-          for (const id of seen) {
-            if (id === to) throw Error("Model döngüsel ön koşul üretti.");
-            for (const parent of requires.get(id)) seen.add(parent);
-          }
-          requires.get(to).push(from);
-        }
-        assertLanguage(language, reason);
+          continue;
         results.push({
           from,
           to,
@@ -307,6 +303,8 @@ async function connect({
       const node = byId.get(type === "requires" ? to : from);
       const ref = type === "requires" ? from : to;
       if (node[type].includes(ref)) continue;
+      // Check even resumed batches against the current prerequisites.
+      if (type === "requires" && wouldCycle(byId, from, to)) continue;
       node[type].push(ref);
       edges.push(edge);
     }
