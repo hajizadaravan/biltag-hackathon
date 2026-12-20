@@ -1,3 +1,4 @@
+import { t, searchKey } from "./ui-i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "./workspace";
 
@@ -10,8 +11,6 @@ export type Command = {
   run: () => void;
 };
 
-const fold = (text: string) => text.toLocaleLowerCase("tr").trim();
-
 export function Commands({
   items,
   close,
@@ -23,9 +22,9 @@ export function Commands({
   const list = useId();
   const [query, search] = useState("");
   const [index, highlight] = useState(0);
-  const words = fold(query).split(/\s+/u).filter(Boolean);
+  const words = searchKey(query).split(/\s+/u).filter(Boolean);
   const results = items.filter((item) => {
-    const text = fold(item.group + " " + item.name + " " + (item.detail ?? ""));
+    const text = searchKey(item.group + " " + item.name + " " + (item.detail ?? ""));
     return words.every((word) => text.includes(word));
   });
   const active = Math.min(index, Math.max(0, results.length - 1));
@@ -56,7 +55,7 @@ export function Commands({
     <dialog
       ref={dialog}
       className="commands"
-      aria-label="Hızlı erişim"
+      aria-label={t("Hızlı erişim")}
       onCancel={(e) => {
         e.preventDefault();
         close();
@@ -66,11 +65,11 @@ export function Commands({
       }}
     >
       <div className="commands-field">
-        <Icon name="search" />
+        <Icon name="search" size={18} />
         <input
           role="combobox"
-          aria-label="Komut veya ders ara"
-          placeholder="Komut veya ders ara…"
+          aria-label={t("Komut veya ders ara")}
+          placeholder={t("Komut veya ders ara…")}
           aria-expanded="true"
           aria-autocomplete="list"
           aria-controls={list}
@@ -104,7 +103,7 @@ export function Commands({
         />
         <kbd>esc</kbd>
       </div>
-      <ul id={list} role="listbox" aria-label="Sonuçlar">
+      <ul id={list} role="listbox" aria-label={t("Sonuçlar")}>
         {results.map((item, i) => (
           <li
             key={item.group + item.name + i}
@@ -130,17 +129,20 @@ export function Commands({
           </li>
         ))}
       </ul>
-      {!results.length && <p className="commands-empty">Eşleşme bulunamadı.</p>}
+      {!results.length && <p className="commands-empty">{t("Eşleşme bulunamadı.")}</p>}
       <footer>
         <span>
           <kbd>↑</kbd>
-          <kbd>↓</kbd> seç
+          <kbd>↓</kbd> {t("seç")}
         </span>
         <span>
-          <kbd>↵</kbd> aç
+          <kbd aria-label={t("Enter")}>
+            <Icon name="corner-down-left" />
+          </kbd>{" "}
+          {t("aç")}
         </span>
         <span>
-          <kbd>esc</kbd> kapat
+          <kbd>esc</kbd> {t("kapat")}
         </span>
       </footer>
     </dialog>

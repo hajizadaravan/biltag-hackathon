@@ -2,6 +2,7 @@ const { _electron } = require("playwright"),
   fs = require("node:fs"),
   assert = require("node:assert/strict");
 const root = fs.mkdtempSync("/tmp/learning-smoke-");
+fs.writeFileSync(root + "/languages.json", JSON.stringify({interfaceLanguage:"tr",defaultLearningLanguage:"auto"}));
 const env = { ...process.env, LEARNING_ROOT: root };
 delete env.ELECTRON_RUN_AS_NODE;
 let app, p;
@@ -31,7 +32,7 @@ async function answer(t) {
 (async () => {
   await launch();
   await p.setViewportSize({ width: 760, height: 600 });
-  const start = p.getByText("Derse başla →");
+  const start = p.getByText("Derse başla");
   await start.waitFor();
   const box = await start.boundingBox();
   assert.ok(box.y + box.height <= 600, JSON.stringify(box));
@@ -42,6 +43,7 @@ async function answer(t) {
   await dialog.getByRole("button", { name: /OpenAI API/ }).click();
   assert.equal(await dialog.locator("input").inputValue(), "");
   await p.keyboard.press("Escape");
+  await p.getByLabel("Örnek hedef").selectOption("2");
   await start.click();
   for (const x of ["0", "8", "son", "12"]) await answer(x);
   const field = p.getByLabel("Yanıt", { exact: true });
@@ -64,7 +66,7 @@ async function answer(t) {
   await p.locator("form h2", { hasText: /12, 24, 36, 48/ }).waitFor();
   assert.equal(await field.inputValue(), "3");
   await answer("36");
-  await click("Yeni sorularla çalış →");
+  await click("Yeni sorularla çalış");
   await click("Kaynağı aç · Yardımlı çözüm");
   await p.locator("form details[open]").waitFor();
   await answer("0");
@@ -74,7 +76,7 @@ async function answer(t) {
     state.nodes.map((n) => n.status),
     ["green", "purple"],
   );
-  await click("+ Yeni hedef");
+  await p.getByRole("button", { name: "Yeni hedef", exact: true }).first().click();
   await p.getByLabel("Örnek hedef").selectOption("1");
   await start.click();
   await p.getByText(/bağımsız çözdün/).waitFor();
@@ -97,12 +99,12 @@ async function answer(t) {
     await p.locator("mark").first().innerText(),
     state.nodes[1].quote,
   );
-  await click("← Oturuma dön");
+  await click("Oturuma dön");
   await answer("57");
   await click("Farkı vurgula");
   await p.getByText("86 − 35 = 51", { exact: true }).waitFor();
   await answer("28");
-  await p.getByText("Yeni sorularla çalış →").waitFor();
+  await p.getByText("Yeni sorularla çalış").waitFor();
   assert.equal(await p.locator(".example-lab").count(), 0);
   console.log("DEMO PASS", box, root);
 })()

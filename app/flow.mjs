@@ -1,3 +1,20 @@
+import teaching from "../desktop/teaching.cjs";
+import answers from "../desktop/answers.cjs";
+import mastery from "../desktop/mastery.cjs";
+import {
+  beginAdaptive,
+  beginPractice,
+  leaveIndexReview,
+  reviewIndex,
+} from "./adaptive.mjs";
+export { recordAnswer, resolveAnswer } from "./adaptive.mjs";
+const {
+  evaluateEvidence,
+  hasMastery,
+  isUncertain,
+  normalizedPrompt: normalized,
+  answeredPrompt,
+} = mastery;
 export const lesson = [
   {
     id: "py.index",
@@ -54,7 +71,7 @@ export const lesson = [
   },
 ];
 export const material = lesson.map((n) => n.quote).join("\n");
-function archive({ history, model, ...course }) {
+export function archive({ history, model, ...course }) {
   return [
     ...history.map((entry, i) => ({ ...entry, ordinal: entry.ordinal ?? i })),
     { ...course, ordinal: course.ordinal ?? history.length },
@@ -72,62 +89,92 @@ export function resume(s, index) {
     history: archive(s).filter((h) => h.ordinal !== ordinal),
   };
 }
+function priorEvidence(node, courses, active) {
+  const seen = new Set();
+  let latest;
+  for (const course of courses) {
+    const exposed = course !== active && mastery.exposedPractice(course);
+    if (exposed) seen.add(exposed);
+    for (const other of course.nodes) {
+      if (
+        other.recall ||
+        teaching.conceptKey(other) !== teaching.conceptKey(node)
+      )
+        continue;
+      for (const attempt of course.attempts) {
+        if (attempt.id !== other.id) continue;
+        const prompt = answeredPrompt(attempt, other);
+        if (prompt) seen.add(prompt);
+        // A confident classic diagnostic adds a seen prompt but neither
+        // establishes nor contradicts an earlier practice result.
+        if (
+          attempt.correct == null ||
+          (attempt.phase === "measure" &&
+            !course.adaptive &&
+            !course.document &&
+            !attempt.uncertain &&
+            evaluateEvidence(attempt).independent)
+        )
+          continue;
+        // A resumed older course can contain the most recent answer.
+        if (!latest || (attempt.time ?? 0) >= (latest.attempt.time ?? 0))
+          latest = { course, attempt };
+      }
+    }
+  }
+  return { seen, latest };
+}
+
+function transferGoal(latest, goal) {
+  if (!latest) return;
+  const { course, attempt } = latest;
+  if (
+    course.goal === goal ||
+    course.document ||
+    attempt.phase !== "practice" ||
+    !hasMastery(attempt)
+  )
+    return;
+  if (course.adaptive || attempt.questionId || attempt.next) {
+    if (
+      !course.adaptive ||
+      course.adaptive.pending === attempt.questionId ||
+      attempt.sessionId !== course.adaptive.sessionId ||
+      attempt.next?.step !== "advance" ||
+      !attempt.decisionSource ||
+      !["task", "check"].includes(attempt.kind)
+    )
+      return;
+  }
+  return course.goal;
+}
+
 function prepareDiagnostic(node, goal, history) {
   const topic = { ...node, status: "gray", priorGoal: undefined };
   delete topic.repeatedMeasure;
   if (node.recall) return topic;
-  const normalized = (text) =>
-    text.normalize("NFC").trim().replace(/\s+/gu, " ");
-  const seen = new Set();
-  let prior;
-  for (const course of history) {
-    for (const other of course.nodes) {
-      if (
-        other.recall ||
-        other.title !== node.title ||
-        other.quote !== node.quote
-      )
-        continue;
-      const prompts = {
-        measure: other.measure,
-        predict: other.predict,
-        teach: other.question,
-        practice: other.practice,
-      };
-      for (const attempt of course.attempts) {
-        if (attempt.id !== other.id) continue;
-        const prompt = attempt.prompt ?? prompts[attempt.phase];
-        if (prompt) seen.add(normalized(prompt));
-        if (
-          course.goal !== goal &&
-          attempt.phase === "practice" &&
-          attempt.correct &&
-          attempt.help === false
-        )
-          prior = course.goal;
-      }
-    }
-  }
+  const { seen, latest } = priorEvidence(node, history);
+  const prior = transferGoal(latest, goal);
   if (!prior) return topic;
-  if (seen.has(normalized(node.measure))) {
+  if (seen.has(normalized(node.measure,node))) {
     const reserved = [node.question, node.practice, node.predict].map(
-      normalized,
+      text=>normalized(text,node),
     );
     const fresh = node.alternatives?.find(
       ({ text }) =>
-        !seen.has(normalized(text)) && !reserved.includes(normalized(text)),
+        !seen.has(normalized(text,node)) && !reserved.includes(normalized(text,node)),
     );
     if (!fresh) return { ...topic, repeatedMeasure: true };
     topic.measure = fresh.text;
     topic.measureKey = fresh.answer;
     topic.alternatives = node.alternatives.filter(
-      ({ text }) => normalized(text) !== normalized(fresh.text),
+      ({ text }) => normalized(text,node) !== normalized(fresh.text,node),
     );
   }
   topic.priorGoal = prior;
   return topic;
 }
-export function start(goal, source, nodes, model, old) {
+export function start(goal, source, nodes, model, old, options = undefined) {
   if (
     !goal.trim() ||
     !source.trim() ||
@@ -136,11 +183,16 @@ export function start(goal, source, nodes, model, old) {
   )
     throw Error("Yeterli kaynak yok. İlgili metni ekle.");
   const history = old ? archive(old) : [];
-  return {
+  const language = options?.sessionLearningLanguage;
+  const authored = nodes === lesson || options?.builtin;
+  const localized = language && authored ? teaching.topics(nodes,language) : nodes;
+  const session = {
+    ...(language && {sessionLearningLanguage:language,detectedSourceLanguage:options.detectedSourceLanguage??null,
+      generationModel:model,builtin:!!authored,generatedSource:!!options.generatedSource}),
     ordinal: history.length,
     goal,
     source,
-    nodes: nodes.map((n) => prepareDiagnostic(n, goal, history)),
+    nodes: localized.map((n) => prepareDiagnostic(n, goal, history)),
     model,
     history,
     phase: "measure",
@@ -148,15 +200,24 @@ export function start(goal, source, nodes, model, old) {
     attempts: [],
     help: false,
   };
+  return options?.adaptive && authored
+    ? beginAdaptive(session)
+    : session;
 }
+function nextAlternative(s, n) {
+  const { seen } = priorEvidence(n, [...s.history, s]);
+  return n.alternatives.findIndex(({ text }) => !seen.has(normalized(text,n)));
+}
+
 export function canRetry(s, index) {
+  if (s.adaptive) return false;
   const n = s.nodes[index];
   if (s.phase !== "done" || !n || n.recall || !n.alternatives?.length)
     return false;
   const last = s.attempts.findLast(
     (a) => a.id === n.id && a.phase === "practice",
   );
-  return !!(last?.correct && last.help);
+  return !!(last?.correct && !hasMastery(last) && nextAlternative(s, n) >= 0);
 }
 export function retry(prev, index) {
   if (!canRetry(prev, index)) throw Error("Bu konu için yeni soru yok.");
@@ -165,7 +226,7 @@ export function retry(prev, index) {
   for (const a of s.attempts) {
     if (a.id === n.id && a.phase === "practice") a.prompt ??= n.practice;
   }
-  const next = n.alternatives.shift();
+  const [next] = n.alternatives.splice(nextAlternative(s, n), 1);
   n.practice = next.text;
   n.practiceKey = next.answer;
   delete s.support;
@@ -173,11 +234,14 @@ export function retry(prev, index) {
   return { ...s, index, phase: "practice", help: false, singlePractice: true };
 }
 export function openEvidence(prev) {
-  if (prev.phase !== "practice" || prev.help) return prev;
+  const graded = prev.adaptive
+    ? prev.adaptive.question && !prev.adaptive.pending
+    : ["measure", "practice"].includes(prev.phase);
+  if (!graded || prev.help) return prev;
   return { ...prev, help: true, support: "source" };
 }
 export function requestHelp(prev) {
-  if (prev.phase !== "practice") return prev;
+  if (prev.adaptive?.pending || prev.phase !== "practice") return prev;
   return {
     ...prev,
     help: true,
@@ -186,16 +250,13 @@ export function requestHelp(prev) {
 }
 
 function practiceSupport(previousHelp, confidence, reason) {
-  const unsure =
-    /emin değil|bilmiyorum|anlamadım|karıştırdım|tahmin ettim/u.test(
-      reason.toLocaleLowerCase("tr"),
-    );
-  if (previousHelp || confidence <= 35 || unsure) return "example";
+  if (previousHelp || isUncertain(confidence, reason)) return "example";
   if (confidence >= 75 && reason.trim()) return "reflect";
   return "hint";
 }
 
 export function reviewPrerequisite(prev, id) {
+  if (prev.adaptive) return reviewIndex(prev, id);
   const node = prev.nodes[prev.index];
   const index = prev.nodes.findIndex((x) => x.id === id);
   if (
@@ -224,7 +285,23 @@ export function returnToQuestion(state) {
   return { ...rest, ...returnPoint };
 }
 
-export function submit(prev, answer, confidence, reason) {
+export function canReviewPrerequisite(s, id) {
+  try {
+    return reviewPrerequisite(s, id) !== s;
+  } catch {
+    return false;
+  }
+}
+
+export function leaveReview(state) {
+  if (state.adaptive) return leaveIndexReview(state);
+  return state.phase === "review" && state.returnPoint
+    ? returnToQuestion(state)
+    : state;
+}
+
+export function submit(prev, answer, confidence, reason, semanticMatch=false) {
+  if (prev.adaptive) return prev.phase === "ready" ? beginPractice(prev) : prev;
   const s = structuredClone(prev),
     { phase, index, nodes } = s,
     n = nodes[index];
@@ -239,17 +316,28 @@ export function submit(prev, answer, confidence, reason) {
     review: n.key,
     practice: n.practiceKey,
   }[phase];
-  const normalize = (value) =>
-    n.recall ? value.trim().toLocaleLowerCase("tr") : value.trim();
-  const correct = key ? normalize(answer) === normalize(key) : null;
+  const correct = key ? answers.matchesAnswer(n,phase,answer,key) ||
+    (semanticMatch===true && !n.languageExercise && !n.exactAnswer) : null;
+  const repeated =
+    phase === "practice"
+      ? priorEvidence(n, [...s.history, s], s).seen.has(normalized(n.practice,n))
+      : phase === "measure" && !!n.repeatedMeasure;
+  const evidence = evaluateEvidence({
+    correct,
+    help: s.help,
+    confidence,
+    reason,
+    repeated,
+    eligible: phase === "practice" && !n.recall,
+  });
   s.attempts.push({
+    ...evidence,
+    independent: evidence.mastered,
+    repeated,
     id: n.id,
-    prompt:
-      phase === "review"
-        ? n.question
-        : phase === "practice"
-          ? n.practice
-          : undefined,
+    prompt: phase==="predict" ? n.predict : phase==="measure" ? n.measure :
+      phase==="practice" ? n.practice : n.question,
+    ...(s.sessionLearningLanguage && {language:s.sessionLearningLanguage}),
     phase,
     answer,
     confidence,
@@ -269,13 +357,13 @@ export function submit(prev, answer, confidence, reason) {
     return s;
   }
   if (phase === "measure") {
-    const uncertain = practiceSupport(false, confidence, reason) === "example";
-    n.status =
-      correct && !uncertain && !n.repeatedMeasure
-        ? n.recall
-          ? "recalled"
-          : "green"
-        : "yellow";
+    delete s.support;
+    s.help = false;
+    n.status = evidence.independent
+      ? n.recall
+        ? "recalled"
+        : "green"
+      : "yellow";
     if (++s.index < nodes.length) return s;
   } else if (!correct) {
     s.support =
@@ -288,9 +376,11 @@ export function submit(prev, answer, confidence, reason) {
   } else {
     n.status = n.recall
       ? "recalled"
-      : phase === "practice" && !s.help
+      : evidence.mastered
         ? "purple"
-        : "green";
+        : phase === "practice" && !s.help
+          ? "yellow"
+          : "green";
     delete s.support;
     s.help = false;
   }

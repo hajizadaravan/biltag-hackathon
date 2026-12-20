@@ -1,8 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { t, tIn, getUILanguage } from "./ui-i18n";
+import { useEffect, useId, useRef, useState } from "react";
+import { label as languageLabel } from "./Languages";
 import { providers } from "./Preferences";
 import { related } from "./related.mjs";
-import { states, type Session, type Topic } from "./model";
-import { Icon, LessonPath, errorText } from "./workspace";
+import { type Session, type Topic } from "./model";
+import { SessionPlan, StateIcon } from "./Plan";
+import type { SessionMapData } from "./SessionMap";
+import { Icon, errorText } from "./workspace";
 
 export type Message = {
   role: "user" | "answer";
@@ -37,6 +41,7 @@ function SideChat({
   push: (m: Message) => void;
   focusKey: number;
 }) {
+  const lessonLanguage = s.sessionLearningLanguage ?? getUILanguage();
   const [text, setText] = useState("");
   const [pending, setPending] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -60,6 +65,7 @@ function SideChat({
     try {
       if (online) {
         const answer = await window.learning.ask(model, {
+          language: lessonLanguage,
           passage: part.slice(0, 4000),
           question: question.slice(0, 1000),
           source: s.source.slice(0, 12000),
@@ -70,10 +76,9 @@ function SideChat({
         push({
           role: "answer",
           text: lines.length
-            ? "Kaynakta bununla ilgili şu cümleler var:"
-            : "Kaynakta bu soruyla eşleşen bir cümle bulamadım. Soruyu başka sözcüklerle dene.",
+            ? tIn(lessonLanguage, "Kaynakta bununla ilgili şu cümleler var:")
+            : tIn(lessonLanguage, "Kaynakta bu soruyla eşleşen bir cümle bulamadım. Soruyu başka sözcüklerle dene."),
           lines,
-          via: "Ders kaynağı",
         });
       }
     } catch (e) {
@@ -90,20 +95,34 @@ function SideChat({
           <div className="chat-empty">
             <Icon name="ask" size={20} />
             <p>
-              Dersteki bir parçayı seç ve <strong>Sor</strong>’a bas. Ana ders
-              olduğu yerde kalır.
+              {t("Dersteki bir parçayı seç ve")} <strong>{t("Sor")}</strong>{t("’a bas. Ana ders olduğu yerde kalır.")}
             </p>
           </div>
         )}
         {messages.map((m, i) =>
           m.role === "user" ? (
             <div className="bubble" key={i}>
-              {m.passage && <span className="bubble-passage">{m.passage}</span>}
-              <p>{m.text}</p>
+              <span className="avatar" aria-hidden="true">
+                {t("Sen")[0]}
+              </span>
+              <div className="bubble-body">
+                {m.passage && (
+                  <span className="bubble-passage">
+                    <Icon name="quote" />
+                    <span>{m.passage}</span>
+                  </span>
+                )}
+                <p>{m.text}</p>
+              </div>
             </div>
           ) : (
             <div className="reply" key={i} data-error={m.error || undefined}>
-              {m.via && <small className="tiny-label">{m.via}</small>}
+              {(m.via || m.lines) && (
+                <small className="reply-via">
+                  <Icon name="cpu" />
+                  {m.via ?? t("Ders kaynağı")}
+                </small>
+              )}
               <p>{m.text}</p>
               {m.lines?.map((line, j) => (
                 <p className="source-line" key={j}>
@@ -115,26 +134,29 @@ function SideChat({
         )}
         {pending && (
           <div className="reply pending" role="status">
-            <small className="tiny-label">{label(model)}</small>
-            <p>Yanıt hazırlanıyor…</p>
+            <small className="reply-via">
+              <Icon name="cpu" />
+              {label(model)}
+            </small>
+            <p>{t("Yanıt hazırlanıyor…")}</p>
           </div>
         )}
       </div>
       <div className="chat-compose">
         <div className="chat-passage">
           <small className="tiny-label">
-            {passage ? "Seçili parça" : "Şu anki soru"}
+            {passage ? t("Seçili parça") : t("Şu anki soru")}
           </small>
-          <span>{part || "Parça seçilmedi"}</span>
+          <span>{part || t("Parça seçilmedi")}</span>
           {passage && (
             <button
               type="button"
               className="edge-button"
-              aria-label="Seçili parçayı kaldır"
-              title="Kaldır"
+              aria-label={t("Seçili parçayı kaldır")}
+              title={t("Kaldır")}
               onClick={() => setPassage("")}
             >
-              <Icon name="close" size={12} />
+              <Icon name="close" />
             </button>
           )}
         </div>
@@ -142,8 +164,8 @@ function SideChat({
           <textarea
             ref={input}
             rows={2}
-            aria-label="Yan soru"
-            placeholder="Bu parça hakkında sor…"
+            aria-label={t("Yan soru")}
+            placeholder={t("Bu parça hakkında sor…")}
             value={text}
             disabled={pending}
             onChange={(e) => setText(e.target.value)}
@@ -161,29 +183,25 @@ function SideChat({
           <button
             type="button"
             className="send"
-            aria-label="Sor"
-            title="Sor (↵)"
+            aria-label={t("Sor")}
+            title={t("Sor (↵)")}
             disabled={pending || !text.trim() || !part}
             onClick={() => void send()}
           >
-            <Icon name="send" size={15} />
+            <Icon name="send" />
           </button>
         </div>
         <p className="chat-note" data-local={!online || model === "Ollama"}>
           <Icon
             name={online && model !== "Ollama" ? "cloud" : "device"}
-            size={13}
           />
           {online
             ? model === "Ollama"
-              ? "Parça, soru ve kaynak bu Mac’te Ollama’ya iletilir."
-              : "Seçtiğin parça, sorun ve ders kaynağı " +
-                label(model) +
-                " hizmetine gönderilir."
+              ? t("Parça, soru ve kaynak bu Mac’te Ollama’ya iletilir.")
+              : t("Seçtiğin parça, sorun ve ders kaynağı {0} hizmetine gönderilir.", label(model))
             : remote.includes(model)
-              ? label(model) +
-                " hazır değil. Yanıt ders kaynağındaki eşleşen cümlelerden gelir."
-              : "Yanıt ders kaynağındaki eşleşen cümlelerden gelir. Veri bu Mac’ten çıkmaz."}
+              ? t("{0} hazır değil. Yanıt ders kaynağındaki eşleşen cümlelerden gelir.", label(model))
+              : t("Yanıt ders kaynağındaki eşleşen cümlelerden gelir. Veri bu Mac’ten çıkmaz.")}
         </p>
       </div>
     </div>
@@ -204,7 +222,11 @@ export function RightPanel({
   canPin,
   toggleMode,
   close,
-  openTopic,
+  map,
+  mapError,
+  guarded,
+  openMap,
+  openStage,
   passage,
   setPassage,
   fallback,
@@ -225,7 +247,11 @@ export function RightPanel({
   canPin: boolean;
   toggleMode: () => void;
   close: () => void;
-  openTopic: (t: Topic) => void;
+  map: SessionMapData | null;
+  mapError: string;
+  guarded: boolean;
+  openMap: (id?: string) => void;
+  openStage: (name: string) => boolean;
   passage: string;
   setPassage: (v: string) => void;
   fallback: string;
@@ -235,23 +261,24 @@ export function RightPanel({
 }) {
   const shown = independent && tab === "side" ? "plan" : tab;
   const drag = useRef<{ x: number; w: number } | null>(null);
+  const uid = useId();
   const tabs = [
-    ["plan", "Plan", "lesson"],
-    ["side", "Yan soru", "ask"],
-    ["tools", "Araçlar", "tools"],
+    ["plan", t("Plan"), "list-checks"],
+    ["side", t("Yan soru"), "ask"],
+    ["tools", t("Araçlar"), "tools"],
   ] as const;
   return (
     <aside
       className="right-panel"
       data-mode={pinned ? "pinned" : "floating"}
       style={{ width }}
-      aria-label="Yan panel"
+      aria-label={t("Yan panel")}
     >
       <div
         className="panel-resizer"
         role="separator"
         aria-orientation="vertical"
-        aria-label="Panel genişliği"
+        aria-label={t("Panel genişliği")}
         aria-valuemin={280}
         aria-valuemax={560}
         aria-valuenow={width}
@@ -265,6 +292,8 @@ export function RightPanel({
           setWidth(drag.current.w + drag.current.x - e.clientX);
         }}
         onPointerUp={() => (drag.current = null)}
+        onPointerCancel={() => (drag.current = null)}
+        onLostPointerCapture={() => (drag.current = null)}
         onKeyDown={(e) => {
           const step = e.shiftKey ? 48 : 16;
           const next =
@@ -283,21 +312,49 @@ export function RightPanel({
         }}
       />
       <div className="panel-head">
-        <div className="panel-tabs" role="tablist" aria-label="Panel bölümleri">
+        <div
+          className="panel-tabs view-tabs underline"
+          role="tablist"
+          aria-label={t("Panel bölümleri")}
+          onKeyDown={(e) => {
+            const open = tabs.filter(([id]) => !(id === "side" && independent));
+            const i = open.findIndex(([id]) => id === shown);
+            const next =
+              e.key === "ArrowRight"
+                ? open[(i + 1) % open.length]
+                : e.key === "ArrowLeft"
+                  ? open[(i - 1 + open.length) % open.length]
+                  : e.key === "Home"
+                    ? open[0]
+                    : e.key === "End"
+                      ? open[open.length - 1]
+                      : null;
+            if (!next) return;
+            e.preventDefault();
+            setTab(next[0]);
+            e.currentTarget
+              .querySelector<HTMLButtonElement>('[data-tab="' + next[0] + '"]')
+              ?.focus();
+          }}
+        >
           {tabs.map(([id, name, icon]) => (
             <button
               key={id}
               role="tab"
+              id={uid + "-tab-" + id}
+              data-tab={id}
+              aria-controls={uid + "-panel"}
+              tabIndex={shown === id ? 0 : -1}
               aria-selected={shown === id}
               disabled={id === "side" && independent}
               title={
                 id === "side" && independent
-                  ? "Bağımsız çalışmada kapalı"
+                  ? t("Bağımsız çalışmada kapalı")
                   : undefined
               }
               onClick={() => setTab(id)}
             >
-              <Icon name={icon} size={14} />
+              <Icon name={icon} />
               {name}
             </button>
           ))}
@@ -306,116 +363,94 @@ export function RightPanel({
           <button
             className="icon-button small"
             onClick={toggleMode}
-            aria-label={pinned ? "Paneli yüzdür" : "Paneli sabitle"}
-            title={pinned ? "Paneli yüzdür" : "Paneli sabitle"}
+            aria-label={pinned ? t("Paneli yüzdür") : t("Paneli sabitle")}
+            title={pinned ? t("Paneli yüzdür") : t("Paneli sabitle")}
           >
-            <Icon name={pinned ? "float" : "pin"} size={15} />
+            <Icon name={pinned ? "pin-off" : "pin"} />
           </button>
         )}
         <button
           className="icon-button small"
           onClick={close}
-          aria-label="Paneli kapat"
-          title="Paneli kapat (⌘J)"
+          aria-label={t("Paneli kapat")}
+          title={t("Paneli kapat (⌘J)")}
         >
-          <Icon name="close" size={14} />
+          <Icon name="close" />
         </button>
       </div>
-      <div className="panel-body" role="tabpanel">
-        {shown === "plan" &&
-          (independent ? (
-            <div className="practice-rail">
-              <small className="tiny-label">
-                <Icon name="lock" size={13} />
-                Bağımsız çalışma
-              </small>
-              <h2>Sıra sende</h2>
-              <p>
-                Önce kendi yöntemini dene. Konu adlarını ve kaynakları çözümden
-                sonra görebilirsin.
-              </p>
-              <ol>
-                {s.nodes.map((node, i) => {
-                  if (s.singlePractice && i !== s.index) return null;
-                  const prev = s.attempts.findLast(
-                    (a) => a.id === node.id && a.phase === "practice",
-                  );
-                  const result =
-                    i === s.index
-                      ? "now"
-                      : prev?.correct
-                        ? prev.help
-                          ? "green"
-                          : "purple"
-                        : "gray";
-                  return (
-                    <li
-                      key={node.id}
-                      aria-current={i === s.index ? "step" : undefined}
-                    >
-                      <b className={result} />
-                      <span>
-                        {s.singlePractice ? "Yeni soru" : "Soru " + (i + 1)}
-                      </span>
-                      <em>
-                        {i === s.index
-                          ? "Şimdi"
-                          : prev?.correct
-                            ? prev.help
-                              ? "Yardımla"
-                              : "Bağımsız"
-                            : "Bekliyor"}
-                      </em>
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
-          ) : (
-            <div className="plan">
-              <small className="tiny-label">
-                {n.recall ? "Metin hatırlama" : "Öğrenme yolu"}
-              </small>
-              <LessonPath phase={s.phase} />
-              <button className="map-link" onClick={() => openTopic(n)}>
-                <Icon name="graph" size={15} />
-                Bilgi haritam ↗
-              </button>
-              <div className="path" role="list">
-                {s.nodes.map((x, i) => (
-                  <div role="listitem" key={x.id}>
-                    <button
-                      className={
-                        "plan-topic" + (i === s.index ? " current" : "")
-                      }
-                      aria-current={i === s.index ? "step" : undefined}
-                      onClick={() => openTopic(x)}
-                    >
-                      <b className={x.status} />
-                      <span>
-                        {x.title}
+      <div
+        className="panel-body"
+        role="tabpanel"
+        id={uid + "-panel"}
+      >
+        {independent && (
+          <p className="panel-note">
+            <Icon name="lock" />
+            <span>
+              {t("Yan soru")} · {t("Bağımsız çalışmada kapalı")}
+            </span>
+          </p>
+        )}
+        {shown === "plan" && (
+          <SessionPlan
+            map={map}
+            error={mapError}
+            adaptive={!!s.adaptive}
+            guarded={guarded}
+            pending={!!s.adaptive?.pending}
+            openMap={openMap}
+            openStage={openStage}
+          >
+            {independent && !s.adaptive && s.phase === "practice" && (
+              <div className="practice-rail">
+                <small className="tiny-label">
+                  <Icon name="lock" />
+                  {t("Bağımsız çalışma")}
+                </small>
+                <h2>{t("Sıra sende")}</h2>
+                <p>
+                  {t("Önce kendi yöntemini dene. Konu adlarını ve kaynakları çözümden sonra görebilirsin.")}
+                </p>
+                <ol>
+                  {s.nodes.map((node, i) => {
+                    if (s.singlePractice && i !== s.index) return null;
+                    const prev = s.attempts.findLast(
+                      (a) => a.id === node.id && a.phase === "practice",
+                    );
+                    const result =
+                      i === s.index
+                        ? "now"
+                        : prev?.correct
+                          ? prev.mastered
+                            ? "purple"
+                            : prev.help || node.recall ? "green" : "yellow"
+                          : "gray";
+                    return (
+                      <li
+                        key={node.id}
+                        aria-current={i === s.index ? "step" : undefined}
+                      >
+                        <StateIcon state={result} />
+                        <span>
+                          {s.singlePractice ? t("Yeni soru") : t("Soru ") + (i + 1)}
+                        </span>
                         <em>
-                          {states[x.status]}
-                          {x.requires.length
-                            ? " · " +
-                              x.requires
-                                .map(
-                                  (id) =>
-                                    s.nodes.find((y) => y.id === id)?.title,
-                                )
-                                .join(" + ")
-                            : ""}
+                          {i === s.index
+                            ? t("Şimdi")
+                            : prev?.correct
+                              ? prev.mastered
+                                ? t("Bağımsız")
+                                : prev.help ? t("Yardımla") : node.recall ? t("Hatırlandı") : t("Kontrol bekliyor")
+                              : t("Bekliyor")}
                         </em>
-                      </span>
-                    </button>
-                  </div>
-                ))}
+                      </li>
+                    );
+                  })}
+                </ol>
               </div>
-              <p className="plan-count">
-                {s.attempts.length} kayıt · {s.history.length + 1} ders
-              </p>
-            </div>
-          ))}
+            )}
+          </SessionPlan>
+        )}
         {shown === "side" && (
           <SideChat
             s={s}
@@ -432,26 +467,27 @@ export function RightPanel({
         {shown === "tools" && (
           <div className="tools">
             {!independent && (
-              <section aria-label="Kaynak metin">
-                <small className="tiny-label">Kaynak metin</small>
-                <div className="tool-source" tabIndex={0}>
+              <section aria-label={t("Kaynak metin")}>
+                <small className="tiny-label">{t("Kaynak metin")}</small>
+                {s.generatedSource && <p>{languageLabel(getUILanguage(), "generated")}</p>}
+                <div className="tool-source" lang={s.detectedSourceLanguage ?? undefined} tabIndex={0}>
                   {s.source}
                 </div>
               </section>
             )}
-            <section aria-label="Kısayollar">
-              <small className="tiny-label">Kısayollar</small>
+            <section aria-label={t("Kısayollar")}>
+              <small className="tiny-label">{t("Kısayollar")}</small>
               <dl className="shortcuts">
                 {[
-                  ["⌘K", "Hızlı erişim"],
-                  ["⌘B", "Kenar çubuğu"],
-                  ["⌘J", "Yan panel"],
-                  ["⌘,", "Ayarlar"],
-                  ["↵", "Yanıtı gönder"],
-                  ["⌘↵", "Gerekçeden gönder"],
-                  ["←  →", "Eminlik basamağı"],
-                  ["1–4", "Örnekte seçim"],
-                  ["esc", "Üstteki katmanı kapat"],
+                  ["⌘K", t("Hızlı erişim")],
+                  ["⌘B", t("Kenar çubuğu")],
+                  ["⌘J", t("Yan panel")],
+                  ["⌘,", t("Ayarlar")],
+                  ["↵", t("Yanıtı gönder")],
+                  ["⌘↵", t("Gerekçeden gönder")],
+                  ["←  →", t("Eminlik basamağı")],
+                  ["1–4", t("Örnekte seçim")],
+                  ["esc", t("Üstteki katmanı kapat")],
                 ].map(([k, d]) => (
                   <div key={k}>
                     <dt>
@@ -462,23 +498,23 @@ export function RightPanel({
                 ))}
               </dl>
             </section>
-            <section aria-label="Oturum bilgisi">
-              <small className="tiny-label">Oturum</small>
-              <dl className="facts">
-                <div>
-                  <dt>Model</dt>
+            <section aria-label={t("Oturum bilgisi")}>
+              <small className="tiny-label">{t("Oturum")}</small>
+              <dl className="facts props bare">
+                <div className="prop">
+                  <dt>{t("Model")}</dt>
                   <dd>{label(model)}</dd>
                 </div>
-                <div>
-                  <dt>Konu</dt>
+                <div className="prop">
+                  <dt>{t("Konu")}</dt>
                   <dd>{s.nodes.length}</dd>
                 </div>
-                <div>
-                  <dt>Kayıt</dt>
+                <div className="prop">
+                  <dt>{t("Kayıt")}</dt>
                   <dd>{s.attempts.length}</dd>
                 </div>
-                <div>
-                  <dt>Ders</dt>
+                <div className="prop">
+                  <dt>{t("Ders")}</dt>
                   <dd>{s.history.length + 1}</dd>
                 </div>
               </dl>

@@ -2,6 +2,7 @@ const { _electron } = require("playwright"),
   fs = require("node:fs"),
   assert = require("node:assert/strict");
 const root = fs.mkdtempSync("/tmp/learning-apple-");
+fs.writeFileSync(root + "/languages.json", JSON.stringify({interfaceLanguage:"tr",defaultLearningLanguage:"auto"}));
 const env = { ...process.env, LEARNING_ROOT: root };
 delete env.ELECTRON_RUN_AS_NODE;
 const source =
@@ -17,9 +18,9 @@ const source =
     const p = await app.firstWindow();
     p.setDefaultTimeout(15000);
     await p.getByLabel("Model").selectOption("Apple");
-    await p.locator("section input").fill("Bitkilerin beslenmesi");
+    await p.getByRole("textbox", { name: /^Hedef\b/ }).fill("Bitkilerin beslenmesi");
     await p.locator("textarea").fill(source);
-    await p.getByText("Derse başla →").click();
+    await p.getByText("Derse başla").click();
     await p.locator("form, p[role=alert]").first().waitFor({ timeout: 130000 });
     if (await p.locator("p[role=alert]").count())
       throw Error(await p.locator("p[role=alert]").innerText());
@@ -37,7 +38,7 @@ const source =
         n.quote,
       );
       await p.getByLabel("Yanıt", { exact: true }).fill(n.measureKey);
-      await p.getByText("Yanıtla →").click();
+      await p.getByText("Yanıtla", { exact: true }).click();
       await p.waitForFunction(
         () => !document.querySelector('[aria-label="Yanıt"]')?.value,
       );

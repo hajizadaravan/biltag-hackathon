@@ -2,6 +2,7 @@ const { _electron } = require("playwright"),
   fs = require("node:fs"),
   assert = require("node:assert/strict");
 const root = fs.mkdtempSync("/tmp/learning-smoke-");
+fs.writeFileSync(root + "/languages.json", JSON.stringify({interfaceLanguage:"tr",defaultLearningLanguage:"auto"}));
 const env = { ...process.env, LEARNING_ROOT: root };
 delete env.ELECTRON_RUN_AS_NODE;
 let app, p;
@@ -35,7 +36,8 @@ async function answer(t) {
     .filter({ hasText: /Claude oturumu/ })
     .waitFor({ timeout: 9000 });
   await p.getByLabel("Model").selectOption("Yerel");
-  await click("Derse başla →");
+  await p.getByLabel("Örnek hedef").selectOption("2");
+  await click("Derse başla");
   await answer("0");
   await answer("8");
   await answer("son");
@@ -64,7 +66,7 @@ async function answer(t) {
     "Sıfırdan sayıyorum",
   );
   await answer("36");
-  await click("Yeni sorularla çalış →");
+  await click("Yeni sorularla çalış");
   await click("İpucu al");
   await click("Çözümlü örneği göster");
   await p.getByText(/Tekrar deneyelim/).waitFor();
@@ -86,7 +88,7 @@ async function answer(t) {
     s.attempts.filter((a) => a.phase === "review").map((a) => a.correct),
     [false, true],
   );
-  await click("← Oturuma dön");
+  await click("Oturuma dön");
   await click("Yeni soruyla dene");
   await p.getByText(/64, 22, 17/).waitFor();
   await app.close();
@@ -98,10 +100,10 @@ async function answer(t) {
   await p.locator(".node").first().click();
   await p.getByText(/31, 18, 12/).waitFor();
   await p.getByText(/64, 22, 17/).waitFor();
-  await click("+ Yeni hedef");
+  await p.getByRole("button", { name: "Yeni hedef", exact: true }).first().click();
   await p.getByLabel("Model").selectOption("Yerel");
   await p.getByLabel("Örnek hedef").selectOption("1");
-  await click("Derse başla →");
+  await click("Derse başla");
   await p.getByText(/bağımsız çözdün/).waitFor();
   await answer("20");
   await answer("0");
@@ -125,16 +127,17 @@ async function answer(t) {
     await p.locator(".selected-topic").innerText(),
     "Satış farkını bulma",
   );
-  await click("← Oturuma dön");
+  await click("Oturuma dön");
   await p.getByLabel("Yanıt", { exact: true }).fill("57");
-  await click("Bilgi haritam ↗");
-  await click("← Oturuma dön");
+  await click("Bilgi haritam");
+  await p.locator("dialog.session-map .smap-node").first().waitFor();
+  await p.getByRole("button", { name: "Haritayı kapat" }).click();
   assert.equal(await p.getByLabel("Yanıt", { exact: true }).inputValue(), "57");
   await p.locator("form textarea").fill("İlk gün daha yüksek");
   await p.locator("input[type=range]").press("End");
-  await click("+ Yeni hedef");
-  await p.getByLabel("Örnek hedef").selectOption("0");
-  await click("Derse başla →");
+  await p.getByRole("button", { name: "Yeni hedef", exact: true }).first().click();
+  await p.getByLabel("Örnek hedef").selectOption("2");
+  await click("Derse başla");
   await p.getByText("İlk öğenin indeksi kaçtır?").waitFor();
   await app.close();
   await launch();
@@ -162,19 +165,19 @@ async function answer(t) {
   await launch();
   await p.getByText(/Bir gün 57/).waitFor();
   assert.equal(await p.getByLabel("Yanıt", { exact: true }).inputValue(), "28");
-  await click("+ Yeni hedef");
+  await p.getByRole("button", { name: "Yeni hedef", exact: true }).first().click();
   await p.getByLabel("Model").selectOption("Formula");
   await p
     .locator("section textarea")
     .fill("Kâr = Gelir - gider\nGelir = fiyat × adet");
-  await click("Derse başla →");
+  await click("Derse başla");
   await p.getByText(/Gelir kaçtır/).waitFor();
   const formulaState = () => JSON.parse(fs.readFileSync(root + "/state.json"));
   const [income, profit] = formulaState().nodes;
   assert.equal(income.title, "Gelir");
   await answer(income.measureKey);
   await answer(profit.measureKey);
-  await click("Yeni sorularla çalış →");
+  await click("Yeni sorularla çalış");
   await answer(income.practiceKey);
   const prompt = await p.locator("form h2").innerText();
   const numbers = Object.fromEntries(
@@ -186,10 +189,10 @@ async function answer(t) {
   await answer(String(numbers.fiyat * numbers.adet - numbers.gider));
   await p.locator("h2").filter({ hasText: "Oturum özeti" }).waitFor();
   assert.equal(formulaState().nodes[1].status, "purple");
-  await click("+ Yeni hedef");
+  await p.getByRole("button", { name: "Yeni hedef", exact: true }).first().click();
   await p.getByLabel("Model").selectOption("Yerel");
   await p.getByLabel("Örnek hedef").selectOption("1");
-  await click("Derse başla →");
+  await click("Derse başla");
   await p.getByText(/90, 72, 61/).waitFor();
   await app.close();
   await launch();
@@ -198,9 +201,14 @@ async function answer(t) {
   assert.equal(formulaState().nodes[0].status, "green");
   assert.equal(formulaState().nodes[0].alternatives.length, 1);
   await answer("24");
-  await click("Yeni sorularla çalış →");
+  await click("Yeni sorularla çalış");
   await p.getByText("Sıra sende").waitFor();
-  assert.equal(await p.locator(".node, .map-link, form details").count(), 0);
+  // The only map entry in independent practice is the one recorded as help.
+  assert.equal(
+    await p.locator(".node, .map-link:not([data-help]), form details").count(),
+    0,
+  );
+  await p.locator("#map-help-note").waitFor();
   await p.getByLabel("Yanıt", { exact: true }).fill("33");
   await click("Kaynağı aç · Yardımlı çözüm");
   await p.locator("form details[open]").waitFor();

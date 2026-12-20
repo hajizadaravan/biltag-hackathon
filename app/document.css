@@ -1,0 +1,298 @@
+/* Document lesson: a page with properties, a source callout and option rows. */
+.document-lesson .bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  min-width: 0;
+}
+.bar-action {
+  min-height: 28px;
+  padding: 0 8px;
+  gap: 6px;
+  border-color: transparent;
+  color: var(--muted);
+  font: 500 14px/18px var(--sans);
+}
+.bar-action:not(:disabled):hover {
+  color: var(--text);
+}
+@media (max-width: 1279px) {
+  .app[data-sidebar="open"] .bar-action span {
+    display: none;
+  }
+  .app[data-sidebar="open"] .bar-action {
+    width: 28px;
+    padding: 0;
+  }
+}
+@media (max-width: 1099px) {
+  .bar-action span {
+    display: none;
+  }
+  .bar-action {
+    width: 28px;
+    padding: 0;
+  }
+}
+@media (max-width: 880px) {
+  .document-lesson .bar-new {
+    display: none;
+  }
+}
+
+.document-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  container-type: inline-size;
+}
+.document-lesson .page {
+  font: 400 var(--read-size) / var(--read-line) var(--read-font);
+  overflow-wrap: anywhere;
+}
+.document-lesson .page > p {
+  margin-top: 12px;
+}
+.document-props .document-day {
+  font-variant-numeric: tabular-nums;
+}
+.document-warning,
+.document-feedback,
+.page > .document-day {
+  margin-top: 24px;
+}
+.page > .document-day + .document-day {
+  margin-top: 12px;
+}
+.document-warning > summary {
+  font-variant-numeric: tabular-nums;
+}
+.document-warning .toggle-body {
+  color: var(--muted);
+  font: 400 14px/20px var(--sans);
+}
+.document-feedback p,
+.page > .callout,
+.document-result .callout {
+  font: 400 14px/20px var(--sans);
+}
+.document-feedback p {
+  margin-top: 4px;
+}
+.guide {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--muted);
+  font: 400 14px/20px var(--sans);
+}
+.guide > .icon {
+  margin-top: 2px;
+}
+.document-lesson .phase-heading {
+  margin-top: 40px;
+}
+.document-teach {
+  margin-top: 16px;
+}
+.document-teach blockquote {
+  margin-top: 6px;
+}
+.document-teach p {
+  margin-top: 8px;
+}
+
+/* Question: stem, option rows, reasoning, confidence, actions. */
+.document-question {
+  margin-top: 24px;
+}
+.document-question fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.document-question legend {
+  padding: 0;
+  margin-bottom: 12px;
+  font: 600 18px/1.45 var(--sans);
+  color: var(--title);
+  white-space: pre-line;
+}
+.document-question .stem-detail {
+  font: 400 var(--read-size) / var(--read-line) var(--read-font);
+  color: var(--text);
+}
+.document-options {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.document-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color 80ms ease-out;
+}
+.document-option:hover {
+  background: var(--hover);
+}
+.document-option:has(:checked) {
+  background: var(--selected);
+}
+.document-option:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.document-question fieldset:disabled .document-option {
+  cursor: not-allowed;
+}
+.document-question fieldset:disabled .document-option:not(:has(:checked)):hover {
+  background: none;
+}
+.document-option input {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--bg);
+  cursor: inherit;
+}
+.document-option input::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  transform: scale(0);
+  transition: transform 80ms ease-out;
+}
+.document-option input:checked {
+  border-color: var(--accent);
+}
+.document-option input:checked::before {
+  transform: scale(1);
+}
+.document-option input:focus-visible {
+  outline: none;
+}
+.option-key {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  color: var(--muted);
+  font: 500 12px/1 var(--sans);
+}
+.document-option:has(:checked) .option-key {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  color: var(--text);
+}
+.option-text {
+  flex: 1;
+  min-width: 0;
+}
+.document-question .field-title {
+  display: block;
+  margin: 24px 0 6px;
+}
+.document-question textarea {
+  display: block;
+  width: 100%;
+  min-height: 72px;
+  max-height: 24vh;
+  border-radius: var(--radius-md);
+}
+.document-confidence {
+  margin-top: 16px;
+}
+.document-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 24px;
+}
+.document-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  color: var(--muted);
+  font: 400 13px/18px var(--sans);
+}
+
+/* Result of a day or the whole lesson. */
+.document-result {
+  margin-top: 12px;
+}
+.document-result h3 {
+  margin-bottom: 8px;
+  font: 600 18px/1.45 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+.document-result details.toggle > summary {
+  color: var(--text);
+}
+.result-mark {
+  display: inline-flex;
+}
+.result-mark > .icon {
+  color: var(--tone-strong);
+}
+.document-result .toggle-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font: 400 14px/20px var(--sans);
+}
+.document-result .toggle-body .callout {
+  margin-top: 4px;
+}
+
+/* Starting from a document (home composer). */
+.document-start .card-head {
+  gap: 8px;
+}
+.document-start .card-head > .icon {
+  color: var(--muted);
+}
+.document-provider,
+.document-consent {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.document-provider {
+  color: var(--muted);
+  font: 400 14px/20px var(--sans);
+}
+.document-provider select {
+  flex: 0 1 auto;
+}
+.document-consent {
+  align-items: flex-start;
+  color: var(--text);
+  font: 400 14px/20px var(--sans);
+}
+.document-consent input {
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+}
+.document-start #document-text {
+  max-height: 18vh;
+}

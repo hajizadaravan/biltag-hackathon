@@ -1,0 +1,529 @@
+/* Session map: a wide dialog over the lesson, so the lesson keeps its place.
+   Same language as the atlas roadmap: page-link pills, elbow connectors and
+   a side peek for the selected topic. */
+dialog.session-map {
+  width: min(1180px, calc(100vw - 48px));
+  height: min(780px, calc(100vh - 48px));
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow-dialog);
+  overflow: hidden;
+}
+dialog.session-map:not([open]) {
+  display: none;
+}
+
+/* Header: breadcrumb and actions on one 44px strip, then the page title. */
+.smap-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  padding: 0 12px 0 24px;
+}
+.smap-crumb {
+  min-width: 0;
+  height: var(--bar-h);
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+  color: var(--muted);
+  font: 400 14px/20px var(--sans);
+}
+.smap-crumb span {
+  color: var(--text);
+}
+.smap-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.smap-global > .icon {
+  color: var(--muted);
+}
+.smap-title {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: 4px 12px 12px 0;
+}
+.smap-title h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--title);
+  font: 600 24px/1.3 var(--sans);
+  letter-spacing: -0.01em;
+}
+
+/* View tabs, detour pill and the state key, above a hairline. */
+.smap-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 44px;
+  padding: 6px 24px 6px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.smap-detour {
+  max-width: 320px;
+}
+.smap-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin-left: auto;
+  color: var(--muted);
+  font: 400 12px/16px var(--sans);
+}
+.smap-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.smap-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  flex: 1;
+  min-height: 0;
+}
+.smap-graph {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Canvas: plain page background, no grid. */
+.smap-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.smap-viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  background: var(--bg);
+}
+.smap-viewport[data-dragging] {
+  cursor: grabbing;
+}
+.smap-viewport:focus-visible {
+  outline-offset: -3px;
+}
+.smap-plane {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+.smap-edges {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.smap-edge {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.smap-edge[data-path] {
+  stroke: color-mix(in srgb, var(--muted) 60%, var(--line-strong));
+}
+.smap-edge[data-related] {
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+.smap-edge[data-active] {
+  stroke: var(--st-yellow-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+
+/* Nodes: page-link pills with the state icon at the left. */
+.smap-node {
+  position: absolute;
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 0;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: 500 14px/16px var(--sans);
+  text-align: left;
+  white-space: normal;
+}
+.smap-node:not(:disabled):hover {
+  background: var(--hover);
+}
+.smap-node[data-path] {
+  border-color: var(--line-strong);
+}
+.smap-node[data-active] {
+  border-color: var(--accent);
+  background: var(--selected);
+}
+.smap-node[data-active]:not(:disabled):hover {
+  background: color-mix(in srgb, var(--accent) 20%, var(--bg));
+}
+/* Selection is a neutral outline; blue stays for the current topic. */
+.smap-node[aria-pressed="true"] {
+  border-color: var(--text);
+  box-shadow: 0 0 0 1px var(--text);
+}
+.smap-node-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+/* The current-topic tag sits just above the pill, aligned to its left edge. */
+.smap-now {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: -1px;
+  font-weight: 500;
+  font-size: 12px;
+}
+
+/* Zoom toolbar and the reading hint share the bottom edge. */
+.smap-zoom {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2;
+}
+.smap-caption {
+  position: absolute;
+  left: 20px;
+  bottom: 22px;
+  z-index: 2;
+  max-width: calc(100% - 340px);
+  color: var(--muted);
+  font: 400 12px/16px var(--sans);
+  pointer-events: none;
+}
+
+/* List view: an outline with the same state icons. */
+.smap-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 24px 24px 20px;
+}
+.smap-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 0 8px;
+  border-bottom: 1px solid var(--line);
+}
+.smap-row {
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 6px;
+  border-color: transparent;
+  text-align: left;
+  white-space: normal;
+  font: 500 14px/20px var(--sans);
+}
+.smap-row[aria-pressed="true"] {
+  background: var(--hover);
+}
+.smap-list li[data-active] > .smap-row {
+  background: var(--selected);
+}
+.smap-row-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.smap-row em {
+  flex: none;
+  margin-left: auto;
+  padding-left: 12px;
+  font: 400 12px/16px var(--sans);
+  font-style: normal;
+  color: var(--muted);
+}
+.smap-list p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 0 30px;
+  color: var(--muted);
+  font: 400 12px/16px var(--sans);
+}
+.smap-list p small {
+  min-width: 96px;
+  font: inherit;
+}
+.smap-rel {
+  gap: 4px;
+  min-height: 24px;
+  max-width: 100%;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: var(--hover);
+  color: var(--text);
+  font: 400 13px/18px var(--sans);
+  white-space: normal;
+  text-align: left;
+}
+.smap-rel:not(:disabled):hover {
+  background: color-mix(in srgb, var(--text) 10%, var(--bg));
+}
+.smap-rel > .icon {
+  flex: none;
+  color: var(--muted);
+}
+.smap-none {
+  color: var(--muted);
+}
+
+/* Detail: the side peek page for the selected topic. */
+.smap-detail.peek {
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  overflow-wrap: anywhere;
+}
+.smap-detail-kind {
+  min-width: 0;
+  padding: 0 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font: 400 14px/20px var(--sans);
+}
+.smap-detail-body.peek-body {
+  gap: 20px;
+  padding: 4px 24px 32px;
+}
+.smap-detail .peek-title {
+  text-wrap: balance;
+}
+.smap-detail section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.smap-detail h4 {
+  font: 600 14px/20px var(--sans);
+  color: var(--text);
+}
+.smap-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: -8px;
+}
+.smap-text,
+.smap-reason {
+  font: 400 15px/24px var(--read-font);
+}
+.smap-explain {
+  font: 400 14px/22px var(--read-font);
+}
+.smap-hidden {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--muted);
+  font: 400 14px/20px var(--sans);
+}
+.smap-hidden > .icon {
+  flex: none;
+  margin-top: 3px;
+}
+.smap-quiet {
+  color: var(--muted);
+  font: 400 14px/20px var(--sans);
+}
+.smap-links {
+  display: flex;
+  flex-direction: column;
+  margin: 0 -6px;
+}
+.smap-links button {
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 6px;
+  border-color: transparent;
+  font: 400 14px/20px var(--sans);
+  white-space: normal;
+  text-align: left;
+}
+.smap-links span {
+  min-width: 0;
+}
+.smap-links em {
+  flex: none;
+  margin-left: auto;
+  padding-left: 8px;
+  font: 400 12px/16px var(--sans);
+  font-style: normal;
+  color: var(--muted);
+}
+.smap-attempt {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.smap-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.smap-answer strong {
+  font: 500 14px/20px var(--sans);
+}
+.smap-prompt {
+  color: var(--muted);
+  font: 400 14px/20px var(--read-font);
+}
+.smap-attempt small,
+.smap-attempt time {
+  color: var(--muted);
+  font: 400 12px/16px var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+/* Actions stay pinned to the bottom of the peek while the details scroll. */
+.smap-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: auto;
+  padding: 12px 24px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+
+/* Empty and error states sit in the page column. */
+.smap-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 520px;
+  margin: auto;
+  padding: 24px;
+}
+.smap-state h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 18px/1.45 var(--sans);
+  color: var(--title);
+}
+.smap-state h3 > .icon {
+  color: var(--st-red-strong);
+}
+.smap-state p {
+  font: 400 15px/24px var(--read-font);
+}
+.smap-state .smap-quiet {
+  font: 400 14px/20px var(--sans);
+}
+
+/* Narrow windows: the detail moves under the graph and the body scrolls. */
+@media (max-width: 900px) {
+  dialog.session-map {
+    width: calc(100vw - 16px);
+    height: calc(100vh - 16px);
+  }
+  .smap-head {
+    padding: 0 8px 0 16px;
+  }
+  .smap-title {
+    padding-bottom: 8px;
+  }
+  .smap-title h2 {
+    font-size: 20px;
+  }
+  .smap-bar {
+    padding: 6px 16px 8px 12px;
+  }
+  .smap-key {
+    flex-basis: 100%;
+    margin-left: 0;
+    padding-left: 8px;
+  }
+  .smap-body {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .smap-graph {
+    flex: none;
+  }
+  .smap-canvas {
+    flex: none;
+    height: 300px;
+  }
+  .smap-list {
+    flex: none;
+    overflow: visible;
+    padding: 8px 16px 16px 12px;
+  }
+  .smap-caption {
+    max-width: calc(100% - 32px);
+    bottom: auto;
+    top: 12px;
+    left: 16px;
+  }
+  .smap-detail.peek {
+    flex: none;
+    overflow: visible;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    animation-name: none;
+  }
+  .smap-detail .peek-bar {
+    position: static;
+  }
+  .smap-detail-kind {
+    padding-left: 8px;
+  }
+  .smap-detail-body.peek-body {
+    padding: 4px 16px 24px;
+  }
+  .smap-actions {
+    padding: 12px 16px 16px;
+  }
+}

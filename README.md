@@ -1,10 +1,10 @@
-# Learning · Mac üçün ilk sınaq
+# Zehin · Mac üçün ilk sınaq
 
-Apple Silicon üçün Electron, Next.js və TypeScript. Learning müvəqqəti addır. Bu layihə əvvəlki MVP-dən ayrıdır.
+Apple Silicon üçün Electron, Next.js və TypeScript. Bu layihə əvvəlki MVP-dən ayrıdır.
 
 ## İşə salma
 
-Hazır tətbiq üçün `open dist/v1/mac-arm64/Learning.app` işlət. Mənbədən başlamaq üçün Node 26 ilə `npm ci`, Electron binary-si quraşdırılmayıbsa `node node_modules/electron/install.js`, sonra `npm run build` və `npm start` işlət. `npm test` məntiqi, `node smoke.cjs` müvəqqəti qovluqda real Electron pəncərəsini yoxlayır.
+Hazır tətbiq üçün `open dist/v1/mac-arm64/Zehin.app` işlət. Mənbədən başlamaq üçün Node 26 ilə `npm ci`, Electron binary-si quraşdırılmayıbsa `node node_modules/electron/install.js`, sonra `npm run build` və `npm start` işlət. `npm test` məntiqi, `node smoke.cjs` müvəqqəti qovluqda real Electron pəncərəsini yoxlayır.
 
 ## Pəncərə və qısayollar
 
@@ -24,7 +24,11 @@ Source Sans 3, JetBrains Mono və CMU Serif şriftləri tətbiqin içindədir. S
 
 ## Demo
 
-Yerel seçimi hazır türk dilində Python dərsidir. İlk suala 0, ikinciyə 8 yaz. Proqnozdan sonra 12 yaz, nümunə görünəndə tətbiqi bağlayıb aç. Eyni suala 36 cavabını ver. Ayrıca məşqdə 0 və 32 yaz. Başlıqdakı mövzu nöqtəsinə və ya Plan panelindəki mövzuya basıb sitatı və cəhdləri aç.
+**Yerel** rejimində ilk seçim **Python listelerini okumak · Uyarlanabilir** dərsidir. [Demo addımları](DEMO.md) iki fərqli əsaslandırmanı və sərbəst yoxlamanı göstərir. Dərs oflayn işləyir. Əsaslandırma yazıb dəstəklənən modeli seçəndə yalnız həmin cavab üçün “Bu yanıtı modelle incele” seçimini işarələyə bilərsən. Model əlçatan deyilsə saxlanmış cavabı təkrar yoxlat və ya “Yerel devam et” seç. Məşqdə “İpucu al” seçəndən sonra “Ön koşulu çalış · İlk konum” ilə təkrara keçə bilərsən. Düzgün cavabla qaralamana qayıdırsan.
+
+`npm run build` ardınca `node adaptive-smoke.cjs` işlət. Paket üçün `node adaptive-smoke.cjs dist/demo-v1/mac-arm64/Zehin.app/Contents/MacOS/Zehin` işlət. Şəkillər `dist/adaptive/screenshots` qovluğuna yazılır. `node map-smoke.cjs` Plan panelini və sessiya xəritəsini geniş və dar pəncərədə yoxlayır, şəkillərini də həmin qovluğa yazır.
+
+Klassik demo üçün **Python listelerini okumak** seç (sonuncu seçim). İlk suala 0, ikinciyə 8 yaz. Proqnozdan sonra 12 yaz, nümunə görünəndə tətbiqi bağlayıb aç. Eyni suala 36 cavabını ver. Ayrıca məşqdə 0 və 32 yaz. Başlıqdakı mövzu nöqtəsinə basıb sitatı və cəhdləri aç. Plan panelindəki mövzu həmin mövzunu sessiya xəritəsində seçir.
 
 ## Məhdudiyyətlər
 
@@ -50,7 +54,9 @@ Swift və FoundationModels tələb olunur. Apple Intelligence aktiv olmalıdır.
 
 ## Dərslərarası bilik xəritəsi
 
-Plan panelində və ya ⌘K siyahısında “Bilgi haritam” seç. Anlayış və ya hədəf adı ilə axtar. Seçilən anlayışın ilkin şərtlərinə və ondan asılı mövzulara keçmək üçün əlaqəli düymələrə bas. Dərsin adının altında həmin sessiyanın vəziyyəti, tam mənbədə işarələnmiş sitat və cəhdlər görünür. “Oturuma dön” yazdığın cavabı qoruyur.
+Plan panelindəki “Bilgi haritam ↗” bu sessiyanın xəritəsini dərsin üstündə açır. Sadə anlayışlar solda, onlara dayanan bacarıqlar sağdadır. Ox ön şərtdən ona dayanan bacarığa gedir. Qrafı sürükləyib sürüşdürmək, düymələrlə və ya ⌘ basılı saxlayıb təkərlə yaxınlaşdırmaq, “Sahaya sığdır” ilə əvvəlki görünüşə qaytarmaq olur. “Liste” eyni düyünləri və əlaqələri klaviatura ilə gəzmək üçündür. Düyün seçiləndə qısa izah, ön şərtlər, son uyğun cavab və vəziyyətin səbəbi görünür. Ön şərt düyünündə “Ön koşulu çalış” mövcud ön şərt axınını başladır. Yazdığın cavab saxlanır, ön şərt bitəndə əsas suala qayıdırsan və həmin cavab yardımlı sayılır. Sual açıq ikən xəritə izahları və cavab mətnlərini gizlədir. Bağımsız alıştırmada xəritəni açmaq həmin həlli yardımlı kimi qeyd edir, Plan bunu düymənin altında yazır.
+
+Bütün dərslərin ümumi qrafı xəritədəki “Tüm dersler”, başlıqdakı mövzu nöqtələri və ⌘K siyahısındakı “Bilgi haritam” ilə açılır. Anlayış və ya hədəf adı ilə axtar. Seçilən anlayışın ilkin şərtlərinə və ondan asılı mövzulara keçmək üçün əlaqəli düymələrə bas. Dərsin adının altında həmin sessiyanın vəziyyəti, tam mənbədə işarələnmiş sitat və cəhdlər görünür. “Oturuma dön” yazdığın cavabı qoruyur.
 
 Xəritə açılarkən yerli sessiyalardan qurulur. Eyni başlıq, eyni sitat və eyni məşq növü olan qeydlər bir anlayışda birləşir. Müxtəlif ifadələrlə yazılmış eyni fikir avtomatik tanınmır. Oxlar dərslərdə qeyd edilmiş ilkin şərtləri göstərir.
 
@@ -69,14 +75,14 @@ Tətbiq ilkin şərtləri müəyyənləşdirir. İlkin yoxlama və dərsdə bir 
 
 ## Köməkdən sonra sərbəst yoxlama
 
-Yeni Python, satış və düstur dərslərində məşqi köməklə bitirəndən sonra “Oturum özeti” ekranında həmin mövzunun yanındakı “Yeni soruyla dene” düyməsini seç. Hər mövzu üçün iki əlavə sual var. Səhv cavab verdikdə cari sual qalır. Yeni sualı köməksiz həll etdikdə mövzu bənövşəyi olur. Xəritədə hər cəhd öz sualı ilə saxlanır.
+Klassik Python, satış və düstur dərslərində məşqi köməklə bitirəndən sonra “Oturum özeti” ekranında həmin mövzunun yanındakı “Yeni soruyla dene” düyməsini seç. Hər mövzu üçün iki əlavə sual var. Səhv cavab verdikdə cari sual qalır. Yeni sualı köməksiz həll etdikdə mövzu bənövşəyi olur. Xəritədə hər cəhd öz sualı ilə saxlanır.
 
 Əlavə sualları olmayan köhnə sessiyalar, Apple yaddaş məşqləri və bulud modelinin yaratdığı dərslər bu seçimi göstərmir.
 
 
 ## Mac V1
 
-`npm run build` üç Swift köməkçisini də yığır. `npm run dist` imzasız Apple Silicon paketini və DMG-ni `dist/v1` qovluğuna yazır. `node smoke.cjs "$PWD/dist/v1/mac-arm64/Learning.app/Contents/MacOS/Learning"` paketlənmiş tətbiqi müvəqqəti yaddaşla yoxlayır.
+`npm run build` üç Swift köməkçisini də yığır. `npm run dist` imzasız Apple Silicon paketini və DMG-ni `dist/v1` qovluğuna yazır. `node smoke.cjs "$PWD/dist/v1/mac-arm64/Zehin.app/Contents/MacOS/Zehin"` paketlənmiş tətbiqi müvəqqəti yaddaşla yoxlayır.
 
 OpenAI API və OpenRouter Free açarları Keychain-də saxlanır. OpenRouter pulsuz modellərlə məhdudlaşır. Buludda dərs yaradanda hədəf və mətn seçilmiş xidmətə gedir. Səhvdən sonra “Gerekçemi incele” ilə ayrıca sorğu göndərilir. Yalnız sual, sitat, cavab və əsaslandırma istifadə edilir. Modelin verdiyi kateqoriya köməyi dəyişir, qiyməti dəyişmir.
 
@@ -94,4 +100,4 @@ Dərsdə səhv cavabdan və ya məşqdə kömək aldıqdan sonra “Ön koşulu 
 
 Ollama ilə dərs yaradılarkən hazır olan mövzuların başlıqları qaralama kimi görünür. Dərs yalnız bütün cavab alındıqdan, struktur və sitatlar yoxlandıqdan sonra açılır. Digər modellər hazır cavabı birdəfəlik göstərir.
 
-Python və satış nümunələrində dərs zamanı indekslərə basıb nəticəni dəyişmək və iki satış rəqəmi arasındakı fərqi vurğulamaq olur. Bilik xəritəsində oxlar ilkin mövzudan ondan asılı mövzuya gedir. Rəng həmin anlayışın son cəhdi olan dərsdəki vəziyyətini göstərir. Düyünü seçəndə yanında mənbə və hər dərsin cəhdləri olan kart açılır. Dar pəncərədə kart aşağıda görünür. “Liste” görünüşü anlayışları dərslər üzrə qovluqlarda, ox sayları ilə göstərir. Böyütmə düymələri görünüşü dəyişir. Klaviatura ilə keçid üçün Tab və Enter istifadə et.
+Klassik Python və satış nümunələrində dərs zamanı indekslərə basıb nəticəni dəyişmək və iki satış rəqəmi arasındakı fərqi vurğulamaq olur. Bilik xəritəsində oxlar ilkin mövzudan ondan asılı mövzuya gedir. Rəng həmin anlayışın son cəhdi olan dərsdəki vəziyyətini göstərir. Düyünü seçəndə yanında mənbə və hər dərsin cəhdləri olan kart açılır. Dar pəncərədə kart aşağıda görünür. “Liste” görünüşü anlayışları dərslər üzrə qovluqlarda, ox sayları ilə göstərir. Böyütmə düymələri görünüşü dəyişir. Klaviatura ilə keçid üçün Tab və Enter istifadə et.

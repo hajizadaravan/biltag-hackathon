@@ -7,10 +7,11 @@ const { _electron } = require("playwright"),
   assert = require("node:assert/strict");
 const root = fs.mkdtempSync("/tmp/learning-workspace-");
 const shots = process.env.LEARNING_SCREENSHOTS;
+fs.writeFileSync(root + "/languages.json", JSON.stringify({interfaceLanguage:"tr",defaultLearningLanguage:"auto"}));
 const env = { ...process.env, LEARNING_ROOT: root };
 delete env.ELECTRON_RUN_AS_NODE;
-const charcoal = "rgb(20, 20, 20)",
-  paper = "rgb(247, 246, 243)";
+const charcoal = "rgb(25, 25, 25)",
+  paper = "rgb(255, 255, 255)";
 let app, p;
 async function click(t) {
   await p.getByText(t, { exact: true }).first().click();
@@ -87,13 +88,13 @@ async function theme(name) {
   p.on("pageerror", (e) => console.error(e.message));
   await scheme("light");
   await size(1440, 900);
-  const start = p.getByRole("button", { name: "Derse başla →" });
+  const start = p.getByRole("button", { name: "Derse başla" });
   await start.waitFor();
   await p.waitForFunction(
     () => !document.querySelector(".composer-card .primary")?.disabled,
   );
-  // Charcoal is the first-launch theme even when macOS is light.
-  await background(charcoal);
+  // The first launch follows macOS.
+  await background(paper);
   await fits("start");
   await size(760, 600);
   await fits("start-compact");
@@ -109,7 +110,7 @@ async function theme(name) {
   await scheme("dark");
   await background(charcoal);
   await scheme("light");
-  await dialog.getByRole("button", { name: "Kağıt", exact: true }).click();
+  await dialog.getByRole("button", { name: "Açık", exact: true }).click();
   await dialog.getByRole("tab", { name: "Okuma" }).click();
   await dialog.getByRole("switch", { name: /serif/ }).waitFor();
   await dialog.getByRole("tab", { name: "Modeller" }).click();
@@ -121,6 +122,7 @@ async function theme(name) {
   await background(paper);
 
   await size(1440, 900);
+  await p.getByLabel("Örnek hedef").selectOption("2");
   await start.click();
   for (const x of ["0", "8", "son"]) await answer(x);
   await p.locator(".example-lab").waitFor();
@@ -129,7 +131,7 @@ async function theme(name) {
     .getByRole("button", { name: /İndeks 2/ })
     .click();
   await fits("lesson-light");
-  await theme("Kömür");
+  await theme("Koyu");
   await background(charcoal);
   await fits("lesson");
   await answer("12");
@@ -176,10 +178,10 @@ async function theme(name) {
   await p.keyboard.press("Meta+j");
   await panel.waitFor({ state: "detached" });
 
-  await theme("Kağıt");
+  await theme("Açık");
   await size(760, 600);
   await fits("lesson-compact-light");
-  await theme("Kömür");
+  await theme("Koyu");
   await fits("lesson-compact");
   await p.keyboard.press("Meta+j");
   await panel.waitFor();
@@ -212,7 +214,7 @@ async function theme(name) {
   assert.equal(await thinking.inputValue(), "Sıfırdan sayıyorum");
 
   await answer("36");
-  await click("Yeni sorularla çalış →");
+  await click("Yeni sorularla çalış");
   await p.locator(".phase-label[data-independent=true]").waitFor();
   await fits("practice");
   await p.keyboard.press("Meta+k");
@@ -222,7 +224,10 @@ async function theme(name) {
     assert.ok(!options.some((o) => o.includes(hidden)), hidden);
   await p.keyboard.press("Escape");
   await p.locator(".commands").waitFor({ state: "detached" });
-  assert.equal(await p.locator(".node, .map-link, form details").count(), 0);
+  assert.equal(
+    await p.locator(".node, .map-link:not([data-help]), form details").count(),
+    0,
+  );
   await p.keyboard.press("Meta+j");
   await p.getByText("Sıra sende").waitFor();
   assert.ok(await panel.getByRole("tab", { name: "Yan soru" }).isDisabled());
@@ -240,7 +245,7 @@ async function theme(name) {
   await p.locator("h2").filter({ hasText: "Oturum özeti" }).waitFor();
   await fits("summary");
 
-  await click("+ Yeni hedef");
+  await p.getByRole("button", { name: "Yeni hedef", exact: true }).first().click();
   await p.getByLabel("Örnek hedef").selectOption("1");
   await fits("start-second-goal");
   await start.click();
@@ -272,17 +277,17 @@ async function theme(name) {
   await p.locator(".relation-row").first().waitFor();
   await fits("map-list");
   await p.getByRole("button", { name: "Graf", exact: true }).click();
-  await theme("Kağıt");
+  await theme("Açık");
   await fits("map-light");
   await size(760, 600);
   await fits("map-compact-light");
   await size(1440, 900);
-  await click("← Oturuma dön");
+  await click("Oturuma dön");
   await p.getByRole("button", { name: "Model ayarları" }).first().click();
   await dialog.getByRole("button", { name: /Ollama/ }).click();
   await fits("settings-light");
   await dialog.getByRole("tab", { name: "Görünüm" }).click();
-  await dialog.getByRole("button", { name: "Kömür", exact: true }).click();
+  await dialog.getByRole("button", { name: "Koyu", exact: true }).click();
   await fits("settings");
   await p.keyboard.press("Escape");
   await p.locator(".preferences").waitFor({ state: "detached" });

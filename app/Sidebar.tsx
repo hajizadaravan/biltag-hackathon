@@ -1,6 +1,8 @@
+import { displayGoal, t, searchKey } from "./ui-i18n";
 import { useState } from "react";
 import { labels, type Course, type Session, type Topic } from "./model";
 import { Icon } from "./workspace";
+import { ZMark } from "./Wordmark";
 
 type Group = "Devam eden" | "Tamamlanan" | "Eski kayıtlar";
 const order: Group[] = ["Devam eden", "Tamamlanan", "Eski kayıtlar"];
@@ -12,6 +14,23 @@ const groupOf = (h: Course): Group =>
     : h.phase === "done"
       ? "Tamamlanan"
       : "Devam eden";
+const pageIcon = (c: Course) => (c.document ? "book-open" : "file-text");
+
+function RowState({ done, open }: { done: boolean; open: boolean }) {
+  if (done)
+    return (
+      <span className="row-state" data-tone="green">
+        <Icon name="circle-check" />
+      </span>
+    );
+  if (open)
+    return (
+      <span className="row-state">
+        <Icon name="circle-dashed" />
+      </span>
+    );
+  return null;
+}
 
 export function Sidebar({
   s,
@@ -41,11 +60,11 @@ export function Sidebar({
   close: () => void;
 }) {
   const [query, search] = useState("");
-  const q = query.trim().toLocaleLowerCase("tr");
+  const q = searchKey(query);
   const hit = (c: Course) =>
     !q ||
-    [c.goal, ...(independent ? [] : c.nodes.map((n) => n.title))].some((v) =>
-      v.toLocaleLowerCase("tr").includes(q),
+    [displayGoal(c), ...(independent ? [] : c.nodes.map((n) => n.title))].some((v) =>
+      searchKey(v).includes(q),
     );
   const history = (s?.history ?? [])
     .map((h, i) => ({ h, i }))
@@ -54,65 +73,79 @@ export function Sidebar({
   const open = s && hit(s);
   const empty = !open && !history.length;
   return (
-    <aside className="sidebar" aria-label="Oturumlar">
-      <div className="sidebar-top">
+    <aside className="sidebar" aria-label={t("Oturumlar")}>
+      <div className="sidebar-top" />
+      <div className="sidebar-head">
+        <span className="workspace">
+          <span className="workspace-mark">
+            <ZMark />
+          </span>
+          Zehin
+        </span>
         <button
-          className="icon-button"
+          className="icon-button sidebar-collapse"
           onClick={close}
-          aria-label="Kenar çubuğunu gizle"
+          aria-label={t("Kenar çubuğunu gizle")}
           aria-expanded="true"
-          title="Kenar çubuğunu gizle (⌘B)"
+          title={t("Kenar çubuğunu gizle (⌘B)")}
         >
-          <Icon name="sidebar" />
-        </button>
-      </div>
-      <div className="sidebar-actions">
-        <button
-          className="side-link"
-          aria-current={view === "start" ? "page" : undefined}
-          disabled={busy}
-          onClick={home}
-        >
-          <Icon name="home" />
-          Ana ekran
-        </button>
-        <button className="side-link" disabled={busy} onClick={newLesson}>
-          <span className="glyph">+</span> Yeni hedef
-        </button>
-        <button className="side-link" disabled={busy} onClick={newPractice}>
-          <span className="glyph">+</span> Yeni alıştırma
+          <Icon name="chevrons-left" />
         </button>
       </div>
       <label className="field-search sidebar-search">
-        <Icon name="search" size={14} />
+        <Icon name="search" />
         <input
           type="text"
-          aria-label="Oturum ara"
-          placeholder="Oturum ara"
+          aria-label={t("Oturum ara")}
+          placeholder={t("Oturum ara")}
           spellCheck={false}
           value={query}
           onChange={(e) => search(e.target.value)}
         />
       </label>
+      <div className="sidebar-actions">
+        <button
+          className="side-link"
+          data-nav="home"
+          aria-current={view === "start" ? "page" : undefined}
+          disabled={busy}
+          onClick={home}
+        >
+          <Icon name="home" />
+          {t("Ana ekran")}
+        </button>
+        <button className="side-link" disabled={busy} onClick={newLesson}>
+          <Icon name="plus" />
+          {t("Yeni hedef")}
+        </button>
+        <button className="side-link" disabled={busy} onClick={newPractice}>
+          <Icon name="pencil" />
+          {t("Yeni alıştırma")}
+        </button>
+      </div>
       <div className="sidebar-scroll">
         {open && (
           <div className="side-group">
-            <small>Açık</small>
+            <small>{t("Açık")}</small>
             <button
               className="session-open"
               aria-current={view === "lesson" ? "page" : undefined}
               disabled={busy}
               onClick={openSession}
             >
-              <span className="session-name">{s.goal}</span>
-              <em>
-                {independent
-                  ? labels.practice
-                  : (labels[s.phase] ?? "") +
-                    (s.phase !== "done" && s.phase !== "ready"
-                      ? " · " + (s.index + 1) + "/" + s.nodes.length
-                      : "")}
-              </em>
+              <Icon name={pageIcon(s)} />
+              <span className="row-text">
+                <span className="session-name">{displayGoal(s)}</span>
+                <em>
+                  {independent
+                    ? labels.practice
+                    : (labels[s.phase] ?? "") +
+                      (s.phase !== "done" && s.phase !== "ready"
+                        ? " · " + (s.index + 1) + "/" + s.nodes.length
+                        : "")}
+                </em>
+              </span>
+              <RowState done={s.phase === "done"} open />
             </button>
           </div>
         )}
@@ -121,14 +154,21 @@ export function Sidebar({
           if (!items.length) return null;
           return (
             <div className="side-group" key={group}>
-              <small>{group}</small>
+              <small>{t(group)}</small>
               {items.map(({ h, i }) => (
                 <details key={h.ordinal ?? i} className="previous">
                   <summary>
-                    <Icon name="chevron" size={12} />
-                    <span className="session-name">
-                      {(h.ordinal ?? i) + 1} · {h.goal}
+                    <span className="row-icon" aria-hidden="true">
+                      <Icon name={pageIcon(h)} className="row-page" />
+                      <Icon name="chevron" className="row-toggle" />
                     </span>
+                    <span className="session-name">
+                      {(h.ordinal ?? i) + 1} · {displayGoal(h)}
+                    </span>
+                    <RowState
+                      done={group === "Tamamlanan"}
+                      open={group === "Devam eden"}
+                    />
                   </summary>
                   <div className="previous-body">
                     {resumable(h) ? (
@@ -145,12 +185,12 @@ export function Sidebar({
                           onClick={() => resume(i)}
                         >
                           {h.phase === "done"
-                            ? "Özeti aç"
-                            : "Kaldığım yerden devam et"}
+                            ? t("Özeti aç")
+                            : t("Kaldığım yerden devam et")}
                         </button>
                       </>
                     ) : (
-                      <p>Eski kayıt · Yalnızca geçmiş</p>
+                      <p>{t("Eski kayıt · Yalnızca geçmiş")}</p>
                     )}
                     {!independent &&
                       h.nodes.map((x) => (
@@ -172,15 +212,15 @@ export function Sidebar({
         {empty && (
           <p className="empty-note">
             {q
-              ? "Bu aramayla eşleşen oturum yok."
-              : "Henüz ders yok. Başladığın dersler burada görünür."}
+              ? t("Bu aramayla eşleşen oturum yok.")
+              : t("Henüz ders yok. Başladığın dersler burada görünür.")}
           </p>
         )}
       </div>
       <div className="sidebar-bottom">
         <button className="side-link" disabled={busy} onClick={settings}>
           <Icon name="gear" />
-          Ayarlar
+          {t("Ayarlar")}
           <kbd>⌘,</kbd>
         </button>
       </div>

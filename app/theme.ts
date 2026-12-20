@@ -1,3 +1,4 @@
+import { t } from "./ui-i18n";
 export type Colors = {
   bg: string;
   card: string;
@@ -21,35 +22,36 @@ export type Appearance = {
 };
 
 export const presets: Preset[] = [
+  // The first two are what "follow macOS" picks for dark and light.
   {
     id: "komur",
-    name: "Kömür",
+    get name() { return t("Koyu"); },
     kind: "dark",
     colors: {
-      bg: "#141414",
-      card: "#1c1c1c",
-      hover: "#2a2a2a",
-      line: "#434343",
-      text: "#e6e6e6",
-      muted: "#8d8d8d",
+      bg: "#191919",
+      card: "#202020",
+      hover: "#2c2c2c",
+      line: "#2f2f2f",
+      text: "#d4d4d4",
+      muted: "#9b9b9b",
     },
   },
   {
     id: "kagit",
-    name: "Kağıt",
+    get name() { return t("Açık tema"); },
     kind: "light",
     colors: {
-      bg: "#f7f6f3",
-      card: "#ffffff",
-      hover: "#ebe9e4",
-      line: "#d4d1ca",
-      text: "#1f1e1c",
-      muted: "#6c6964",
+      bg: "#ffffff",
+      card: "#f7f6f3",
+      hover: "#efefed",
+      line: "#e9e9e7",
+      text: "#37352f",
+      muted: "#696863",
     },
   },
   {
     id: "gece",
-    name: "Gece",
+    get name() { return t("Gece"); },
     kind: "dark",
     colors: {
       bg: "#10141b",
@@ -62,7 +64,7 @@ export const presets: Preset[] = [
   },
   {
     id: "grafit",
-    name: "Grafit",
+    get name() { return t("Grafit"); },
     kind: "dark",
     colors: {
       bg: "#1e1f22",
@@ -70,7 +72,7 @@ export const presets: Preset[] = [
       hover: "#323439",
       line: "#4a4c52",
       text: "#e8e8ea",
-      muted: "#94969c",
+      muted: "#9b9da3",
     },
   },
   {
@@ -88,7 +90,7 @@ export const presets: Preset[] = [
   },
   {
     id: "orman",
-    name: "Orman",
+    get name() { return t("Orman"); },
     kind: "dark",
     colors: {
       bg: "#121714",
@@ -101,7 +103,7 @@ export const presets: Preset[] = [
   },
   {
     id: "bordo",
-    name: "Bordo",
+    get name() { return t("Bordo"); },
     kind: "dark",
     colors: {
       bg: "#1a1214",
@@ -114,7 +116,7 @@ export const presets: Preset[] = [
   },
   {
     id: "toprak",
-    name: "Toprak",
+    get name() { return t("Toprak"); },
     kind: "dark",
     colors: {
       bg: "#1a1612",
@@ -127,7 +129,7 @@ export const presets: Preset[] = [
   },
   {
     id: "kar",
-    name: "Kar",
+    get name() { return t("Kar"); },
     kind: "light",
     colors: {
       bg: "#f3f5f8",
@@ -135,12 +137,12 @@ export const presets: Preset[] = [
       hover: "#e5e9ee",
       line: "#cbd2da",
       text: "#1a1f26",
-      muted: "#636d79",
+      muted: "#5b6470",
     },
   },
   {
     id: "parsomen",
-    name: "Parşömen",
+    get name() { return t("Parşömen"); },
     kind: "light",
     colors: {
       bg: "#f2ebdc",
@@ -148,12 +150,12 @@ export const presets: Preset[] = [
       hover: "#e8dfcb",
       line: "#d2c5a9",
       text: "#2b2418",
-      muted: "#75695a",
+      muted: "#685d50",
     },
   },
   {
     id: "karsitlik",
-    name: "Yüksek karşıtlık",
+    get name() { return t("Yüksek karşıtlık"); },
     kind: "dark",
     colors: {
       bg: "#000000",
@@ -167,27 +169,32 @@ export const presets: Preset[] = [
 ];
 
 export const colorNames: Record<keyof Colors, string> = {
-  bg: "Arka plan",
-  card: "Kart",
-  hover: "Üzerine gelme",
-  line: "Çizgi",
-  text: "Metin",
-  muted: "İkincil metin",
+  get bg() { return t("Arka plan"); },
+  get card() { return t("Kart"); },
+  get hover() { return t("Üzerine gelme"); },
+  get line() { return t("Çizgi"); },
+  get text() { return t("Metin"); },
+  get muted() { return t("İkincil metin"); },
 };
 
 export const defaults: Appearance = {
-  theme: "komur",
+  theme: "system",
   overrides: {},
   font: "sans",
   size: 16,
   width: 720,
-  serifTitles: true,
+  serifTitles: false,
   compact: false,
   ligatures: false,
 };
 
 const key = "learning.appearance";
 const hex = /^#[0-9a-f]{6}$/iu;
+// Saved appearance carries a version. Older saves without one that still
+// hold the old default (komur) move to following macOS.
+const version = 2;
+const storedTheme = (v: Record<string, unknown>) =>
+  !v.v && v.theme === "komur" ? "system" : v.theme;
 
 function clean(value: unknown): Appearance {
   const v = (value && typeof value === "object" ? value : {}) as Record<
@@ -203,10 +210,11 @@ function clean(value: unknown): Appearance {
     typeof x === "number" && Number.isFinite(x)
       ? Math.min(max, Math.max(min, Math.round(x)))
       : fallback;
+  const theme = storedTheme(v);
   return {
     theme:
-      v.theme === "system" || presets.some((p) => p.id === v.theme)
-        ? (v.theme as string)
+      theme === "system" || presets.some((p) => p.id === theme)
+        ? (theme as string)
         : defaults.theme,
     overrides,
     font: ["sans", "serif", "mono", "system"].includes(v.font as string)
@@ -232,7 +240,7 @@ export function loadAppearance(): Appearance {
 
 export function saveAppearance(a: Appearance) {
   try {
-    localStorage.setItem(key, JSON.stringify(a));
+    localStorage.setItem(key, JSON.stringify({ ...a, v: version }));
   } catch {}
 }
 
@@ -242,7 +250,7 @@ export function resolvePreset(theme: string, dark: boolean): Preset {
 }
 
 const fonts = {
-  sans: '"Source Sans 3", -apple-system, "Helvetica Neue", sans-serif',
+  sans: 'Inter, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif',
   serif: '"CMU Serif", Georgia, serif',
   mono: '"JetBrains Mono", ui-monospace, Menlo, monospace',
   system: '-apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif',
@@ -257,7 +265,7 @@ export function applyAppearance(a: Appearance, dark: boolean) {
     root.style.setProperty("--" + name, value);
   root.style.setProperty("--read-font", fonts[a.font]);
   root.style.setProperty("--read-size", a.size + "px");
-  root.style.setProperty("--read-line", Math.round(a.size * 1.5) + "px");
+  root.style.setProperty("--read-line", Math.round(a.size * 1.6) + "px");
   root.style.setProperty("--lesson-width", a.width + "px");
   root.style.setProperty(
     "--title-font",
@@ -287,7 +295,7 @@ export function importTheme(text: string, a: Appearance): Appearance {
   try {
     data = JSON.parse(text);
   } catch {
-    throw Error("Tema JSON olarak okunamadı.");
+    throw Error(t("Tema JSON olarak okunamadı."));
   }
   const colors = (data?.colors ?? {}) as Record<string, unknown>;
   const overrides: Partial<Colors> = {};
@@ -295,7 +303,7 @@ export function importTheme(text: string, a: Appearance): Appearance {
     const value = colors[name];
     if (typeof value !== "string" || !hex.test(value))
       throw Error(
-        "Temada altı renk de #RRGGBB biçiminde olmalı: " +
+        t("Temada altı renk de #RRGGBB biçiminde olmalı: ") +
           Object.keys(colorNames).join(", ") +
           ".",
       );
@@ -312,9 +320,10 @@ export function importTheme(text: string, a: Appearance): Appearance {
 export const themeScript = `(() => {
   try {
     const presets = ${JSON.stringify(presets)};
-    const a = JSON.parse(localStorage.getItem(${JSON.stringify(key)}) || "{}");
+    const a = JSON.parse(localStorage.getItem(${JSON.stringify(key)}) || "{}") || {};
     const dark = matchMedia("(prefers-color-scheme: dark)").matches;
-    const p = a.theme === "system" ? presets[dark ? 0 : 1] : presets.find((x) => x.id === a.theme) || presets[0];
+    const theme = !a.v && a.theme === "komur" ? "system" : a.theme;
+    const p = presets.find((x) => x.id === theme) || presets[dark ? 0 : 1];
     const c = Object.assign({}, p.colors, a.overrides || {});
     const r = document.documentElement;
     r.dataset.kind = p.kind;

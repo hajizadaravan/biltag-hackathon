@@ -1,0 +1,72 @@
+.language-settings .pref-desc {
+  display: block;
+  margin-top: 2px;
+  max-width: 320px;
+}
+select.language-picker {
+  appearance: none;
+  max-width: 100%;
+  min-height: 29px;
+  padding: 3px 27px 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  font: 500 13px/20px var(--sans);
+  cursor: pointer;
+  background-color: transparent;
+}
+.language-settings select.language-picker {
+  min-width: 143px;
+  flex: none;
+}
+.language-row,
+.language-row label,
+.pdf-review {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  color: var(--muted);
+  font: 400 14px/20px var(--sans);
+}
+.language-row {
+  justify-content: space-between;
+}
+.detected-language {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.language-confirm {
+  width: min(360px, 90vw);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 32px #0002;
+  padding: 22px;
+  font: 400 14px/21px var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  margin: auto;
+}
+.language-confirm p {
+  color: var(--muted);
+  margin: 9px 0 14px;
+}
+.language-confirm::backdrop {
+  background: #0004;
+}
+.language-confirm > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
+.pdf-review {
+  padding: 9px 0;
+  justify-content: space-between;
+}
+.pdf-review strong {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  flex: 1;
+  color: var(--text);
+}

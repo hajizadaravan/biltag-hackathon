@@ -3,9 +3,8 @@
 const maxWireBytes = 16 * 1024 * 1024;
 const maxRecordLength = 1024 * 1024;
 const maxTitleLength = 160;
-const maxTitles = 6;
 
-function trackTitles(onProgress) {
+function trackTitles(onProgress, language) {
   const titles = [];
   let offset = 0;
   let nodeStart = -1;
@@ -48,9 +47,11 @@ function trackTitles(onProgress) {
             title &&
             title.length <= maxTitleLength &&
             !/[\x00-\x1f\x7f\u2028\u2029]/u.test(title)
-          )
+          ) {
+            const { assertLessonLanguage } = require("./ai-language.cjs");
+            assertLessonLanguage(language, node);
             titles.push(title);
-          if (titles.length === maxTitles) ended = true;
+          }
         }
         if (depth === 0) ended = true;
       }
@@ -59,13 +60,17 @@ function trackTitles(onProgress) {
   };
 }
 
-async function readOllamaStream(body, maxOutput, onProgress) {
+async function readOllamaStream(
+  body,
+  maxOutput,
+  { onProgress, language, onChunk } = {},
+) {
   const invalid = () =>
     new Error("Ollama did not return a complete local response");
   if (!body) throw invalid();
 
   const decoder = new TextDecoder("utf-8", { fatal: true });
-  const updateTitles = trackTitles(onProgress);
+  const updateTitles = onProgress && trackTitles(onProgress, language);
   let wireBytes = 0;
   let outputBytes = 0;
   let pending = "";
@@ -99,10 +104,11 @@ async function readOllamaStream(body, maxOutput, onProgress) {
     if (outputBytes > maxOutput) throw invalid();
     output += result.response;
     done = result.done;
-    updateTitles(output);
+    updateTitles?.(output);
   }
 
   for await (const chunk of body) {
+    if (chunk.byteLength) onChunk?.();
     wireBytes += chunk.byteLength;
     if (wireBytes > maxWireBytes) throw invalid();
     try {

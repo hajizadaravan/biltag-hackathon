@@ -144,10 +144,11 @@ function lessonText(model, data) {
     return choice.message?.content;
 }
 
-async function complete(model, instructions, input) {
+async function complete(model, instructions, input, language) {
   checkProvider(model);
   if (typeof instructions !== "string" || typeof input !== "string")
     throw new Error("Bulut isteğinin içeriği geçersiz.");
+  instructions = require("./ai-language.cjs").withLanguage(instructions, language);
   if (Buffer.byteLength(instructions) + Buffer.byteLength(input) > maxInputBytes)
     throw new Error("Bulut isteği boyut sınırını aştı.");
   const body = JSON.stringify(requestBody(model, instructions, input));
