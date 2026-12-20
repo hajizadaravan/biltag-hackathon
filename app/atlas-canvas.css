@@ -127,7 +127,7 @@
   z-index: 1;
 }
 .atlas-dot {
-  --ring: transparent;
+  --ring: inherit;
   display: grid;
   place-items: center;
   width: var(--diameter);
