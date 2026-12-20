@@ -46,7 +46,7 @@ export const presets: Preset[] = [
       hover: "#efefed",
       line: "#e9e9e7",
       text: "#37352f",
-      muted: "#6f6e69",
+      muted: "#696863",
     },
   },
   {
@@ -72,7 +72,7 @@ export const presets: Preset[] = [
       hover: "#323439",
       line: "#4a4c52",
       text: "#e8e8ea",
-      muted: "#94969c",
+      muted: "#9b9da3",
     },
   },
   {
@@ -137,7 +137,7 @@ export const presets: Preset[] = [
       hover: "#e5e9ee",
       line: "#cbd2da",
       text: "#1a1f26",
-      muted: "#636d79",
+      muted: "#5b6470",
     },
   },
   {
@@ -150,7 +150,7 @@ export const presets: Preset[] = [
       hover: "#e8dfcb",
       line: "#d2c5a9",
       text: "#2b2418",
-      muted: "#75695a",
+      muted: "#685d50",
     },
   },
   {

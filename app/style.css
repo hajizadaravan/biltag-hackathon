@@ -14,11 +14,14 @@
   --line-strong: color-mix(in srgb, var(--line) 70%, var(--text));
   --fill: color-mix(in srgb, var(--text) 4%, var(--bg));
   --accent: #2383e2;
-  --accent-hover: color-mix(in srgb, var(--accent) 92%, black);
+  /* Primary button fill. Darker than the accent so white text reaches 4.5:1. */
+  --accent-fill: #1f74c9;
+  --accent-hover: color-mix(in srgb, var(--accent-fill) 92%, black);
   --accent-text: #ffffff;
-  /* Disabled primary: a pale accent with readable text, not white on light blue. */
-  --accent-disabled: color-mix(in srgb, var(--accent) 16%, var(--bg));
-  --accent-disabled-text: color-mix(in srgb, var(--accent) 70%, var(--text));
+  /* Disabled primary: a neutral fill that does not read as clickable. */
+  --accent-disabled: color-mix(in srgb, var(--text) 7%, var(--bg));
+  --accent-disabled-text: color-mix(in srgb, var(--muted) 75%, var(--bg));
+  --knob: #ffffff;
   --link: #529cca;
   --selection: rgba(35, 131, 226, 0.45);
   --selected: color-mix(in srgb, var(--accent) 14%, var(--bg));
@@ -43,6 +46,21 @@
   --st-brown-strong: #a27763;
   --st-pink: #4e2c3c;
   --st-pink-strong: #d15796;
+  /* Lecture groups in graphs: warm grays, so hue always means a learning state. */
+  --cluster-0: var(--st-gray-strong);
+  --cluster-1: color-mix(in srgb, var(--st-brown-strong) 55%, var(--st-gray-strong));
+  --cluster-2: color-mix(in srgb, var(--st-gray-strong) 78%, var(--text));
+  --cluster-3: color-mix(in srgb, var(--st-brown-strong) 30%, var(--st-gray-strong));
+  --cluster-4: color-mix(in srgb, var(--st-gray-strong) 72%, var(--bg));
+  --cluster-5: color-mix(in srgb, var(--st-brown-strong) 85%, var(--text));
+  --cluster-6: color-mix(in srgb, var(--st-gray-strong) 80%, var(--bg));
+  --cluster-7: color-mix(in srgb, var(--st-brown-strong) 60%, var(--bg));
+  /* Small text in a state color. */
+  --st-red-text: #e97471;
+  --st-purple-text: #ab82db;
+  --st-green-text: #4dab6f;
+  --st-yellow-text: #c19138;
+  --st-blue-text: #5b9fd0;
 
   --shadow-menu: 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent),
     0 3px 6px rgba(0, 0, 0, 0.4), 0 9px 24px rgba(0, 0, 0, 0.5);
@@ -105,15 +123,21 @@
   --st-purple: #f6f3f9;
   --st-purple-strong: #9065b0;
   --st-yellow: #fbf3db;
-  --st-yellow-strong: #cb912f;
+  --st-yellow-strong: #ad7c28;
   --st-orange: #fbecdd;
-  --st-orange-strong: #d9730d;
+  --st-orange-strong: #c06509;
   --st-red: #fdebec;
   --st-red-strong: #d44c47;
   --st-brown: #f4eeee;
   --st-brown-strong: #9f6b53;
   --st-pink: #faf1f5;
   --st-pink-strong: #c14c8a;
+  /* At least 4.5:1 on --bg and --card in every light preset. */
+  --st-red-text: #be3d38;
+  --st-purple-text: #7f56a1;
+  --st-green-text: #3b7356;
+  --st-yellow-text: #8a5d10;
+  --st-blue-text: #2b6f97;
 
   --shadow-menu: 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent),
     0 3px 6px rgba(15, 15, 15, 0.08), 0 9px 24px rgba(15, 15, 15, 0.12);
@@ -223,10 +247,10 @@ hr {
 ::selection {
   background: var(--selection);
 }
-:focus {
+:focus:not(:focus-visible) {
   outline: none;
 }
-:where(:focus-visible) {
+:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -282,8 +306,9 @@ kbd {
   white-space: nowrap;
 }
 kbd > .icon {
-  width: 12px;
-  height: 12px;
+  width: 16px;
+  height: 16px;
+  margin: 0 -2px;
 }
 .visually-hidden {
   position: absolute !important;
@@ -372,8 +397,8 @@ button:disabled {
 }
 button.primary,
 button.go {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
   color: var(--accent-text);
 }
 button.primary:not(:disabled):hover,
@@ -396,7 +421,7 @@ button.quiet:not(:disabled):hover {
   color: var(--text);
 }
 button.destructive {
-  color: var(--st-red-strong);
+  color: var(--st-red-text);
 }
 .icon-button {
   width: 28px;
@@ -447,6 +472,10 @@ button.destructive {
 .icon {
   flex: none;
 }
+/* Keep the 1.5 px stroke at any rendered size. */
+.icon :is(path, circle, line, rect, polyline, polygon, ellipse) {
+  vector-effect: non-scaling-stroke;
+}
 
 /* Fields. Zero specificity so any component rule wins. */
 :where(
@@ -489,11 +518,9 @@ button.destructive {
   color: var(--muted);
   opacity: 1;
 }
-:where(
-    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]),
-    textarea,
-    select
-  ):focus-visible {
+input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]):focus-visible,
+textarea:focus-visible,
+select:focus-visible {
   outline: none;
   border-color: var(--accent);
   box-shadow: var(--focus-ring);
@@ -501,14 +528,14 @@ button.destructive {
 :where(select) {
   appearance: none;
   padding-right: 28px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239b9b9b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239b9b9b' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 8px center;
-  background-size: 14px 14px;
+  background-size: 16px 16px;
   cursor: pointer;
 }
 :where(:root[data-kind="light"] select) {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236f6e69' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23696863' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 /* A model picker or filter that reads like a quiet button. */
 select.quiet {
@@ -550,7 +577,7 @@ select.quiet:hover {
 }
 .field-search kbd {
   border-color: transparent;
-  color: var(--faint);
+  color: var(--muted);
 }
 
 /* Segmented control and view tabs: quiet buttons, the active one filled. */
@@ -607,6 +634,11 @@ select.quiet:hover {
   background: none;
   box-shadow: inset 0 -2px 0 var(--text);
 }
+/* Tab rows scroll sideways, so the focus ring sits inside the tab. */
+.view-tabs > :focus-visible,
+.segmented > :focus-visible {
+  outline-offset: -2px;
+}
 
 /* Floating card over a canvas (map lists, inspectors). */
 .float-card {
@@ -633,9 +665,14 @@ select.quiet:hover {
   text-overflow: ellipsis;
 }
 .pill > .icon {
-  width: 12px;
-  height: 12px;
+  width: 16px;
+  height: 16px;
   color: var(--tone-strong, var(--st-gray-strong));
+}
+/* A state pill carries its icon as the non-color cue, so it gets room for 16 px. */
+.pill:has(> .icon, > .atlas-mark) {
+  height: 24px;
+  padding-left: 4px;
 }
 /* Mention chip: a reference to another page or a quote, inline in text. */
 .chip {
@@ -653,9 +690,13 @@ select.quiet:hover {
   vertical-align: baseline;
 }
 .chip > .icon {
-  width: 12px;
-  height: 12px;
+  width: 16px;
+  height: 16px;
   color: var(--muted);
+}
+.chip:has(> .icon, > .atlas-mark) {
+  min-height: 24px;
+  padding-left: 4px;
 }
 button.chip {
   min-height: 22px;
@@ -672,6 +713,12 @@ button.chip:not(:disabled):hover {
   margin: 0 0 24px;
   padding: 0 0 12px;
   border-bottom: 1px solid var(--line);
+}
+/* With nothing between the page header and the docked question, the dock's
+   own hairline is the only rule. */
+.flow:not(:has(> .page-head ~ :not(.current:empty))) > .page-head > .props {
+  margin-bottom: 0;
+  border-bottom: 0;
 }
 .props.bare {
   margin-bottom: 0;
@@ -810,7 +857,7 @@ button.switch:not(:disabled):hover {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: #ffffff;
+  background: var(--knob);
   transition: transform 120ms ease-out;
 }
 .switch[aria-checked="true"] > i {
@@ -942,9 +989,36 @@ input[type="range"]:disabled {
   width: 1px;
   background: var(--line);
 }
+/* The zoom readout groups with its minus and plus buttons. */
+.toolbar-float > output::before,
+.toolbar-float > output + *::before,
+.toolbar-float > .zoom-value::before,
+.toolbar-float > .zoom-value + *::before {
+  display: none;
+}
 .toolbar-float output {
   padding: 0 6px;
-  font: 400 12px/16px var(--mono);
+  font: 400 12px/16px var(--sans);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Zoom bar: the same on every map. */
+.zoom-bar .zoom-value {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 28px;
+  padding: 0 6px;
+  color: var(--muted);
+  font: 400 12px/16px var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+.zoom-bar button.zoom-value:not(:disabled):hover {
+  color: var(--text);
+}
+.zoom-bar .zoom-fit > .icon {
   color: var(--muted);
 }
 
@@ -1002,10 +1076,7 @@ dialog {
   color: var(--text);
 }
 dialog::backdrop {
-  background: rgba(0, 0, 0, 0.6);
-}
-:root[data-kind="light"] dialog::backdrop {
-  background: rgba(15, 15, 15, 0.4);
+  background: var(--backdrop);
 }
 dialog.dialog {
   padding: 0;
@@ -1119,7 +1190,7 @@ table.table {
   background: var(--selected);
 }
 .table .num {
-  font: 400 13px/20px var(--mono);
+  font: 400 14px/20px var(--sans);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1193,10 +1264,22 @@ main.view {
   flex: none;
 }
 .bar-new {
-  min-height: 28px;
-  padding: 0 8px;
-  border-color: transparent;
-  color: var(--text);
+  color: var(--muted);
+}
+/* Home has no breadcrumb, so its bar stays an empty margin, never a ruled band. */
+.home .view-bar {
+  animation: none;
+  border-bottom-color: transparent;
+}
+.topic-dots-label {
+  margin-right: 4px;
+  color: var(--muted);
+  font: 400 12px/16px var(--sans);
+}
+@media (max-width: 900px) {
+  .topic-dots-label {
+    display: none;
+  }
 }
 /* Breadcrumb: the lesson, then where you are in it. */
 .view-title {
@@ -1207,7 +1290,7 @@ main.view {
   padding: 0 4px;
   overflow: hidden;
 }
-.view-title h1 {
+.view-title :is(h1, .crumb) {
   flex: 0 1 auto;
   min-width: 0;
   font: 400 14px/20px var(--sans);
@@ -1228,7 +1311,7 @@ main.view {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.view-title h1 + p::before {
+.view-title :is(h1, .crumb) + p::before {
   content: "/";
   margin: 0 6px;
   color: var(--faint);
@@ -1246,7 +1329,7 @@ main.view {
 }
 .palette-trigger kbd {
   border-color: transparent;
-  color: var(--faint);
+  color: var(--muted);
 }
 .back-button {
   min-height: 28px;
@@ -1396,7 +1479,7 @@ main.view {
   height: auto;
   padding: 0;
   border: 0;
-  color: var(--faint);
+  color: var(--muted);
 }
 .sidebar-scroll {
   flex: 1;
@@ -1618,6 +1701,29 @@ main.view {
   flex: none;
   color: var(--tone-strong, var(--muted));
 }
+/* Wins over row rules that color their child spans. */
+.state-icon[data-tone] {
+  color: var(--tone-strong);
+}
+
+/* State key: icon in the state color, muted label. */
+.state-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font: 400 12px/16px var(--sans);
+}
+.state-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
 
 /* Home: the composer as a page block, then the graph as an embedded view. */
 .home-scroll {
@@ -1656,13 +1762,8 @@ main.view {
   gap: 8px;
 }
 .home-steps span {
-  display: inline-grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-xs);
-  font: 500 12px/1 var(--sans);
+  color: var(--text);
+  font: 500 14px/20px var(--sans);
   font-variant-numeric: tabular-nums;
 }
 .composer-card {
@@ -1956,9 +2057,8 @@ main.view {
   padding: 24px;
 }
 .home .dependency-zoom {
-  top: 12px;
   right: 12px;
-  bottom: auto;
+  bottom: 12px;
 }
 .home-list {
   padding: 12px 16px;
@@ -2036,6 +2136,23 @@ main.view {
   .meta-strip:not([data-row]) .meta-where {
     display: none;
   }
+}
+/* Under each question the strip is a quiet footnote, not a second toolbar. */
+.meta-strip:not([data-row]) .meta-model select,
+.meta-strip:not([data-row]) .meta-button {
+  font: 400 12px/16px var(--sans);
+}
+.meta-strip:not([data-row]) .meta-where.pill {
+  padding: 0 2px;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+.meta-strip:not([data-row]) .meta-where.pill > .icon {
+  display: none;
+}
+.meta-strip:not([data-row]) .icon {
+  color: var(--faint);
 }
 .meta-strip[data-row] {
   width: auto;
@@ -2364,26 +2481,6 @@ main.view {
   border-radius: var(--radius-md);
   font: 400 14px/20px var(--read-font);
 }
-@container (min-width: 600px) {
-  .question-card[data-split] .card-grid {
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    grid-template-areas:
-      "question answer"
-      "thinking answer";
-    column-gap: 24px;
-  }
-  .question-card[data-split] .card-question {
-    grid-area: question;
-  }
-  .question-card[data-split] .card-answer {
-    grid-area: answer;
-  }
-  .question-card[data-split] .card-thinking {
-    grid-area: thinking;
-    align-self: end;
-  }
-}
 .card-foot {
   display: flex;
   align-items: center;
@@ -2457,17 +2554,15 @@ details.source > .toggle-body {
   color: var(--st-green-strong);
 }
 
-/* Confidence: its own number, kept apart from correctness. */
+/* Confidence: its own number, kept apart from correctness. One row in every
+   lesson: label, track, value. Snap stops show as ticks under the track. */
 .confidence {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    "label value"
-    "range range"
-    "stops stops";
+  grid-template-columns: auto minmax(120px, 240px) auto;
+  grid-template-areas: "label range value";
+  justify-content: start;
   align-items: center;
   column-gap: 12px;
-  row-gap: 4px;
 }
 .confidence-label {
   grid-area: label;
@@ -2483,30 +2578,7 @@ details.source > .toggle-body {
   text-align: right;
   color: var(--text);
   font: 500 14px/20px var(--sans);
-}
-.confidence-stops {
-  grid-area: stops;
-  position: relative;
-  height: 16px;
-  margin: 0 7px;
-}
-.confidence-stops li {
-  position: absolute;
-  transform: translateX(-50%);
-  color: var(--muted);
-  font: 400 12px/16px var(--sans);
   font-variant-numeric: tabular-nums;
-}
-/* The end labels line up with the ends of the track, not the thumb center. */
-.confidence-stops li:first-child {
-  transform: translateX(-7px);
-}
-.confidence-stops li:last-child {
-  transform: translateX(calc(7px - 100%));
-}
-.confidence-stops li[data-on] {
-  color: var(--text);
-  font-weight: 500;
 }
 
 /* Right panel: docked beside the page, or floating over it. */
@@ -2521,6 +2593,27 @@ details.source > .toggle-body {
   border-left: 1px solid var(--line);
   background: var(--bg);
   animation: peek-in 180ms var(--ease-out) both;
+  container: panel / inline-size;
+}
+@container panel (max-width: 400px) {
+  .panel-tabs.view-tabs.underline {
+    gap: 10px;
+  }
+  .panel-tabs > button > .icon {
+    display: none;
+  }
+}
+.panel-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font: 400 12px/16px var(--sans);
+}
+.panel-note > .icon {
+  flex: none;
+  margin-top: 1px;
 }
 .right-panel[data-mode="floating"] {
   position: absolute;
@@ -2731,7 +2824,7 @@ div.plan-topic {
   margin-top: 8px;
 }
 .practice-rail > .tiny-label {
-  color: var(--st-purple-strong);
+  color: var(--st-purple-text);
 }
 .practice-rail h2 {
   font: 600 18px/1.45 var(--sans);
@@ -2884,7 +2977,7 @@ div.plan-topic {
   font: 400 12px/16px var(--sans);
 }
 .reply[data-error] p {
-  color: var(--st-red-strong);
+  color: var(--st-red-text);
 }
 .reply.pending p {
   color: var(--muted);
@@ -2986,6 +3079,16 @@ div.plan-topic {
 }
 
 /* Knowledge map */
+/* View switch under the header, in the same place as the atlas view tabs. */
+.map-views {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+}
 .map-body {
   position: relative;
   flex: 1;
@@ -3025,9 +3128,10 @@ div.plan-topic {
 }
 .map-concepts nav em {
   display: block;
-  font: 400 11px/16px var(--mono);
+  font: 400 12px/16px var(--sans);
   font-style: normal;
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 .map-canvas {
   position: relative;
@@ -3053,13 +3157,14 @@ div.plan-topic {
 }
 .map[data-wide="true"] .dependency-zoom {
   right: 404px;
+  bottom: 12px;
 }
 .map[data-wide="true"] .dependency-legend {
   position: absolute;
   left: 272px;
   bottom: 12px;
   z-index: 3;
-  max-width: calc(100% - 272px - 404px - 120px);
+  max-width: calc(100% - 272px - 404px - 228px);
 }
 .map[data-wide="true"] .map-inspector {
   position: absolute;
@@ -3154,8 +3259,9 @@ div.plan-topic {
 .map-inspector article summary {
   display: block;
   cursor: pointer;
-  font: 500 12.5px/18px var(--mono);
+  font: 500 13px/18px var(--sans);
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 .topic-links summary:hover,
 .map-inspector article summary:hover {
@@ -3185,7 +3291,7 @@ div.plan-topic {
 .relations em {
   font-style: normal;
   font-size: 14px;
-  color: var(--faint);
+  color: var(--muted);
 }
 .inspector-quote {
   display: flex;
@@ -3233,36 +3339,29 @@ mark {
 .evidence {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 8px 0 8px 12px;
-  border-left: 2px solid var(--line-soft);
+  gap: 4px;
+  padding: 8px 0;
 }
-.evidence[data-result="yes"] {
-  border-left-color: var(--green);
+.evidence + .evidence {
+  border-top: 1px solid var(--line);
 }
-.evidence[data-result="no"] {
-  border-left-color: var(--red);
+.evidence-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 .evidence small,
 .evidence time {
-  font: 400 11px/16px var(--mono);
+  font: 400 12px/16px var(--sans);
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 .evidence p {
   font: 400 14px/20px var(--read-font);
 }
 .evidence-answer strong {
   font: 600 14px/20px var(--read-font);
-}
-.evidence-answer span {
-  font: 600 12.5px var(--mono);
-  color: var(--muted);
-}
-.evidence[data-result="yes"] .evidence-answer span {
-  color: var(--green);
-}
-.evidence[data-result="no"] .evidence-answer span {
-  color: var(--red);
 }
 .evidence-reason {
   color: var(--muted);
@@ -3288,14 +3387,6 @@ mark {
 .relation-row > summary::-webkit-details-marker {
   display: none;
 }
-.folder > summary::before {
-  content: "▸";
-  font: 400 11px var(--mono);
-  color: var(--muted);
-}
-.folder[open] > summary::before {
-  content: "▾";
-}
 .folder > summary:hover {
   background: var(--hover);
 }
@@ -3304,9 +3395,10 @@ mark {
 }
 .folder > summary em {
   margin-left: auto;
-  font: 400 11px var(--mono);
+  font: 400 12px var(--sans);
   font-style: normal;
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 .folder ul {
   display: flex;
@@ -3336,8 +3428,9 @@ mark {
 .relation-marks {
   display: inline-flex;
   gap: 10px;
-  font: 400 11px var(--mono);
+  font: 400 12px var(--sans);
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 .relation-body {
   display: flex;
@@ -3364,7 +3457,8 @@ mark {
   border-color: var(--line-soft);
 }
 .relation-body .row-open {
-  font: 500 12.5px var(--mono);
+  font: 500 13px var(--sans);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Command list */
@@ -3533,6 +3627,9 @@ dialog.commands footer kbd {
   }
   .view-bar {
     border-bottom-color: var(--line);
+  }
+  .home .view-bar {
+    border-bottom-color: transparent;
   }
 }
 

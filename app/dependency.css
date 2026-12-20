@@ -43,30 +43,30 @@
   stroke-width: 1.5;
 }
 
-/* One hue per lesson, from the state strong colors. */
+/* One neutral tint per lesson; hue is reserved for learning states. */
 .dependency-map [data-hue] {
-  --hue: var(--st-blue-strong);
+  --hue: var(--cluster-0);
 }
 .dependency-map [data-hue="1"] {
-  --hue: var(--st-green-strong);
+  --hue: var(--cluster-1);
 }
 .dependency-map [data-hue="2"] {
-  --hue: var(--st-purple-strong);
+  --hue: var(--cluster-2);
 }
 .dependency-map [data-hue="3"] {
-  --hue: var(--st-orange-strong);
+  --hue: var(--cluster-3);
 }
 .dependency-map [data-hue="4"] {
-  --hue: var(--st-yellow-strong);
+  --hue: var(--cluster-4);
 }
 .dependency-map [data-hue="5"] {
-  --hue: var(--st-brown-strong);
+  --hue: var(--cluster-5);
 }
 .dependency-map [data-hue="6"] {
-  --hue: var(--st-pink-strong);
+  --hue: var(--cluster-6);
 }
 .dependency-map [data-hue="7"] {
-  --hue: var(--st-red-strong);
+  --hue: var(--cluster-7);
 }
 .dependency-cluster {
   position: absolute;
@@ -173,28 +173,7 @@
   bottom: 16px;
   z-index: 3;
 }
-.dependency-zoom button.zoom-value {
-  min-width: 48px;
-  padding: 0 6px;
-  color: var(--muted);
-  font: 400 12px/16px var(--mono);
-  font-variant-numeric: tabular-nums;
-}
 
-/* State key: small icons with muted labels. */
-.dependency-legend {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 14px;
-  color: var(--muted);
-  font: 400 12px/16px var(--sans);
-}
-.dependency-legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
 .map[data-wide="true"] .dependency-legend {
   min-height: 32px;
   padding: 6px 12px;
@@ -211,9 +190,6 @@
   min-height: 34px;
   padding: 4px 6px 4px 4px;
   border-radius: var(--radius-sm);
-}
-.relation-list .folder > summary::before {
-  display: none;
 }
 .relation-list .folder-chevron {
   flex: none;

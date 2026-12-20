@@ -96,7 +96,7 @@
 }
 .example-lab-chart strong {
   min-width: 72px;
-  font: 500 13px/18px var(--mono);
+  font: 500 13px/18px var(--sans);
   font-variant-numeric: tabular-nums;
 }
 .example-lab-bar-track {
