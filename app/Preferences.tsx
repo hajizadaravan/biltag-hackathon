@@ -144,6 +144,7 @@ function AppearanceSection({
           <button
             type="button"
             className="theme-swatch system"
+            data-theme="system"
             aria-pressed={a.theme === "system"}
             onClick={() => set({ ...a, theme: "system", overrides: {} })}
           >
@@ -158,6 +159,7 @@ function AppearanceSection({
               type="button"
               key={p.id}
               className="theme-swatch"
+              data-theme={p.id}
               aria-pressed={a.theme === p.id}
               onClick={() => set({ ...a, theme: p.id, overrides: {} })}
             >
@@ -203,14 +205,22 @@ function AppearanceSection({
       </section>
       <section className="pref-block">
         <h3 className="pref-title">{t("Tema dosyası")}</h3>
-        <textarea
-          className="theme-json"
-          aria-label={t("Tema JSON")}
-          spellCheck={false}
-          rows={6}
-          value={json}
-          onChange={(e) => setEdited(e.target.value)}
-        />
+        <details className="toggle theme-file">
+          <summary>
+            <Icon name="chevron-right" />
+            {t("Tema JSON")}
+          </summary>
+          <div className="toggle-body">
+            <textarea
+              className="theme-json"
+              aria-label={t("Tema JSON")}
+              spellCheck={false}
+              rows={6}
+              value={json}
+              onChange={(e) => setEdited(e.target.value)}
+            />
+          </div>
+        </details>
         <div className="pref-buttons">
           <button
             type="button"
@@ -477,6 +487,7 @@ export function Preferences({
               <button
                 key={sid}
                 role="tab"
+                data-section={sid}
                 aria-selected={section === sid}
                 tabIndex={section === sid ? 0 : -1}
                 disabled={busy}
@@ -631,7 +642,7 @@ export function Preferences({
                                       )}
                                     </div>
                                     <em>
-                                      <Icon name="lock" size={14} />
+                                      <Icon name="lock" />
                                       {t("macOS Anahtar Zinciri’nde saklanır. Bağlantı ilk istekte sınanır.")}
                                     </em>
                                   </div>

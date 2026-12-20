@@ -682,9 +682,14 @@ export default function Home() {
         <Icon name="sidebar" />
       </button>
       {s && view !== "start" && (
-        <button className="bar-new" disabled={busy} onClick={newLesson}>
+        <button
+          className="bar-new icon-button"
+          disabled={busy}
+          onClick={newLesson}
+          aria-label={t("Yeni hedef")}
+          title={t("Yeni hedef")}
+        >
           <Icon name="plus" />
-          {t("Yeni hedef")}
         </button>
       )}
     </div>
@@ -793,7 +798,7 @@ export default function Home() {
             onClick={() => E("")}
             aria-label={t("Uyarıyı kapat")}
           >
-            <Icon name="close" size={14} />
+            <Icon name="close" />
           </button>
         </div>
       )}

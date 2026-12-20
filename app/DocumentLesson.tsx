@@ -4,6 +4,8 @@ import {Atlas, type AtlasView} from "./Atlas";
 import {continueDocument,documentHelp,openDocumentConcept,startDay,submitDocument} from "./document-learning.mjs";
 import type { Session } from "./model";
 import { Icon } from "./workspace";
+import { Confidence } from "./Confidence";
+import { mastery, result as outcome } from "./mastery";
 import "./document.css";
 
 const labels: Record<string, string> = {
@@ -29,6 +31,26 @@ export function DocumentLesson({session,lead,busy,change,save,atlas,openAtlas,cl
   const draft=session.draft!;
   const scroll=useRef<HTMLDivElement>(null);
   useEffect(()=>{if(scroll.current)scroll.current.scrollTop=0},[q?.id]);
+  // 1 to 4 or A to D picks an option, unless the learner is typing somewhere.
+  const options=q?.options;
+  const latest=useRef(change);
+  latest.current=change;
+  useEffect(()=>{
+    if(!options?.length||busy||atlas)return;
+    const pick=(e:KeyboardEvent)=>{
+      if(e.metaKey||e.ctrlKey||e.altKey||e.defaultPrevented||e.isComposing)return;
+      const el=e.target as HTMLElement|null;
+      if(el?.closest("textarea, select, [contenteditable=\"true\"], dialog[open]")||(el instanceof HTMLInputElement&&!["radio","checkbox","range"].includes(el.type)))return;
+      if(document.querySelector("dialog[open]"))return;
+      const key=e.key.toLowerCase();
+      const i="1234".includes(key)&&key.length===1?+key-1:"abcd".includes(key)&&key.length===1?key.charCodeAt(0)-97:-1;
+      if(i<0||i>=options.length)return;
+      e.preventDefault();
+      latest.current({answer:options[i]});
+    };
+    window.addEventListener("keydown",pick);
+    return ()=>window.removeEventListener("keydown",pick);
+  },[options,busy,atlas]);
   const exam=run?.day===6;
   const teaching=!exam && (d.hints.includes("lesson")||d.hints.includes("hint"));
   const mastered=roadmap.scope.filter(id=>learner[id].status==="mastered").length;
@@ -40,12 +62,12 @@ export function DocumentLesson({session,lead,busy,change,save,atlas,openAtlas,cl
     ? tIn(lessonLanguage,taskLabels[q.taskType??""] ?? labels[q.kind] ?? "Ders")
     : result ? roadmap.days[result.day].title : tIn(lessonLanguage,"Ders sonucu");
   const stem=q?q.prompt.indexOf("\n"):-1;
-  const verdict=feedback?.correct?feedback.mastered?["purple","badge-check"]:["green","circle-check"]:["yellow","circle-alert"];
+  const verdict=feedback?.correct?feedback.mastered?[mastery.independent.tone,mastery.independent.icon]:[mastery.assisted.tone,mastery.assisted.icon]:[mastery.review.tone,mastery.review.icon];
   return <main className="view document-lesson">
     <header className="view-bar">
       {lead}
       <div className="view-title">
-        <h1 title={graph.sourceTitle ?? graph.title} lang={lessonLanguage}>{title}</h1>
+        <span className="crumb" title={graph.sourceTitle ?? graph.title} lang={lessonLanguage}>{title}</span>
         <p lang={lessonLanguage}>{heading}</p>
       </div>
       <nav className="bar-actions" aria-label={t("Öğrenme planı")}>
@@ -54,15 +76,17 @@ export function DocumentLesson({session,lead,busy,change,save,atlas,openAtlas,cl
     </header>
     <div className="document-scroll" ref={scroll}>
       <article className="page">
+        <header className="page-head">
         <h1 className="page-title" title={graph.sourceTitle ?? graph.title} lang={lessonLanguage}>{title}</h1>
         <dl className="props document-props">
           <div className="prop"><dt><Icon name="target"/>{t("Hedef")}</dt><dd>{displayGoal(session)}</dd></div>
           <div className="prop"><dt><Icon name="book-open"/>{t("Kaynak")}</dt><dd>{counted(rootCount, "bölüm")} · {counted(graph.nodes.length, "kavram")}</dd></div>
           {!exam && <div className="prop"><dt><Icon name="chart-no-axes-column"/>{t("İlerleme")}</dt><dd>
-            <span className="pill" data-tone={mastered?"purple":"gray"}><Icon name={mastered?"badge-check":"circle"} size={12}/>{mastered}/{roadmap.scope.length} {t("bağımsız")}</span>
+            <span className="pill" data-tone={mastered?mastery.independent.tone:mastery.untested.tone}><Icon name={mastered?mastery.independent.icon:mastery.untested.icon}/>{mastered}/{roadmap.scope.length} {t("bağımsız")}</span>
           </dd></div>}
           {run && q && node && <div className="prop"><dt><Icon name="calendar-days"/>{t("Gün")}</dt><dd className="document-day">{tIn(lessonLanguage, "{0}. gün", run.day+1)} · {roadmap.days[run.day].title} · {run.index+1}/{run.ids.length}</dd></div>}
         </dl>
+        </header>
         {uncovered.length>0 &&
           <details className="toggle document-warning"><summary><Icon name="chevron-right"/>{counted(uncovered.length, "sayfadan ayrı bir kavram çıkarılmadı")}</summary><div className="toggle-body">{t("Sayfalar ·")} {uncovered.join(", ")}{t(". Kapak ve içindekiler hariç.")}</div></details>}
         {feedback && previous && !exam && <div lang={lessonLanguage} className="document-feedback callout" role="status" data-correct={feedback.correct} data-tone={verdict[0]}>
@@ -100,25 +124,19 @@ export function DocumentLesson({session,lead,busy,change,save,atlas,openAtlas,cl
             </fieldset>
             <label className="field-title" htmlFor="document-reason">{t("Nasıl düşündün?")}</label>
             <textarea id="document-reason" placeholder={t("Neden böyle düşünüyorsun? (isteğe bağlı)")} disabled={busy} value={draft.reason} onChange={e=>change({reason:e.target.value})}/>
-            <div className="document-confidence">
-              <label htmlFor="document-confidence">{t("Eminlik")}</label>
-              <span className="range" style={{"--value":draft.confidence/100} as React.CSSProperties}>
-                <input id="document-confidence" type="range" aria-valuetext={t("Yüzde {0}", draft.confidence)} min={0} max={100} step={5} disabled={busy} value={draft.confidence} onChange={e=>change({confidence:Number(e.target.value)})}/>
-              </span>
-              <output htmlFor="document-confidence">{percent(draft.confidence)}</output>
-            </div>
+            <Confidence className="document-confidence" id="document-confidence" step={5} disabled={busy} value={draft.confidence} onChange={v=>change({confidence:v})}/>
             <div className="document-controls">
               <button className="primary" data-document-submit disabled={busy || !q.options.includes(draft.answer)}>{exam?t("Yanıtı kaydet"):t("Kontrol et")}</button>
               {!exam && !teaching && <button data-document-hint type="button" className="quiet" disabled={busy} onClick={()=>void save(()=>documentHelp(session,"hint"))}><Icon name="lightbulb"/>{t("İpucu")}</button>}
             </div>
-            <small className="document-note"><Icon name="info" size={14}/>{exam?(d.hints.length?t("Önceki yardım kaydedildi. Sonuçlar en sonda gösterilecek."):t("Sonuçlar en sonda gösterilecek.")):d.hints.length?t("Bu deneme yardımlı kaydedilecek."):t("İpucunu veya haritayı açarsan bu deneme yardımlı kaydedilecek.")}</small>
+            <small className="document-note"><Icon name="info"/>{exam?(d.hints.length?t("Önceki yardım kaydedildi. Sonuçlar en sonda gösterilecek."):t("Sonuçlar en sonda gösterilecek.")):d.hints.length?t("Bu deneme yardımlı kaydedilecek."):t("İpucunu veya haritayı açarsan bu deneme yardımlı kaydedilecek.")}</small>
           </form>
         </> : <>
           <h2 className="phase-heading" lang={lessonLanguage}>{heading}</h2>
           {result && <section lang={lessonLanguage} className="document-result">
             <h3>{result.answers.filter(a=>a.correct).length}/{result.answers.length} {tIn(lessonLanguage,"doğru yanıt")}</h3>
             {result.answers.map(a=><details key={a.questionId} className="toggle">
-              <summary><Icon name="chevron-right"/><span className="result-mark" data-tone={a.correct?"green":"red"}><Icon name={a.correct?"circle-check":"circle-x"}/></span>{graph.nodes.find(n=>n.id===a.id)?.title}</summary>
+              <summary><Icon name="chevron-right"/><span className="result-mark" data-tone={outcome(a.correct).tone}><Icon name={outcome(a.correct).icon}/></span>{graph.nodes.find(n=>n.id===a.id)?.title}</summary>
               <div className="toggle-body">
                 <p>{tIn(lessonLanguage,"Seçimin —")} {a.answer}</p>
                 <p>{tIn(lessonLanguage,"Doğru yanıt —")} {d.cache[a.questionId].key}</p>

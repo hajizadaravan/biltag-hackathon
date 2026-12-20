@@ -19,6 +19,7 @@ import {
 } from "./model";
 import { StateIcon } from "./Plan";
 import { Icon } from "./workspace";
+import { result } from "./mastery";
 
 export function Segmented({
   value,
@@ -40,10 +41,11 @@ export function Segmented({
         <button
           key={id}
           type="button"
+          data-segment={id}
           aria-pressed={value === id}
           onClick={() => set(id)}
         >
-          <Icon name={icon} size={14} />
+          <Icon name={icon} />
           <span>{name}</span>
         </button>
       ))}
@@ -93,12 +95,12 @@ export function RelationList({
                       <span className="relation-title">{c.topic.title}</span>
                       <span className="relation-marks">
                         <span title={t("Ön koşul")}>
-                          <Icon name="arrow-left" size={12} />
+                          <Icon name="arrow-left" />
                           <span className="visually-hidden">{t("Ön koşul")} </span>
                           {c.incoming.length}
                         </span>
                         <span title={t("Sonraki konu")}>
-                          <Icon name="arrow-right" size={12} />
+                          <Icon name="arrow-right" />
                           <span className="visually-hidden">{t("Sonraki konu")} </span>
                           {c.outgoing.length}
                         </span>
@@ -113,7 +115,7 @@ export function RelationList({
                               key={j}
                               onClick={() => select(concepts[j].topic)}
                             >
-                              <Icon name="arrow-left" size={12} />
+                              <Icon name="arrow-left" />
                               {concepts[j].topic.title}
                             </button>
                           ))}
@@ -127,7 +129,7 @@ export function RelationList({
                               key={j}
                               onClick={() => select(concepts[j].topic)}
                             >
-                              <Icon name="arrow-right" size={12} />
+                              <Icon name="arrow-right" />
                               {concepts[j].topic.title}
                             </button>
                           ))}
@@ -265,7 +267,7 @@ export function KnowledgeMap({
         {ids.length ? (
           ids.map((i) => (
             <button key={i} onClick={() => select(concepts[i].topic)}>
-              <StateIcon state={concepts[i].topic.status} size={14} />
+              <StateIcon state={concepts[i].topic.status} />
               {concepts[i].topic.title}
             </button>
           ))
@@ -290,12 +292,14 @@ export function KnowledgeMap({
             {counted(courses.length, "ders")} · {counted(concepts.length, "kavram")}
           </p>
         </div>
-        <Segmented value={view} set={setView} label={t("Harita görünümü")} />
       </header>
+      <div className="map-views">
+        <Segmented value={view} set={setView} label={t("Harita görünümü")} />
+      </div>
       <div className="map-body">
         <div className="map-concepts float-card">
           <label className="field-search">
-            <Icon name="search" size={14} />
+            <Icon name="search" />
             <input
               type="search"
               aria-label={t("Kavram veya hedef ara")}
@@ -367,7 +371,7 @@ export function KnowledgeMap({
               </h2>
               <p>
                 <span className="evidence-status">
-                  <StateIcon state={current.topic.status} size={14} />
+                  <StateIcon state={current.topic.status} />
                   {states[current.topic.status]}
                 </span>
                 {counted(lessons, "ders")} · {counted(records, "kayıt")}
@@ -398,7 +402,7 @@ export function KnowledgeMap({
                       key={index}
                       onClick={() => select(candidates[index])}
                     >
-                      <StateIcon state={candidates[index].status} size={14} />
+                      <StateIcon state={candidates[index].status} />
                       {candidates[index].title}
                       {" · "}
                       {method === "lexical"
@@ -423,7 +427,7 @@ export function KnowledgeMap({
                         {courseIndex + 1} · {displayGoal(course)}
                       </h3>
                       <div className="evidence-status">
-                        <StateIcon state={topic.status} size={14} />
+                        <StateIcon state={topic.status} />
                         {states[topic.status]}
                       </div>
                     </header>
@@ -471,12 +475,9 @@ export function KnowledgeMap({
                           {a.correct !== null && (
                             <span
                               className="pill"
-                              data-tone={a.correct ? "green" : "red"}
+                              data-tone={result(a.correct).tone}
                             >
-                              <Icon
-                                name={a.correct ? "circle-check" : "circle-x"}
-                                size={12}
-                              />
+                              <Icon name={result(a.correct).icon} />
                               {a.correct ? t("Doğru") : t("Yanlış")}
                             </span>
                           )}
@@ -485,7 +486,7 @@ export function KnowledgeMap({
                         {a.reason && (
                           <p className="evidence-reason">“{a.reason}”</p>
                         )}
-                        <time>{new Date(a.time).toLocaleString(getUILanguage())}</time>
+                        <time>{new Date(a.time).toLocaleString(getUILanguage(), { dateStyle: "short", timeStyle: "short" })}</time>
                       </div>
                     ))}
                   </article>

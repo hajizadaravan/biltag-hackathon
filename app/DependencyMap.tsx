@@ -1,5 +1,5 @@
 "use client";
-import { percent, t } from "./ui-i18n";
+import { t } from "./ui-i18n";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { atlasLayout, curve } from "./atlas-layout.mjs";
@@ -9,8 +9,10 @@ import {
   nodeHeight,
   nodeWidth,
 } from "./dependency-layout.mjs";
-import { StateIcon } from "./Plan";
+import { StateIcon, dotState } from "./Plan";
+import { StateLegend } from "./StateLegend";
 import { Icon } from "./workspace";
+import { ZoomBar } from "./ZoomBar";
 import "./dependency.css";
 
 type MapTopic = { title: string; status: string };
@@ -21,12 +23,12 @@ type MapConcept<Topic> = {
 };
 
 export const statuses = {
-  get gray() { return t("Bekliyor"); },
+  get gray() { return t("Kontrol edilmedi"); },
   get recalled() { return t("Hatırlandı"); },
   get blue() { return t("Öğreniliyor"); },
   get yellow() { return t("Tekrar gerekli"); },
   get green() { return t("Uygulandı"); },
-  get purple() { return t("Bağımsız çözüldü"); },
+  get purple() { return t("Bağımsız"); },
 };
 type Status = keyof typeof statuses;
 
@@ -359,6 +361,23 @@ export function DependencyMap<Topic extends MapTopic>({
 
   const width = web ? web.width : layout.width;
   const height = web ? web.height : layout.height;
+  // Largest step that shows the whole map, never above 100%.
+  function fit() {
+    const el = viewport.current;
+    if (!el) return;
+    const css = getComputedStyle(el);
+    const w = el.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+    const h = el.clientHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom);
+    const k = Math.min(100, Math.min(w / width, h / height) * 100);
+    const next = Math.max(minZoom, Math.floor(k / zoomStep) * zoomStep);
+    setZoom(next);
+    requestAnimationFrame(() =>
+      el.scrollTo({
+        left: (el.scrollWidth - el.clientWidth) / 2,
+        top: (el.scrollHeight - el.clientHeight) / 2,
+      }),
+    );
+  }
   const related = (from: number, to: number) =>
     anchor >= 0 && (from === anchor || to === anchor);
 
@@ -373,44 +392,16 @@ export function DependencyMap<Topic extends MapTopic>({
       <h3 id={`${id}-title`} className="visually-hidden">
         {title}
       </h3>
-      <div
-        className="dependency-zoom toolbar-float"
-        role="group"
-        aria-label={t("Harita yakınlaştırma")}
-      >
-        <button
-          type="button"
-          className="icon-button"
-          disabled={zoom <= minZoom}
-          onClick={() =>
-            setZoom((value) => Math.max(minZoom, value - zoomStep))
-          }
-          aria-label={t("Uzaklaştır")}
-          title={t("Uzaklaştır")}
-        >
-          <Icon name="minus" size={16} />
-        </button>
-        <button
-          type="button"
-          className="zoom-value"
-          onClick={() => setZoom(100)}
-          aria-label={t("Yakınlaştırma yüzde {0}. Yüzde 100'e dön", zoom)}
-        >
-          {percent(zoom)}
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          disabled={zoom >= maxZoom}
-          onClick={() =>
-            setZoom((value) => Math.min(maxZoom, value + zoomStep))
-          }
-          aria-label={t("Yakınlaştır")}
-          title={t("Yakınlaştır")}
-        >
-          <Icon name="plus" size={16} />
-        </button>
-      </div>
+      <ZoomBar
+        className="dependency-zoom"
+        level={zoom}
+        zoomOut={() => setZoom((value) => Math.max(minZoom, value - zoomStep))}
+        zoomIn={() => setZoom((value) => Math.min(maxZoom, value + zoomStep))}
+        reset={() => setZoom(100)}
+        fit={fit}
+        canOut={zoom > minZoom}
+        canIn={zoom < maxZoom}
+      />
       <div
         ref={viewport}
         className="dependency-viewport"
@@ -566,7 +557,7 @@ export function DependencyMap<Topic extends MapTopic>({
                       }
                     >
                       {status !== "gray" && (
-                        <StateIcon state={status} size={12} />
+                        <StateIcon state={status} />
                       )}
                       {label?.text ?? topic.title}
                     </span>
@@ -608,13 +599,10 @@ export function DependencyMap<Topic extends MapTopic>({
 
 export function Legend() {
   return (
-    <ul className="dependency-legend" aria-label={t("Kavram durumları")}>
-      {Object.entries(statuses).map(([status, label]) => (
-        <li key={status}>
-          <StateIcon state={status} size={12} />
-          {label}
-        </li>
-      ))}
-    </ul>
+    <StateLegend
+      className="dependency-legend"
+      label={t("Kavram durumları")}
+      items={Object.entries(statuses).map(([status, label]) => [dotState(status), label])}
+    />
   );
 }

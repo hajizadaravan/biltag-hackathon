@@ -1,5 +1,5 @@
 import { t, tIn, getUILanguage } from "./ui-i18n";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { label as languageLabel } from "./Languages";
 import { providers } from "./Preferences";
 import { related } from "./related.mjs";
@@ -108,7 +108,7 @@ function SideChat({
               <div className="bubble-body">
                 {m.passage && (
                   <span className="bubble-passage">
-                    <Icon name="quote" size={12} />
+                    <Icon name="quote" />
                     <span>{m.passage}</span>
                   </span>
                 )}
@@ -119,7 +119,7 @@ function SideChat({
             <div className="reply" key={i} data-error={m.error || undefined}>
               {(m.via || m.lines) && (
                 <small className="reply-via">
-                  <Icon name="cpu" size={12} />
+                  <Icon name="cpu" />
                   {m.via ?? t("Ders kaynağı")}
                 </small>
               )}
@@ -135,7 +135,7 @@ function SideChat({
         {pending && (
           <div className="reply pending" role="status">
             <small className="reply-via">
-              <Icon name="cpu" size={12} />
+              <Icon name="cpu" />
               {label(model)}
             </small>
             <p>{t("Yanıt hazırlanıyor…")}</p>
@@ -156,7 +156,7 @@ function SideChat({
               title={t("Kaldır")}
               onClick={() => setPassage("")}
             >
-              <Icon name="close" size={12} />
+              <Icon name="close" />
             </button>
           )}
         </div>
@@ -188,13 +188,12 @@ function SideChat({
             disabled={pending || !text.trim() || !part}
             onClick={() => void send()}
           >
-            <Icon name="send" size={14} />
+            <Icon name="send" />
           </button>
         </div>
         <p className="chat-note" data-local={!online || model === "Ollama"}>
           <Icon
             name={online && model !== "Ollama" ? "cloud" : "device"}
-            size={13}
           />
           {online
             ? model === "Ollama"
@@ -262,6 +261,7 @@ export function RightPanel({
 }) {
   const shown = independent && tab === "side" ? "plan" : tab;
   const drag = useRef<{ x: number; w: number } | null>(null);
+  const uid = useId();
   const tabs = [
     ["plan", t("Plan"), "list-checks"],
     ["side", t("Yan soru"), "ask"],
@@ -292,6 +292,8 @@ export function RightPanel({
           setWidth(drag.current.w + drag.current.x - e.clientX);
         }}
         onPointerUp={() => (drag.current = null)}
+        onPointerCancel={() => (drag.current = null)}
+        onLostPointerCapture={() => (drag.current = null)}
         onKeyDown={(e) => {
           const step = e.shiftKey ? 48 : 16;
           const next =
@@ -314,11 +316,35 @@ export function RightPanel({
           className="panel-tabs view-tabs underline"
           role="tablist"
           aria-label={t("Panel bölümleri")}
+          onKeyDown={(e) => {
+            const open = tabs.filter(([id]) => !(id === "side" && independent));
+            const i = open.findIndex(([id]) => id === shown);
+            const next =
+              e.key === "ArrowRight"
+                ? open[(i + 1) % open.length]
+                : e.key === "ArrowLeft"
+                  ? open[(i - 1 + open.length) % open.length]
+                  : e.key === "Home"
+                    ? open[0]
+                    : e.key === "End"
+                      ? open[open.length - 1]
+                      : null;
+            if (!next) return;
+            e.preventDefault();
+            setTab(next[0]);
+            e.currentTarget
+              .querySelector<HTMLButtonElement>('[data-tab="' + next[0] + '"]')
+              ?.focus();
+          }}
         >
           {tabs.map(([id, name, icon]) => (
             <button
               key={id}
               role="tab"
+              id={uid + "-tab-" + id}
+              data-tab={id}
+              aria-controls={uid + "-panel"}
+              tabIndex={shown === id ? 0 : -1}
               aria-selected={shown === id}
               disabled={id === "side" && independent}
               title={
@@ -352,7 +378,19 @@ export function RightPanel({
           <Icon name="close" />
         </button>
       </div>
-      <div className="panel-body" role="tabpanel">
+      <div
+        className="panel-body"
+        role="tabpanel"
+        id={uid + "-panel"}
+      >
+        {independent && (
+          <p className="panel-note">
+            <Icon name="lock" />
+            <span>
+              {t("Yan soru")} · {t("Bağımsız çalışmada kapalı")}
+            </span>
+          </p>
+        )}
         {shown === "plan" && (
           <SessionPlan
             map={map}
@@ -366,7 +404,7 @@ export function RightPanel({
             {independent && !s.adaptive && s.phase === "practice" && (
               <div className="practice-rail">
                 <small className="tiny-label">
-                  <Icon name="lock" size={13} />
+                  <Icon name="lock" />
                   {t("Bağımsız çalışma")}
                 </small>
                 <h2>{t("Sıra sende")}</h2>
