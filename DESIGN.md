@@ -333,9 +333,13 @@ Small, consistent radii and hairline borders. Nothing is rounder than 12px excep
 
 Lucide only, through the single `Icon` helper in `app/workspace.tsx`. Stroke width is always 1.5 and strokes keep their width when scaled (non-scaling stroke on map lines). Size is 16px by default and never below 16; 18px in the top bar and command field, 20px for larger affordances. Resting icons are `--muted`; state icons take the state's strong color. No emoji, no unicode glyph standing in for an icon, no icon fonts.
 
+### Brand mark
+
+Two marks, both from the official artwork and both drawn in `--title`: the handwritten Zehin wordmark (`app/wordmark-paths.ts`) and the handwritten Z of the app icon (`build/Zehin.icon`). Home opens with the wordmark, 48px tall on the column's left edge and 16px above the page title. The sidebar's top row shows the Z on a 22px tile (`--text` 8% over `--card`, 4px radius), with a 0.75px outline so it matches the 1.5px icon weight. The marks are static images: no drawing, fading or other motion, and never wider than the column.
+
 ### Sidebar
 
-A quiet navigation column on `--card`. Rows are 30px with an 8px side padding, 8px between icon and label, `--muted` at rest and `--text` on the active row (`aria-current="page"`, `--hover` fill). The top row is the workspace name with a collapse button that appears on hover or focus. Primary rows: search, home, new goal, new practice. Below, session groups (Devam eden, Tamamlanan, Eski kayıtlar) with 12px muted labels. A session row may carry a 12px muted second line and a small state icon on the right. Settings sits at the bottom with its shortcut as a mono hint.
+A quiet navigation column on `--card`. Rows are 30px with an 8px side padding, 8px between icon and label, `--muted` at rest and `--text` on the active row (`aria-current="page"`, `--hover` fill). The top row is the workspace mark and name with a collapse button that appears on hover or focus. Primary rows: search, home, new goal, new practice. Below, session groups (Devam eden, Tamamlanan, Eski kayıtlar) with 12px muted labels. A session row may carry a 12px muted second line and a small state icon on the right. Settings sits at the bottom with its shortcut as a mono hint.
 
 ### Document lesson
 
