@@ -16,12 +16,15 @@ import {
 import { curriculum, evidenceOf } from "./adaptive.mjs";
 import { StateIcon, StatePill } from "./Plan";
 import { Icon } from "./workspace";
+import { Confidence } from "./Confidence";
+import { mastery } from "./mastery";
 
 const stops = [0, 30, 50, 70, 90, 100];
 const snap = (v: number) =>
   stops.reduce((best, x) => (Math.abs(x - v) < Math.abs(best - v) ? x : best));
 
-function Confidence({
+// Confidence snaps to a few stops; arrow keys move one stop at a time.
+function SnapConfidence({
   value,
   set,
   disabled,
@@ -31,50 +34,23 @@ function Confidence({
   disabled: boolean;
 }) {
   return (
-    <div className="confidence">
-      <span className="confidence-label" aria-hidden="true">
-        {t("Eminlik")}
-      </span>
-      <span
-        className="range"
-        style={{ "--value": value / 100 } as React.CSSProperties}
-      >
-        <input
-          type="range"
-          min={0}
-          max={100}
-          value={value}
-          disabled={disabled}
-          aria-label={t("Eminlik")}
-          aria-valuetext={t("Yüzde {0}", value)}
-          onChange={(e) => set(snap(+e.target.value))}
-          onKeyDown={(e) => {
-            const i = stops.indexOf(snap(value));
-            const step =
-              e.key === "ArrowRight" || e.key === "ArrowUp"
-                ? 1
-                : e.key === "ArrowLeft" || e.key === "ArrowDown"
-                  ? -1
-                  : 0;
-            if (!step) return;
-            e.preventDefault();
-            set(stops[Math.min(stops.length - 1, Math.max(0, i + step))]);
-          }}
-        />
-      </span>
-      <output>{percent(value)}</output>
-      <ol className="confidence-stops" aria-hidden="true">
-        {stops.map((x) => (
-          <li
-            key={x}
-            style={{ left: x + "%" }}
-            data-on={x === value || undefined}
-          >
-            {x}
-          </li>
-        ))}
-      </ol>
-    </div>
+    <Confidence
+      value={value}
+      disabled={disabled}
+      onChange={(v) => set(snap(v))}
+      onKeyDown={(e) => {
+        const i = stops.indexOf(snap(value));
+        const step =
+          e.key === "ArrowRight" || e.key === "ArrowUp"
+            ? 1
+            : e.key === "ArrowLeft" || e.key === "ArrowDown"
+              ? -1
+              : 0;
+        if (!step) return;
+        e.preventDefault();
+        set(stops[Math.min(stops.length - 1, Math.max(0, i + step))]);
+      }}
+    />
   );
 }
 
@@ -120,12 +96,14 @@ function messageTone(s: Session) {
         presented &&
         !(last.kind === "value" && last.correct)));
   if (!decided) return { tone: "blue", icon: "info" };
-  if (!last.correct) return { tone: "red", icon: "circle-x" };
+  // After a wrong answer the message guides the next step; the attempt itself
+  // already carries the wrong mark, so the guidance stays neutral.
+  if (!last.correct) return { tone: undefined, icon: "corner-down-right" };
   if (next.step === "check" || next.step === "assist")
-    return { tone: "yellow", icon: "circle-alert" };
+    return mastery.review;
   if (last.mastered && last.phase === "practice")
-    return { tone: "purple", icon: "badge-check" };
-  return { tone: "green", icon: "circle-check" };
+    return mastery.independent;
+  return mastery.assisted;
 }
 
 export type SessionProps = {
@@ -286,7 +264,7 @@ export function SessionView(p: SessionProps) {
             title={t("Sor")}
             onClick={() => askAbout(text)}
           >
-            <Icon name="ask" size={14} />
+            <Icon name="ask" />
           </button>
         )}
         {canCite && (
@@ -297,7 +275,7 @@ export function SessionView(p: SessionProps) {
             title={t("Alıntıla")}
             onClick={() => cite(text)}
           >
-            <Icon name="quote" size={14} />
+            <Icon name="quote" />
           </button>
         )}
       </span>
@@ -423,7 +401,8 @@ export function SessionView(p: SessionProps) {
     adaptive?.original?.phase ??
       (adaptive && phase === "ready" ? "teach" : phase),
   );
-  if (currentStage !== stage)
+  // With no earlier turns the stage name is already in the page properties.
+  if (currentStage !== stage && items.length)
     items.push(
       <Divider
         key="dnow"
@@ -558,15 +537,15 @@ export function SessionView(p: SessionProps) {
                 <thead>
                   <tr>
                     <th>
-                      <Icon name="file-text" size={14} />
+                      <Icon name="file-text" />
                       {t("Konu")}
                     </th>
                     <th>
-                      <Icon name="circle-dashed" size={14} />
+                      <Icon name="circle-dashed" />
                       {t("Sonuç")}
                     </th>
                     <th>
-                      <Icon name="lightbulb" size={14} />
+                      <Icon name="lightbulb" />
                       {t("Yardım")}
                     </th>
                   </tr>
@@ -689,15 +668,15 @@ export function SessionView(p: SessionProps) {
                 <thead>
                   <tr>
                     <th>
-                      <Icon name="file-text" size={14} />
+                      <Icon name="file-text" />
                       {t("Konu")}
                     </th>
                     <th>
-                      <Icon name="circle-dashed" size={14} />
+                      <Icon name="circle-dashed" />
                       {t("Sonuç")}
                     </th>
                     <th>
-                      <Icon name="lightbulb" size={14} />
+                      <Icon name="lightbulb" />
                       {t("Yardım")}
                     </th>
                     <th />
@@ -721,7 +700,7 @@ export function SessionView(p: SessionProps) {
                         <td className="help-cell">
                           {lastPractice?.help && (
                             <>
-                              <Icon name="lightbulb" size={14} />
+                              <Icon name="lightbulb" />
                               {t("Yardımla çözüldü")}
                             </>
                           )}
@@ -767,6 +746,9 @@ export function SessionView(p: SessionProps) {
   const split = !!question && question.length <= 150;
   const where = p.model;
   const lockedStage = independent && practice && !adaptive;
+  const lockNote =
+    t("Bağımsız çalışma") + " · " +
+    t("İpucu alırsan veya kaynağı açarsan çözümün yardımlı kaydedilir.");
   const stageName = lockedStage ? t("Bağımsız çalışma") : currentStage;
 
   return (
@@ -777,7 +759,7 @@ export function SessionView(p: SessionProps) {
       <header className="view-bar">
         {p.lead}
         <div className="view-title">
-          <h1 title={s.goal}>{s.goal}</h1>
+          <span className="crumb" title={s.goal}>{s.goal}</span>
           <p>
             {independent
               ? t("Bağımsız çalışma")
@@ -788,6 +770,9 @@ export function SessionView(p: SessionProps) {
         </div>
         {!independent && (
           <div className="topic-dots" role="list" aria-label={t("Konular")}>
+            <span className="topic-dots-label" aria-hidden="true">
+              {t("Konular")}
+            </span>
             {s.nodes.map((x, i) => (
               <span role="listitem" key={x.id}>
                 <button
@@ -797,7 +782,7 @@ export function SessionView(p: SessionProps) {
                   title={named(x) + " · " + states[x.status]}
                   onClick={() => p.openTopic(x)}
                 >
-                  <StateIcon state={x.status} size={14} />
+                  <StateIcon state={x.status} />
                 </button>
               </span>
             ))}
@@ -810,7 +795,7 @@ export function SessionView(p: SessionProps) {
           aria-label={t("Hızlı erişim")}
           title={t("Hızlı erişim (⌘K)")}
         >
-          <Icon name="search" size={14} />
+          <Icon name="search" />
           <span>{t("Ara")}</span>
           <kbd>⌘K</kbd>
         </button>
@@ -849,8 +834,8 @@ export function SessionView(p: SessionProps) {
                     </dt>
                     <dd>
                       {lockedStage ? (
-                        <span className="pill" data-tone="blue">
-                          <Icon name="lock" size={12} />
+                        <span className="pill" data-tone="blue" title={lockNote}>
+                          <Icon name="lock" />
                           {stageName}
                         </span>
                       ) : (
@@ -928,8 +913,9 @@ export function SessionView(p: SessionProps) {
                     <small
                       className="phase-label"
                       data-independent={independent}
+                      title={independent ? lockNote : undefined}
                     >
-                      {independent && <Icon name="lock" size={14} />}
+                      {independent && <Icon name="lock" />}
                       {label}
                       {!s.singlePractice && (
                         <span>
@@ -947,7 +933,7 @@ export function SessionView(p: SessionProps) {
                       title={collapsed ? t("Soruyu genişlet") : t("Soruyu daralt")}
                       onClick={() => setCollapsed(!collapsed)}
                     >
-                      <Icon name={collapsed ? "up" : "down"} size={14} />
+                      <Icon name={collapsed ? "up" : "down"} />
                     </button>
                   </div>
                   <div className="card-grid">
@@ -962,7 +948,7 @@ export function SessionView(p: SessionProps) {
                         disabled={busy}
                         onChange={(e) => p.setAnswer(e.target.value)}
                       />
-                      <Confidence
+                      <SnapConfidence
                         value={p.confidence}
                         set={p.setConfidence}
                         disabled={busy}
@@ -1072,7 +1058,7 @@ export function SessionView(p: SessionProps) {
               ) : (
                 <div className="next-card">
                   <small className="phase-label">
-                    <Icon name="circle-check" size={14} />
+                    <Icon name="circle-check" />
                     {labels[phase]}
                   </small>
                   {phase === "ready" ? (

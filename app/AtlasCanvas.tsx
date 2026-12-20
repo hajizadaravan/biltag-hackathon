@@ -1,4 +1,4 @@
-import { counted, t, getUILanguage, percent } from "./ui-i18n";
+import { counted, t, getUILanguage } from "./ui-i18n";
 import {
   type CSSProperties,
   useCallback,
@@ -9,7 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { type Scope, Mark, showStatus, states } from "./Atlas";
+import { type Scope, AtlasLegend, Mark, showStatus, states } from "./Atlas";
 import {
   atlasLayout,
   curve,
@@ -19,6 +19,7 @@ import {
 } from "./atlas-layout.mjs";
 import { type Dot, placeLabels, radius } from "./atlas-labels";
 import { Icon } from "./workspace";
+import { ZoomBar } from "./ZoomBar";
 import "./atlas-canvas.css";
 
 // Lecture colors cycle through nine tokens defined in atlas-canvas.css.
@@ -66,6 +67,8 @@ export default function GraphCanvas({
   const [focused, setFocused] = useState(false);
   const [folded, setFolded] = useState(empty);
   const [fontsReady, setFontsReady] = useState(false);
+  // One tab stop for the whole graph; arrow keys move between nodes.
+  const [rover, setRover] = useState<string>();
   const marker = useId();
 
   useEffect(() => {
@@ -400,6 +403,44 @@ export default function GraphCanvas({
       road ? routeFocus(course, picked ?? activeId ?? selected.id) : empty,
     [road, course, picked, activeId, selected.id],
   );
+  const shown = new Set(dots.map((d) => d.id));
+  const roverId =
+    [rover, picked, activeId].find((id) => id && shown.has(id)) ?? dots[0]?.id;
+  const step = (from: (typeof dots)[number], key: string) => {
+    const dir = (
+      {
+        ArrowRight: [1, 0],
+        ArrowLeft: [-1, 0],
+        ArrowDown: [0, 1],
+        ArrowUp: [0, -1],
+      } as Record<string, number[]>
+    )[key];
+    if (!dir) return false;
+    let best: (typeof dots)[number] | undefined,
+      score = Infinity;
+    for (const d of dots) {
+      if (d.id === from.id) continue;
+      const dx = d.x - from.x,
+        dy = d.y - from.y;
+      const along = dx * dir[0] + dy * dir[1];
+      if (along <= 0) continue;
+      const value = along + 2 * Math.abs(dx * dir[1] - dy * dir[0]);
+      if (value < score) {
+        score = value;
+        best = d;
+      }
+    }
+    if (best) {
+      setRover(best.id);
+      const name = CSS.escape(best.id);
+      area.current
+        ?.querySelector<HTMLElement>(
+          '[data-node="' + name + '"], [data-group="' + name + '"]',
+        )
+        ?.focus();
+    }
+    return true;
+  };
   const tip = hover && (positions.get(hover) ?? groupById.get(hover));
   const group = groupById.get(hover);
   const item = nodes.get(hover);
@@ -608,6 +649,13 @@ export default function GraphCanvas({
                     : p.title + " · " + states[status][1]
                 }
                 aria-describedby={hover === id ? marker + "-tip" : undefined}
+                tabIndex={id === roverId ? 0 : -1}
+                onKeyDown={(e) => {
+                  if (step(p, e.key)) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }
+                }}
                 style={
                   {
                     left: p.x,
@@ -623,6 +671,7 @@ export default function GraphCanvas({
                 }}
                 onPointerLeave={() => setHover(undefined)}
                 onFocus={(e) => {
+                  setRover(id);
                   if (!e.currentTarget.matches(":focus-visible")) return;
                   const x = camera.x + p.x * camera.k,
                     y = camera.y + p.y * camera.k;
@@ -651,7 +700,7 @@ export default function GraphCanvas({
                 ) : (
                   <>
                     <span className="atlas-dot">
-                      {p.closed && <Icon name="plus" size={12} />}
+                      {p.closed && <Icon name="plus" />}
                     </span>
                     {label && (!dim || hub) && (
                       <span
@@ -663,7 +712,7 @@ export default function GraphCanvas({
                         }}
                       >
                         <span>
-                          {p.mark && <Mark status={status} size={12} />}
+                          {p.mark && <Mark status={status} />}
                           {label.text}
                         </span>
                         {label.caption && <small>{label.caption}</small>}
@@ -689,7 +738,7 @@ export default function GraphCanvas({
           >
             {group?.title ?? item.title}
             <small>
-              {!group && <Mark status={showStatus(scope, item.id)} size={12} />}
+              {!group && <Mark status={showStatus(scope, item.id)} />}
               {group
                 ? counted(group.ids.length, "kavram") + " · " +
                   (group.closed ? t("Aç") : t("Daralt"))
@@ -701,6 +750,7 @@ export default function GraphCanvas({
           </div>
         )}
       </div>
+      <AtlasLegend className="atlas-legend" />
       <div className="atlas-tools">
         <div className="toolbar-float">
           <button
@@ -732,35 +782,15 @@ export default function GraphCanvas({
             </button>
           )}
         </div>
-        <div className="toolbar-float">
-          <button
-            className="icon-button"
-            data-tool="minus"
-            aria-label={t("Uzaklaştır")}
-            disabled={camera.k <= minZoom}
-            onClick={() => zoom(1 / 1.3)}
-          >
-            <Icon name="minus" />
-          </button>
-          <output>{percent(Math.round(camera.k * 100))}</output>
-          <button
-            className="icon-button"
-            data-tool="plus"
-            aria-label={t("Yakınlaştır")}
-            disabled={camera.k >= maxZoom}
-            onClick={() => zoom(1.3)}
-          >
-            <Icon name="plus" />
-          </button>
-          <button
-            data-tool="fit"
-            title={t("Haritayı sığdır (0)")}
-            onClick={() => move(frame())}
-          >
-            <Icon name="scan" />
-            {t("Sığdır")}
-          </button>
-        </div>
+        <ZoomBar
+          level={Math.round(camera.k * 100)}
+          zoomOut={() => zoom(1 / 1.3)}
+          zoomIn={() => zoom(1.3)}
+          fit={() => move(frame())}
+          canOut={camera.k > minZoom}
+          canIn={camera.k < maxZoom}
+          keys
+        />
       </div>
       {dots.length >= 20 &&
         size.w > 500 &&

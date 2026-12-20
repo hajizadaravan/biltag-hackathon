@@ -137,7 +137,7 @@ export function Commands({
         </span>
         <span>
           <kbd aria-label={t("Enter")}>
-            <Icon name="corner-down-left" size={12} />
+            <Icon name="corner-down-left" />
           </kbd>{" "}
           {t("aç")}
         </span>

@@ -3,18 +3,23 @@ import { useState } from "react";
 import { planOrder, stages } from "./session-map.mjs";
 import type { SessionMapData } from "./SessionMap";
 import { Icon } from "./workspace";
+import { mastery, type Mastery } from "./mastery";
 
-// Learning state colors as used across the app, drawn as Lucide icons.
-const stateIcons: Record<string, [string, string]> = {
-  gray: ["circle", "gray"],
-  blue: ["circle-dot", "blue"],
-  now: ["circle-dot", "blue"],
-  yellow: ["circle-alert", "yellow"],
-  green: ["circle-check", "green"],
-  purple: ["badge-check", "purple"],
-  red: ["circle-x", "red"],
-  recalled: ["history", "blue"],
+// Plan and map data name states by color. Icon and tone come from the shared map.
+const byDot: Record<string, Mastery> = {
+  gray: "untested",
+  blue: "active",
+  now: "active",
+  yellow: "review",
+  green: "assisted",
+  purple: "independent",
+  red: "wrong",
+  recalled: "recalled",
 };
+export const dotState = (dot: string): Mastery => byDot[dot] ?? "untested";
+const stateIcons: Record<string, [string, string]> = Object.fromEntries(
+  Object.entries(byDot).map(([dot, key]) => [dot, [mastery[key].icon, mastery[key].tone]]),
+);
 export const stateTone = (state: string) =>
   (stateIcons[state] ?? stateIcons.gray)[1];
 export function StateIcon({
@@ -41,7 +46,7 @@ export function StatePill({
   const [icon, tone] = stateIcons[state] ?? stateIcons.gray;
   return (
     <span className="pill" data-tone={tone}>
-      <Icon name={icon} size={12} />
+      <Icon name={icon} />
       {children}
     </span>
   );
@@ -146,11 +151,11 @@ export function SessionPlan({
       >
         <Icon name="graph" />
         {t("Bilgi haritam")}
-        <Icon name="arrow-up-right" size={14} className="trail" />
+        <Icon name="arrow-up-right" className="trail" />
       </button>
       {guarded && (
         <p className="plan-note" id="map-help-note">
-          <Icon name="circle-alert" size={14} />
+          <Icon name="circle-alert" />
           {t("Haritayı şimdi açarsan bu soru yardımlı kaydedilir.")}
         </p>
       )}

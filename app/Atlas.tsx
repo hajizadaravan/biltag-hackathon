@@ -10,6 +10,8 @@ import {
   useState,
 } from "react";
 import { Icon } from "./workspace";
+import { mastery, result } from "./mastery";
+import { StateLegend } from "./StateLegend";
 import { groupPath } from "./atlas-layout.mjs";
 import GraphCanvas from "./AtlasCanvas";
 import "./atlas.css";
@@ -27,15 +29,35 @@ const viewIcons = {
   days: "calendar-days",
 };
 export type AtlasView = keyof typeof views;
-// Icon, label and tone for each learning state. Colors follow the earlier marks.
+// Icon, label and tone for each learning state, from the shared map.
+const entry = (m: (typeof mastery)[keyof typeof mastery], label: string) =>
+  [m.icon, label, m.tone] as const;
 export const states = {
-  get untested() { return ["circle", t("Kontrol edilmedi"), "gray"] as const; },
-  get active() { return ["circle-dot", t("Şu an"), "blue"] as const; },
-  get mastered() { return ["badge-check", t("Bağımsız"), "green"] as const; },
-  get assisted() { return ["circle-check", t("Yardımla"), "purple"] as const; },
-  get review() { return ["circle-alert", t("Tekrar"), "yellow"] as const; },
-  get misconception() { return ["circle-x", t("Kavram yanılgısı"), "red"] as const; },
+  get untested() { return entry(mastery.untested, t("Kontrol edilmedi")); },
+  get active() { return entry(mastery.active, t("Şu an")); },
+  get mastered() { return entry(mastery.independent, t("Bağımsız")); },
+  get assisted() { return entry(mastery.assisted, t("Yardımla")); },
+  get review() { return entry(mastery.review, t("Tekrar")); },
+  get misconception() { return entry(mastery.wrong, t("Kavram yanılgısı")); },
+};
+const legendOrder = ["untested", "active", "assisted", "mastered", "review", "misconception"] as const;
+const legendKey = {
+  untested: "untested",
+  active: "active",
+  assisted: "assisted",
+  mastered: "independent",
+  review: "review",
+  misconception: "wrong",
 } as const;
+export function AtlasLegend({ className }: { className?: string }) {
+  return (
+    <StateLegend
+      className={className}
+      label={t("Kavram durumları")}
+      items={legendOrder.map((k) => [legendKey[k], states[k][1]])}
+    />
+  );
+}
 type Status = Exclude<keyof typeof states, "active">;
 type Group = {
   sourceTitle?: string;
@@ -128,7 +150,7 @@ function StatePill({ status }: { status: keyof typeof states }) {
   const [icon, label, tone] = states[status];
   return (
     <span className="pill" data-tone={tone}>
-      <Icon name={icon} size={12} />
+      <Icon name={icon} />
       {label}
     </span>
   );
@@ -278,6 +300,13 @@ function Outline({
   }
   if (days) {
     const current = roadmap.days.findIndex((d) => d.ids.includes(activeId));
+    // One primary start: the current day, or the first day with open concepts.
+    const next =
+      current >= 0
+        ? current
+        : roadmap.days.findIndex(
+            (d) => d.ids.length && d.ids.some((id) => learner[id]?.status !== "mastered"),
+          );
     const columns = onDay ? 6 : 5;
     return (
       <div ref={plan} className="atlas-days">
@@ -357,13 +386,11 @@ function Outline({
                           {title}
                           {i === 5 && (
                             <span className="pill" data-tone="blue">
-                              <Icon name="pencil-line" size={12} />
                               {t("Alıştırma")}
                             </span>
                           )}
                           {i === 6 && (
                             <span className="pill" data-tone="purple">
-                              <Icon name="list-checks" size={12} />
                               {t("Deneme")}
                             </span>
                           )}
@@ -394,19 +421,19 @@ function Outline({
                             className="atlas-mark"
                             data-tone={
                               ids.length && done === ids.length
-                                ? "green"
+                                ? mastery.independent.tone
                                 : done
                                   ? "blue"
-                                  : "gray"
+                                  : mastery.untested.tone
                             }
                           >
                             <Icon
                               name={
                                 ids.length && done === ids.length
-                                  ? "badge-check"
+                                  ? mastery.independent.icon
                                   : done
                                     ? "circle-dashed"
-                                    : "circle"
+                                    : mastery.untested.icon
                               }
                             />
                           </span>
@@ -420,6 +447,7 @@ function Outline({
                         <td className="atlas-day-start">
                           <button
                             data-day-start={i}
+                            className={i === next ? "primary" : undefined}
                             disabled={!ids.length}
                             onClick={() => onDay(i)}
                           >
@@ -462,6 +490,7 @@ function Outline({
           <Icon name={closed.size ? "chevrons-up-down" : "chevrons-down-up"} />
           {closed.size ? t("Tümünü aç") : t("Tümünü daralt")}
         </button>
+        <AtlasLegend className="atlas-tree-legend" />
         {tree("")}
       </div>
     </div>
@@ -506,7 +535,7 @@ function Detail({
                 className="chip atlas-link"
                 onClick={() => choose(id)}
               >
-                <Mark status={showStatus(scope, id)} size={12} />
+                <Mark status={showStatus(scope, id)} />
                 <span>{nodes.get(id).title}</span>
               </button>
             ))}
@@ -606,20 +635,9 @@ function Detail({
                     <div>
                       <span
                         className="pill"
-                        data-tone={
-                          a.correct == null ? "gray" : a.correct ? "green" : "red"
-                        }
+                        data-tone={result(a.correct).tone}
                       >
-                        <Icon
-                          name={
-                            a.correct == null
-                              ? "circle-dashed"
-                              : a.correct
-                                ? "circle-check"
-                                : "circle-x"
-                          }
-                          size={12}
-                        />
+                        <Icon name={result(a.correct).icon} />
                         {a.correct == null
                           ? t("Değerlendirilmedi")
                           : a.correct
@@ -666,22 +684,22 @@ function Detail({
             )}
           </div>
         </div>
-        <div className="atlas-actions">
-          {[
-            primary,
-            ...(Object.keys(actions) as Action[]).filter((a) => a !== primary),
-          ].map((a) => (
-            <button
-              key={a}
-              data-action={a}
-              className={primary === a ? "primary ts-button" : ""}
-              onClick={() => onAction(n.id, a)}
-            >
-              <Icon name={actionIcons[a]} />
-              {actions[a]}
-            </button>
-          ))}
-        </div>
+      </div>
+      <div className="atlas-actions peek-footer">
+        {[
+          primary,
+          ...(Object.keys(actions) as Action[]).filter((a) => a !== primary),
+        ].map((a) => (
+          <button
+            key={a}
+            data-action={a}
+            className={primary === a ? "primary ts-button" : ""}
+            onClick={() => onAction(n.id, a)}
+          >
+            <Icon name={actionIcons[a]} />
+            {actions[a]}
+          </button>
+        ))}
       </div>
     </aside>
   );

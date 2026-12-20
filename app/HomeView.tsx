@@ -67,7 +67,6 @@ export function ModelMeta({
         data-local={local}
         data-tone={local ? "gray" : "blue"}
       >
-        <Icon name={local ? "device" : "cloud"} size={12} />
         {local ? t("Bu Mac") : mode === "API" ? t("Bulut · API") : t("Bulut · Abonelik")}
       </span>
       <button
@@ -247,7 +246,6 @@ export function HomeView(p: HomeProps) {
                   data-local={onDevice(model)}
                   data-tone={onDevice(model) ? "gray" : "blue"}
                 >
-                  <Icon name={onDevice(model) ? "device" : "cloud"} size={12} />
                   {where}
                 </span>
               </div>
@@ -537,7 +535,7 @@ export function HomeView(p: HomeProps) {
                     <ul>
                       {counts.map(([status, n]) => (
                         <li key={status}>
-                          <StateIcon state={status} size={14} />
+                          <StateIcon state={status} />
                           {n} {states[status]?.toLocaleLowerCase(getUILanguage())}
                         </li>
                       ))}

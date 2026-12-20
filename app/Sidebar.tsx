@@ -19,13 +19,13 @@ function RowState({ done, open }: { done: boolean; open: boolean }) {
   if (done)
     return (
       <span className="row-state" data-tone="green">
-        <Icon name="circle-check" size={14} />
+        <Icon name="circle-check" />
       </span>
     );
   if (open)
     return (
       <span className="row-state">
-        <Icon name="circle-dashed" size={14} />
+        <Icon name="circle-dashed" />
       </span>
     );
   return null;
@@ -105,6 +105,7 @@ export function Sidebar({
       <div className="sidebar-actions">
         <button
           className="side-link"
+          data-nav="home"
           aria-current={view === "start" ? "page" : undefined}
           disabled={busy}
           onClick={home}
