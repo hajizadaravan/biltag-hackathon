@@ -478,7 +478,9 @@ test("a translated graph label stays separate from its source term and concept I
   assert.equal(localized.nodes[0].sourceQuote, passage);
   assert.equal(localized.nodes[0].id, graph.nodes[0].id);
   assert.equal(translateGraph(localized, "en").nodes[0].title, "Hue");
-  await assert.rejects(analyze("Which color is this?"), /language mismatch/);
+  const fallback = await analyze("Which color is this?");
+  assert.equal(fallback.nodes[0].learningTitle, undefined);
+  assert.equal(fallback.nodes[0].description, passage);
 });
 
 test("changing the document language translates only teaching copy, preserving evidence and cached translations", async () => {
