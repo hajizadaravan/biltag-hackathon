@@ -246,10 +246,14 @@ async function generateWithCli(model, input, policy, language) {
   }
 }
 
-async function ollamaRequest(path, body) {
+async function ollamaRequest(
+  path,
+  body,
+  signal = AbortSignal.timeout(timeout),
+) {
   const response = await fetch(`http://127.0.0.1:11434/api/${path}`, {
     redirect: "error",
-    signal: AbortSignal.timeout(timeout),
+    signal,
     ...(body && {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -261,7 +265,7 @@ async function ollamaRequest(path, body) {
   return body?.stream ? response.body : response.json();
 }
 
-async function generateWithOllama(input, policy, format, onProgress, language) {
+async function ollamaPayload(input, policy, format, language) {
   const { models } = await ollamaRequest("tags");
   const preferred = process.env.OLLAMA_MODEL;
   const selected =
@@ -279,22 +283,26 @@ async function generateWithOllama(input, policy, format, onProgress, language) {
     throw new Error(
       "Ollama requires an installed local model matching OLLAMA_MODEL if set",
     );
-  const result = await ollamaRequest("generate", {
+  return {
     model: selected.name,
     system: withLanguage(policy, language),
     format,
     options: { temperature: 0, num_ctx: 8192 },
     ...(/^qwen3/i.test(selected.name) ? { think: false } : {}),
     prompt: input,
+  };
+}
+
+async function generateWithOllama(input, policy, format, onProgress, language) {
+  const result = await ollamaRequest("generate", {
+    ...(await ollamaPayload(input, policy, format, language)),
     stream: typeof onProgress === "function",
   });
   if (typeof onProgress === "function")
-    return require("./ollama-stream.cjs").readOllamaStream(
-      result,
-      maxOutput,
+    return require("./ollama-stream.cjs").readOllamaStream(result, maxOutput, {
       onProgress,
       language,
-    );
+    });
   if (
     result?.done !== true ||
     result.done_reason === "length" ||
@@ -331,6 +339,42 @@ async function complete(model, policy, input, format, language) {
     return generateWithCli(model, input, policy, language);
   throw Error("Bu model metin değerlendirmesini desteklemiyor.");
 }
+
+async function completeDocument(model, policy, input, format, language) {
+  if (model !== "Ollama")
+    return complete(model, policy, input, format, language);
+  if (language !== undefined) languageName(language);
+  const payload = await ollamaPayload(input, policy, format, language);
+  const controller = new AbortController();
+  const expire = () =>
+    controller.abort(new DOMException("The request timed out", "TimeoutError"));
+  let idle;
+  function resetIdle() {
+    clearTimeout(idle);
+    idle = setTimeout(expire, 90_000);
+  }
+  const deadline = setTimeout(expire, 15 * 60_000);
+  resetIdle();
+  try {
+    const body = await ollamaRequest(
+      "generate",
+      { ...payload, stream: true },
+      controller.signal,
+    );
+    return await require("./ollama-stream.cjs").readOllamaStream(
+      body,
+      maxOutput,
+      { onChunk: resetIdle },
+    );
+  } catch (error) {
+    controller.signal.throwIfAborted();
+    throw error;
+  } finally {
+    clearTimeout(idle);
+    clearTimeout(deadline);
+  }
+}
+
 // Topic-only requests create a separate, explicitly labelled reading first.
 // Run the same source checks on its lesson as on an imported passage.
 async function createReading(model, goal, language) {
@@ -506,4 +550,4 @@ Use empty arrays for language practice, quotations, code, numbers, names or any 
     : await complete(model, policy, input, lessonFormat, language);
 }
 
-module.exports = { generate, complete };
+module.exports = { generate, complete, completeDocument };
