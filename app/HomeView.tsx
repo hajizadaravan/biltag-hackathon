@@ -16,6 +16,7 @@ import {
 import { StateIcon } from "./Plan";
 import { providers } from "./Preferences";
 import { Icon } from "./workspace";
+import { Wordmark } from "./Wordmark";
 
 export const onDevice = (id: string) =>
   providers.find((p) => p.id === id)?.mode === "Bu Mac";
@@ -189,27 +190,8 @@ export function HomeView(p: HomeProps) {
       <header className="view-bar">{p.lead}</header>
       <div className="home-scroll">
         <div className="home-page page">
-          <header className="home-head">
-            <h1 className="page-title">{t("Bugün ne öğrenelim?")}</h1>
-            {!has && (
-              <>
-                <p className="home-lead">
-                  {t("Bir hedef seç. Öğrenme yolun, verdiğin yanıtlara göre şekillensin.")}
-                </p>
-                <ol className="home-steps" aria-label={t("Nasıl ilerleyeceksin?")}>
-                  <li>
-                    <span>1</span>{t("Bildiklerini kısa sorularla göster.")}
-                  </li>
-                  <li>
-                    <span>2</span>{t("Eksiklerini örneklerle tamamla.")}
-                  </li>
-                  <li>
-                    <span>3</span>{t("Yeni bir soruyu kendi başına çöz.")}
-                  </li>
-                </ol>
-              </>
-            )}
-          </header>
+          <h1 className="visually-hidden">{t("Bugün ne öğrenelim?")}</h1>
+          <Wordmark />
           {documentOpen ? <DocumentStart busy={busy} analyze={p.analyze} initialSource={local||formula?"":source} initialGoal={local||formula?"":goal} close={()=>setDocumentOpen(false)} progress={p.documentProgress} ready={ready}/> : (
           <section className="composer-card" aria-label={t("Ders bilgileri")}>
             <div className="composer-tabs">
